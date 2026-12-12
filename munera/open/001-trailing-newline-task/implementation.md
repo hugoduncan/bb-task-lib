@@ -383,3 +383,23 @@
   Added 4 follow-up steps to steps.md (Slice 7): bb.edn missing trailing
   newline, optional constant/helper polish, test robustness/clarity polish, and
   a coverage-gap decision item.
+
+- Slice 7 (steps 7.1–7.4) implemented 2026-12-12:
+  - 7.1: Appended missing trailing newline to bb.edn (final byte was `}`).
+  - 7.2: Extracted magic number 8192 as `binary-probe-size` private constant;
+    updated classify docstring reference. No error-entry helper extracted — the
+    repeated outcome-map literals differ enough in shape that a shared helper
+    would add indirection without improving local comprehension.
+  - 7.3a: Missing-path test now uses temp-dir-relative path instead of CWD-
+    relative literal; more robust across invocation directories.
+  - 7.3b/7.3c: Restructured "defaults mode reports offenders" to arrange-act-
+    assert shape (offender created up front, single check run); assertion now
+    uses full `:path` rather than `(fs/file-name ...)` — catches wrong directory
+    prefix regressions.
+  - 7.4: Coverage-gap ruling — "regular file passed directly as a path argument"
+    and `:follow-links true` symlink-dir descent are untested glue. Both are
+    exercised implicitly by every real invocation (src/ is always a dir containing
+    regular files; symlinks in src/test trees would be followed). Recording this
+    ruling here rather than adding tests that would pin babashka.fs internal
+    behaviour. Per-file catch remains untested glue as previously recorded (DS20).
+  - Verification: suite green (5 tests, 58 assertions); lint and format clean.

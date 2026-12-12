@@ -6,8 +6,10 @@
   Paths default to src/ and test/ if none are given."
   (:require [babashka.fs :as fs]))
 
+(def ^:private binary-probe-size 8192)
+
 (defn- nul-in-first-window? [^bytes bs]
-  (let [n (min (count bs) 8192)]
+  (let [n (min (count bs) binary-probe-size)]
     (loop [i 0]
       (cond
         (= i n) false
@@ -17,7 +19,7 @@
 (defn classify
   "Classify file bytes. Returns one of the keywords :empty, :binary,
   :needs-append, :needs-trim or :ok, with these rules in order: empty; NUL
-  byte in the first 8192 bytes (git's heuristic); last byte not a newline;
+  byte in the first `binary-probe-size` bytes (git's heuristic); last byte not a newline;
   trailing run of newlines longer than one."
   [^bytes bs]
   (let [n (count bs)]

@@ -103,17 +103,18 @@
 
   (testing "defaults mode reports offenders under an existing default dir"
     ;; Offender under a surviving default dir appears; missing dirs are
-    ;; filtered and never reported
+    ;; filtered and never reported. Arrange-act-assert shape: create the
+    ;; offender up front, then run check once.
     (fs/with-temp-dir [dir {}]
-      (let [result (trailing-newline/check-files
-                    {:fix false :paths [(str dir) "nonexistent-dir"] :defaults? true})]
-        (is (false? (:no-paths? result)))
-        (spit (str dir "/bad.txt") "text")
-        (let [result (trailing-newline/check-files
-                      {:fix false :paths [(str dir) "nonexistent-dir"] :defaults? true})
+      (let [dir-str (str dir)]
+        (spit (str dir-str "/bad.txt") "text")
+        (let [result   (trailing-newline/check-files
+                        {:fix false :paths [dir-str "nonexistent-dir"] :defaults? true})
               outcomes (:outcomes result)]
-          (is (= [["bad.txt" :needs-append]]
-                 (map (juxt #(fs/file-name (:path %)) :status) outcomes)))))))
+          (is (false? (:no-paths? result)))
+          ;; Full path assertion: ensures directory prefix is correct, not just filename
+          (is (= [[(str dir-str "/bad.txt") :needs-append]]
+                 (map (juxt :path :status) outcomes)))))))
 
   (testing "clean scan with existing compliant files yields empty outcomes and no-paths? false"
     ;; Distinguishes filtered defaults from a compliant scan
@@ -127,18 +128,20 @@
 
   (testing "explicit non-existent path produces error outcome with fixed message"
     ;; Missing explicit path → one error entry with our own fixed message,
-    ;; not a JDK exception text — exact equality is appropriate here
-    (let [result (trailing-newline/check-files
-                  {:fix false :paths ["does/not/exist"] :defaults? false})]
-      (is (false? (:no-paths? result)))
-      (is (= 1 (count (:outcomes result))))
-      (let [outcome (first (:outcomes result))]
-        (is (true? (:error? outcome)))
-        ;; This message is pinned by our own code, not a JDK exception,
-        ;; so exact equality is safe and preserves signal
-        (is (= "no such file or directory" (:message outcome)))
-        (is (nil? (:status outcome))))))
-
+    ;; not a JDK exception text — exact equality is appropriate here.
+    ;; Use a temp-dir-relative missing path for robustness.
+    (fs/with-temp-dir [dir {}]
+      (let [missing-path (str dir "/does-not-exist")
+            result       (trailing-newline/check-files
+                          {:fix false :paths [missing-path] :defaults? false})]
+        (is (false? (:no-paths? result)))
+        (is (= 1 (count (:outcomes result))))
+        (let [outcome (first (:outcomes result))]
+          (is (true? (:error? outcome)))
+          ;; This message is pinned by our own code, not a JDK exception,
+          ;; so exact equality is safe and preserves signal
+          (is (= "no such file or directory" (:message outcome)))
+          (is (nil? (:status outcome)))))))
   (testing "check mode reports violating files"
     ;; needs-append and needs-trim appear in outcomes
     (fs/with-temp-dir [dir {}]
