@@ -72,3 +72,37 @@
     - User-level `~/.clojure/deps.edn` already defines a bare
       `:test {:extra-paths ["test"]}` alias; the project-level alias merges over
       it but must declare its own `:main-opts`.
+- Plan-review follow-ups DS9–DS14 resolved 2026-12-12 (design-steps marked done
+  with resolutions; plan.md + steps.md updated; design.md left read-only per
+  this pass's instructions — stale spots are superseded by plan Step 2.1, which
+  now declares itself the sole authority for walker mechanics and the exit
+  predicate):
+  - DS9: outcome shape finalised as `{:path :status :action :error? :message}`
+    — `:status` is pre-repair; error entries carry nil status + `:message`;
+    only interesting entries (offending/repaired/error) appear in the list, so
+    reporting and tests consume it unfiltered.
+  - DS10: fix mode prints the check-mode offender wordings verbatim (one line
+    per entry); failed write keeps pre-repair status + `:error? true`, one line.
+  - DS11: design.md's `walk-files` mentions and self-contradictory Exit-codes
+    paragraph superseded by plan Step 2.1; DS6's earlier claim that the design
+    carries the predicate is corrected (plan Step 2.1 does).
+  - DS12: `corrected-bytes` = strip trailing `\n` run + append one `\n`, no
+    per-status branch; NUL window pinned to indices 0–8191 inclusive; CRLF
+    fixture `"a\r\n\r\n"` → `"a\r\n"` (strip-all happens to satisfy the design's
+    "leaving `\r\n`" note — verified arithmetically).
+  - DS13: fresh empirical verification on bb 1.13.231 **corrects the earlier
+    DS7 note** — walker option keys are `:pre-visit-dir :post-visit-dir
+    :visit-file :visit-file-failed`; each hook takes **two args** and must
+    return a walk action (`:continue` etc.) or the walk throws. Chosen
+    mechanism: explicit per-argument `(fs/exists? p)` pre-check for D7 error
+    outcomes (hooks not relied on); `:follow-links true` so symlinked dirs are
+    descended instead of silently dropped as non-regular-file visits; a regular
+    file passed as the path argument is itself delivered to `:visit-file`
+    (verified — no special case). `parse-opts` now returns `:defaults?`; only
+    default paths get `fs/exists?`-filtered, in Step 2.1's factored function;
+    "No paths to check." decision lives in `run`.
+  - DS14: interim test invocation recorded for Steps 1.3/2.2 (verified): bb
+    ships `clojure.test`, so
+    `bb --classpath src -e "(require (quote [hugoduncan.bb-task-lib.trailing-newline-test :as t])) (#'t/run-tests)"`
+    runs the suite pre-2.4; Step 2.4 unchanged as own commit, but `babashka/fs`
+    placement is now a single choice — project `:deps`.

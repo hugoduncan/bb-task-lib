@@ -119,7 +119,7 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       add `org.clojure/clojure` **and** the task namespace's runtime deps
       (`babashka/fs`) to run tests that require them.*
 
-- [ ] **DS9 — Settle the outcome entry shape: fix-mode `:status` semantics,
+- [x] **DS9 — Settle the outcome entry shape: fix-mode `:status` semantics,
       walk-failure fields, and offending-vs-all-files inclusion.** Merge of
       plan-review sub-agent findings. Pin down, once, in design "Outcome data
       shape" + plan Step 2.1: (a) `:status` is the *pre-repair* classification
@@ -135,8 +135,26 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       outcomes"; pick one (e.g. only offending/error/repaired entries appear,
       or all do and reporting filters) and align Steps 2.1/2.2/2.3 and the
       tests.
+      *Resolved 2026-12-12 (all three settled once in plan Step 2.1; design.md
+      read-only this pass):*
+      - *(a)* `:status` is the pre-repair classification; a repaired file keeps
+        its `:needs-append`/`:needs-trim` status and gains `:action :repaired`
+        — consistent with the DS6 predicate.
+      - *(b)* I/O/walk-failure entries carry `:status nil` (nil-tolerated, as
+        already noted in implementation.md) plus a new **`:message`** field
+        carrying `(ex-message e)`; plan Step 2.3's I/O-error report line reads
+        `:message` instead of re-catching at report time. Outcome shape is now
+        `{:path :status :action :error? :message}` (`:message` nil except on
+        error entries).
+      - *(c)* Only **interesting** entries appear in outcomes: statuses
+        `:needs-append`, `:needs-trim`, and error entries. `{:ok}`, `{:empty}`,
+        and `{:binary}` files produce no entry — consistent with Step 2.2's
+        "binary/empty absent from outcomes" assertion, and requiring the same
+        for `:ok` (a repaired file is present; a compliant file never is).
+        Check reporting, fix reporting, the exit predicate, and the tests all
+        consume this one list; no reporting-side filtering needed.*
 
-- [ ] **DS10 — Fix-mode output: repaired-file line format and write-failure
+- [x] **DS10 — Fix-mode output: repaired-file line format and write-failure
       case.** Design Reporting says fix mode "prints what it changed" but only
       three formats exist (check-mode missing/surplus wording + I/O error).
       Specify whether fix mode reuses the offender wordings or has distinct
@@ -144,8 +162,22 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       successful classify/trim (does the entry keep `:status :needs-*` with
       `:error? true`, print one line or two?). Steps 2.1 and 2.3 should not
       each invent an answer.
+      *Resolved 2026-12-12 (recorded in plan Step 2.3; design.md read-only this
+      pass):*
+      - Fix mode **reuses the check-mode offender wordings** verbatim for
+        repaired files — no distinct "fixed" lines. One line per interesting
+        outcome, same three formats as DS4/Step 2.3; `:action :repaired` is
+        not printed (fix mode reporting = "print every non-error entry using
+        the offender wording"), so Steps 2.1/2.3 share one formatter.
+      - A *failed write* after successful classify/trim yields **one** outcome
+        entry for that file: `:status` keeps the pre-repair classification
+        (`:needs-append`/`:needs-trim`, per DS9a), with `:error? true` and a
+        `:message`; it prints exactly one I/O-error line, not two. In practice
+        a write failure replaces the repair entirely (the corrected bytes were
+        never written); the entry's status remains meaningful for the exit
+        predicate either way.*
 
-- [ ] **DS11 — Resolve stale design.md text against DS-resolved decisions.**
+- [x] **DS11 — Resolve stale design.md text against DS-resolved decisions.**
       Three spots where design.md contradicts plan/steps/implementation.md:
       (a) D4/"File discovery"/R6-table still name `babashka.fs/walk-files`,
       which DS7 verified does not exist — annotate the design or accept plan
@@ -155,8 +187,23 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       the predicate is "defined once, in the design's Outcome data shape" but
       the design has no such predicate — either add it to the design or correct
       the cross-reference.
+      *Resolved 2026-12-12: this follow-up pass keeps design.md read-only per
+      its own task instructions, so resolution is by annotation rather than
+      edit — the stale design text is explicitly superseded in plan Step 2.1,
+      which now states it is the sole authority for walker mechanics and the
+      exit predicate:*
+      - *(a)* plan Step 2.1 already records `walk-files` as stale; DS13 above
+        adds the current, verified walker API (option keys, 2-arg hooks), making
+        design D4's function name purely historical. No further action needed
+        before implementation; a future design.md revision should replace
+        `walk-files` mentions with `walk-file-tree`.
+      - *(b)/(c)* The DS6 single predicate is stated once, in plan Step 2.1
+        (mirrored by Steps 2.2/2.3 and steps.md), overriding the design's
+        self-contradictory "Exit codes" paragraph. DS6's resolution note is
+        corrected here (it claimed the design carried the predicate; it does
+        not — plan Step 2.1 does). Implementation proceeds from plan Step 2.1.*
 
-- [ ] **DS12 — Decide `corrected-bytes` trim algorithm and boundary test
+- [x] **DS12 — Decide `corrected-bytes` trim algorithm and boundary test
       cases.** Design's "slice from 0 to (len − trailing-newline-count + 1)"
       leaves the trailing-run count computation unstated; a single
       strip-all-trailing-`\n`s-then-append-one-`\n` covers `:needs-append` and
@@ -165,8 +212,22 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       NUL-window boundary index (inside/outside of first 8192 bytes — say which
       exact index is binary), and confirm CRLF EOF behaviour (`\r\n\r\n` trims
       one LF, leaving `\r\n`) with a test fixture.
+      *Resolved 2026-12-12 (recorded in plan Step 1.1):*
+      - Algorithm: **strip the trailing run of `\n` bytes and append exactly
+        one `\n`** — no per-status branch; the same path serves `:needs-append`
+        and `:needs-trim`. Verified against the design's stated CRLF behaviour:
+        for `"a\r\n\r\n"` strip-all appends `"a\r" + "\n"` = `"a\r\n"`, i.e. it
+        does leave one LF after a surviving CR, matching the design Trade-offs
+        note ("trims the extra LF, leaving `\r\\n`") exactly — so no special
+        CRLF case is needed and the design's slice-formula ambiguity is moot.
+      - Boundary pins for Step 1.1 fixtures: NUL window = **byte indices 0–8191
+        inclusive**; a NUL at index 8191 → `{:binary}`, a file whose first NUL
+        sits at index 8192 classifies on its last byte normally. All-newlines
+        input: `"\n\n"` → corrected `"\n"`; `"\n"` alone → `{:ok}` (unchanged);
+        `"a\nb\n\n\n\n"` → corrected `"a\nb\n"`. CRLF fixture: bytes `"a\r\n\r\n"`
+        classify `{:needs-trim}`, correct to `"a\r\n"`.*
 
-- [ ] **DS13 — Choose the missing-path mechanism: explicit `fs/exists?` check
+- [x] **DS13 — Choose the missing-path mechanism: explicit `fs/exists?` check
       vs visitor failure path.** Plan Step 2.1 relies on
       `walk-file-tree`'s `:visit-file-failed`/exception path to yield D7 error
       outcomes; implementation.md's DS7 verification found bb sci may swallow
@@ -180,8 +241,48 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       stance); where the default-paths `fs/exists?` filter lives (plan Step 2.1
       `default-paths` vs Step 2.3 `run` both describe it) and whether
       `parse-opts` returns unfiltered defaults.
+      *Resolved 2026-12-12 after fresh empirical verification on bb 1.13.231
+      (walker option/arity facts below supersede parts of the DS7
+      implementation.md note):*
+      - **Mechanism chosen: hybrid.** Per path argument, an explicit
+        `(fs/exists? p)` check first — missing → one D7 error outcome with a
+        fixed message; never rely on walker failure hooks for existence. Then
+        `walk-file-tree` without `:visit-file-failed` (hooks add no value once
+        existence is pre-checked). The DS7-era worry that bb sci swallows
+        visitor exceptions is **disproven**: a real, current hook signature is
+        used and failures are delivered/propagated correctly — but the
+        explicit check remains the single mechanism so behaviour does not depend
+        on undocumented sci error propagation.
+      - *Walker API facts (verified):* `walk-file-tree`'s visitor option keys
+        are **`:pre-visit-dir [dir attrs]`, `:post-visit-dir [dir ex]`,
+        `:visit-file [file attrs]`, `:visit-file-failed [file ex]`** — each hook
+        takes **2 args** (1-arg hooks throw `ArityException`) and must return
+        `:continue`/`:skip-subtree`/`:skip-siblings`/`:terminate` or the walk
+        throws; plan/steps previously said `{:visit-file #(...)}` (1 arg),
+        which is wrong. Plan Step 2.1 now uses a 2-arg `:visit-file`.
+      - *Regular file as path argument:* `walk-file-tree` visits it via
+        `:visit-file` (verified) — no special case; the `fs/regular-file?`
+        filter admits it and it is checked/fixed like any file.
+      - *Symlinked directories:* default walk does **not** descend into a
+        symlinked dir — the link arrives at `:visit-file` with
+        `(fs/regular-file?) false`, so default behaviour silently drops it.
+        Decision: pass **`:follow-links true`** (verified: walker then treats
+        it as a dir and descends), keeping file symlinks handled by the
+        regular-file filter/read-through semantics per design File discovery.
+        Dangling symlinked dirs cannot reach `fs/exists?`-style handling of a
+        *directory* target; an explicit-path dangling link is instead caught by
+        read failure → D7 error outcome (not silent).
+      - *Default-paths filter placement:* lives in **Step 2.1's factored
+        function**, not in `run`. `parse-opts` (Step 1.2) returns unfiltered
+        paths plus a flag distinguishing defaults from explicit args — simplest
+        shape: `{:fix bool :paths [...] :defaults? bool}` where `:defaults?` is
+        true iff no path arg was given. Explicit paths are **never** filtered
+        (missing/explicit → D7 error); only the default `["src" "test"]` set is
+        `fs/exists?`-filtered, and "all missing" is detected by the factored
+        function returning empty outcomes with `:defaults? true`, letting `run`
+        print "No paths to check." + exit 0. Plan Steps 2.1/2.3 updated.*
 
-- [ ] **DS14 — Reorder or unblock: test runner (Step 2.4) vs test gates
+- [x] **DS14 — Reorder or unblock: test runner (Step 2.4) vs test gates
       (Steps 1.3/2.2).** Steps 1.3 ("all green before commit") and 2.2 have no
       runnable suite until Step 2.4 adds the `:test` alias — but 2.4's
       prerequisites say "none, can land before or after", contradicting those
@@ -192,6 +293,26 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       DS8/plan Step 2.4's runner alias), and drop the "project deps or the
       alias" either/or in plan/steps 2.4 (plan prefers project `:deps`; make it
       the single choice).
+      *Resolved 2026-12-12:*
+      - Chosen option: **record an interim invocation** rather than reorder —
+        Step 2.4's `deps.edn` alias still lands as its own commit, and Steps
+        1.3/2.2 green-checks use a bb one-liner that needs no `deps.edn` change.
+        Verified on this machine (bb 1.13.231): `clojure.test` **is** available
+        in bb (`(require '[clojure.test])` resolves; a test file calling
+        `(run-tests)` runs and reports). Interim command recorded in plan
+        Step 1.3:
+        `bb --classpath src -e "(require (quote [hugoduncan.bb-task-lib.trailing-newline-test :as t])) (#'t/run-tests)"`
+        (Slice 2 adds `(require '[babashka.fs])`, built into bb). Once Step 2.4
+        lands, the normal gate is `clojure -M:test`.
+      - The stale implementation.md claim ("Step 2.4 must add `org.clojure/
+        clojure`") is corrected with a supersession note appended to
+        implementation.md (DS8/plan Step 2.4 chose the cognitect test-runner
+        alias instead).
+      - Plan/steps 2.4's "project deps or the alias" either/or removed: single
+        choice = **`babashka/fs {:mvn/version "0.5.34"}` added to project
+        `:deps`** (Slice 2 code needs it under bb regardless); the `:test`
+        alias carries only `:extra-paths`, the test-runner dep, and
+        `:main-opts`.*
 
 ## Implementation notes for later steps
 

@@ -29,9 +29,12 @@ Create `src/hugoduncan/bb_task_lib/trailing_newline.clj` (namespace alias
   empty → binary (NUL probe, first 8192 bytes) → needs-append → needs-trim/ok.
   Implements **D2** (single classify as domain model), **R4** (rule 1),
   **R5/D3** (rule 2), **R1** (rule 3), **R2/R3** (rule 4).
-- `(corrected-bytes bytes) -> bytes` — append one `\n` for `:needs-append`;
-  slice to exactly one trailing newline for `:needs-trim`; identity otherwise.
-  Implements design "Repair" section; idempotence by construction.
+- `(corrected-bytes bytes) -> bytes` — **strip the entire trailing run of `\n`
+  bytes, then append exactly one `\n`**; identity otherwise (design-steps DS12:
+  one branchless path serves `:needs-append` and `:needs-trim`; verified against
+  the design's CRLF note — `"a\r\n\r\n"` corrects to `"a\r\n"`, i.e. only the
+  extra LF disappears, so no special CRLF case is needed). Implements design
+  "Repair" section; idempotence by construction.
 - Raw-byte reading helper is *not* in this step (belongs to Slice 2's I/O);
   functions accept `[B` directly, keeping them pure per the design.
 
@@ -46,8 +49,14 @@ Edge cases requiring unit tests (design Tests → pure-function cluster):
 - `"a\nb\n\n"` and `"a\nb\n\n\n\n"` → `{:needs-trim}`, corrected = `"a\nb\n"`
   (AC3)
 - bytes containing NUL → `{:binary}`; NUL beyond first 8192 bytes is *not*
-  binary (D3 boundary); empty file containing no newline stays `{:empty}` not
-  `{:needs-append}` (R4 precedence)
+  binary (D3 boundary — DS12 pin: window is indices **0–8191 inclusive**, so a
+  NUL at index 8191 is binary, one first appearing at index 8192 is not);
+  empty file containing no newline stays `{:empty}` not `{:needs-append}` (R4
+  precedence)
+- all-newlines inputs (DS12): `"\n\n"` → corrected `"\n"`; `"\n"` alone →
+  `{:ok}`, unchanged; `"a\nb\n\n\n\n"` → corrected `"a\nb\n"`
+- CRLF EOF fixture (DS12/design Trade-offs): `"a\r\n\r\n"` classifies
+  `{:needs-trim}` and corrects to `"a\r\n"`
 
 Acceptance tests unblocked: AC1–AC5 (as pure-function evidence).
 
@@ -56,15 +65,20 @@ Acceptance tests unblocked: AC1–AC5 (as pure-function evidence).
 Prerequisites: none (can land with or before 1.1, but keep in same slice/commit
 for coherence).
 
-Private `parse-opts` loop over args → `{:fix boolean? :paths [...]}`, idiom
-identical to `cljfmt/parse-opts`; unknown `-` flags treated as paths (precedent
-consistency). Defaults: `fix=false` (check mode, R7/A2), paths `["src" "test"]`
-(R6). Implements **A2**, **R6** defaults half, **R7**.
+Private `parse-opts` loop over args → `{:fix boolean? :paths [...] :defaults?
+boolean?}`, idiom identical to `cljfmt/parse-opts`; unknown `-` flags treated as
+paths (precedent consistency). Defaults: `fix=false` (check mode, R7/A2), paths
+`["src" "test"]` with `defaults?=true` (R6); any explicit path argument sets
+`:paths` to just those args and `:defaults? false`. **`parse-opts` never filters** —
+the `fs/exists?` filtering of default paths lives in Step 2.1's factored
+function, which uses `:defaults?` to decide whether missing paths are an error
+or filtered (DS13). Implements **A2**, **R6** defaults half, **R7**.
 
 Edge cases requiring unit tests:
-- no args → check mode, default paths
-- `--fix` alone → fix mode, default paths
-- mixed `--fix src a/b.clj` → fix mode, explicit paths replace defaults
+- no args → check mode, default paths, `:defaults? true`
+- `--fix` alone → fix mode, default paths, `:defaults? true`
+- mixed `--fix src a/b.clj` → fix mode, explicit paths replace defaults,
+  `:defaults? false`
 - unknown `-x` flag treated as path (precedent behaviour)
 
 ### Step 1.3 — Unit test cluster for the pure functions
@@ -75,6 +89,14 @@ Create `test/hugoduncan/bb_task_lib/trailing_newline_test.clj` (`clojure.test`,
 BDD-style per project standards; private vars via `#'`). Table-driven over the
 byte fixtures listed in Steps 1.1/1.2. Verify: all tests pass before commit.
 
+Interim test invocation (DS14 — `deps.edn` Step 2.4 has not landed yet;
+`clojure -M:test` is not available): run under bb directly (`clojure.test` and
+`babashka.fs` are both bb builtins, verified on bb 1.13.231):
+
+```
+bb --classpath src -e "(require (quote [hugoduncan.bb-task-lib.trailing-newline-test :as t])) (#'t/run-tests)"
+```
+
 ### Step 2.1 — File discovery, read/write helpers, and mode logic
 
 Prerequisites: Slice 1 committed.
@@ -82,30 +104,56 @@ Prerequisites: Slice 1 committed.
 Extend the namespace with the I/O layer confined here (design "File
 discovery"/"Reporting"):
 
-- `default-paths` → `(filterv #(fs/exists? %))` over `["src" "test"]`
-  (P2 pattern; R6 second half). All paths missing after filtering → print
-  "No paths to check." and exit 0 (`file-lengths` precedent, DS7).
-- Walk: `babashka.fs/walk-file-tree` with a `:visit-file` visitor collecting
-  files where `fs/regular-file?` is true (D4 — no external `find`; corrected
-  from the design's stale `walk-files`, which does not exist in current
-  Babashka — see design-steps DS7). Wrap each walk path in
-  `(try ... (catch Exception e ...))`: walking a non-existent or file path is
-  delivered through the visitor's `:visit-file-failed`/exception path, so an
-  explicit path argument that does not exist yields one D7 error outcome
-  (`{:error? true}`, reported like other I/O errors — no crash, no silent
-  skip). Note: `walk-file-tree` returns the root path and is visitor-driven;
-  single-arg lazy seqing throws `ArityException`, so always pass a visitor
-  map.
+This step is the **sole authority for walker mechanics and the exit predicate**,
+superseding the design's stale text (`walk-files`, self-contradictory "Exit
+codes" paragraph — design-steps DS11).
+
+- `default-paths` → `(filterv #(fs/exists? %))` over `["src" "test"]`, applied
+  **only when `:defaults? true`** (P2 pattern; R6 second half; DS13 — explicit
+  paths are never filtered, so a missing explicit path becomes an error outcome
+  below). All default paths missing after filtering → the factored function
+  returns empty outcomes with the defaults flag intact; printing "No paths to
+  check." and exiting 0 is `run`'s job (`file-lengths` precedent, DS7/DS13).
+- Walk: `babashka.fs/walk-file-tree` per path argument with **`:follow-links
+  true`** (so symlinked directories are descended, not silently dropped — DS13)
+  and a 2-arg `:visit-file` hook collecting files where `(fs/regular-file? f)`
+  is true. Verified on bb 1.13.231: the visitor keys are `:pre-visit-dir`,
+  `:post-visit-dir`, `:visit-file`, `:visit-file-failed`; **every hook takes two
+  args** (`[file attrs]`) and must return `:continue`/`:skip-subtree`/
+  `:skip-siblings`/`:terminate`. A regular file passed as the path argument is
+  itself delivered to `:visit-file` (no special case). Do not seq the return
+  value; always pass an options map with hooks.
+- Missing-path mechanism (**DS13**): explicit per-argument `(fs/exists? p)`
+  check *before* walking — a missing path yields one D7 error outcome directly,
+  without depending on walker failure hooks (bb sci's handling of exceptions
+  thrown inside hooks is not contractually stable). No `:visit-file-failed` hook
+  is used. Still wrap the walk body in `(try ... (catch Exception e ...))` so a
+  mid-walk I/O failure yields an error outcome rather than escaping.
 - Read whole file as `[B]`; classify; act:
-  - check mode: collect offending `(path, reason)` pairs
+  - check mode: record offending files as outcomes
   - fix mode: for actionable statuses write `corrected-bytes`; compliant/empty/
     binary files never opened for writing (design guarantee)
-- Per-file outcome entries `{:path :status :action :error?}` (design "Outcome
-  data shape"): one shape drives check reporting, fix reporting, exit policy,
-  and I/O-error handling.
-- I/O-error handling (**D7**): read/write failures produce an outcome entry
-  with `:error? true` — reported to stderr by `run` like an offender; no
-  exception escapes the factored function.
+- Per-file outcome entries **`{:path :status :action :error? :message}`** (DS9,
+  extending the design "Outcome data shape"): one shape drives check reporting,
+  fix reporting, exit policy, and I/O-error handling. Semantics pinned once
+  here:
+  - `:status` is the **pre-repair** classification; a repaired file keeps its
+    `:needs-append`/`:needs-trim` status and gains `:action :repaired` (DS9a).
+  - Error/walk-failure entries carry `:status nil`, `:error? true`, and a
+    **`:message`** string (from `(ex-message e)` where an exception exists, else
+    a fixed message like "no such file or directory"); `:message` is nil on all
+    non-error entries (DS9b).
+  - **Only interesting entries appear**: statuses `:needs-append`, `:needs-trim`
+    (check mode) or repaired files' pre-repair status with `:action :repaired`
+    (fix mode), plus error entries. `{:ok}`, `{:empty}`, `{:binary}` files
+    produce **no** entry — reporting and tests consume the list directly, no
+    filtering side (DS9c). A failed write after successful classify keeps the
+    pre-repair status with `:error? true` and prints one I/O-error line, not two
+    (DS10).
+- I/O-error handling (**D7**): read/write failures produce an outcome entry as
+  above — reported to stderr by `run` like an offender; no exception escapes
+  the factored function. Catch read and write separately per file: a failed
+  read must not attempt the fix-mode write (implementation notes).
 - Exit-code policy (**DS6**, single definition — Steps 2.1–2.3 share it):
   exit 1 iff `(some :error? outcomes)` or any outcome has `:status`
   `:needs-append`/`:needs-trim`, in **both** modes; i.e. a *repaired* file
@@ -138,28 +186,36 @@ Tests using `fs/create-temp-dir` fixtures covering:
   outcome data (AC7, R7); fix-mode outcomes on repaired files signal failure
   per the DS6 exit predicate (D5)
 - binary and empty files absent from outcomes in both modes (AC4/AC5 wiring)
+  — also assert `:ok` files produce no entry (DS9c)
+
+Interim test invocation: same bb one-liner as Step 1.3 until Step 2.4 lands
+(DS14).
 
 ### Step 2.3 — `run` entry and `bb.edn` registration
 
 Prerequisites: 2.1, 2.2.
 
-Add thin `run` glue: parse opts (→ if all paths missing after default
-filtering, print "No paths to check." and exit 0 — DS7) → walk → classify/act
-→ report offending files and I/O errors to stderr with the message formats
-defined here and in the design (R9, P3, D7) → `System/exit` using the single
-DS6 exit predicate defined in Step 2.1 (`:error? true` or status
-`:needs-append`/`:needs-trim` present). The three report line formats are (design-steps
-DS4 — recorded here because design.md is not edited at plan-review time; the
-design "Reporting" section carries only the first two):
+Add thin `run` glue: parse opts → call the Step 2.1 factored function → if it
+returned empty outcomes and `:defaults? true`, print "No paths to check." and
+exit 0 (DS7/DS13 — this check lives only here; `parse-opts` and the factored
+function never filter explicitly) → report every outcome to stderr with the
+three line formats defined below → `System/exit` using the single DS6 exit
+predicate defined in Step 2.1 (`:error? true` or status `:needs-append`/
+`:needs-trim` present). Because outcomes carry only interesting entries (DS9c),
+reporting is a straight map over the outcome list — one line per entry, no
+filtering — and **fix mode reuses the check-mode offender wordings verbatim**
+for repaired files (DS10; `:action :repaired` is not printed):
 
 ```
 trailing-newline: missing final newline     <path>
 trailing-newline: surplus trailing newlines <path>
-trailing-newline: I/O error                 <path>  <exception message>
+trailing-newline: I/O error                 <path>  <message>
 ```
 
-The I/O-error line is produced for outcome entries with `:error? true` (D7);
-the exception message comes from the caught exception (`(ex-message e)`). Register in `bb.edn` mirroring the `file-lengths` shape
+The first two lines are selected by `:status`; the I/O-error line by
+`:error? true` (D7), printing the outcome's **`:message`** field (populated at
+catch time from `(ex-message e)`, or a fixed message — DS9b); no re-catching at
+report time. Register in `bb.edn` mirroring the `file-lengths` shape
 (`:doc`, `:requires`, `:task`) — R10/P1. Note: requirements' Task-shape clause
 originally said `:files`; corrected to `:requires` per actual precedent keys
 (design-steps DS3). Doc one-liner: "Check or fix missing/surplus trailing
@@ -171,9 +227,9 @@ Verification: manual smoke runs of both modes against a scratch file;
 
 ### Step 2.4 — `:test` alias in `deps.edn` (T2)
 
-Prerequisites: none strictly (can land before or after the Slice 2 code steps);
-kept as its own commit per design-steps implementation notes since it touches a
-shared project file.
+Prerequisites: none strictly — Steps 1.3/2.2 use the interim bb invocation
+(Steps 1.3/2.2, DS14), so this alias is not a gate for earlier steps; kept as
+its own commit since it touches a shared project file.
 
 Add a `:test` alias to `deps.edn` that is **actually runnable** (DS8 — an
 alias with only `:extra-paths`/`:extra-deps` executes nothing):
@@ -187,14 +243,14 @@ alias with only `:extra-paths`/`:extra-deps` executes nothing):
 ```
 
 This supersedes the earlier T2 sketch (`:extra-paths` + `org.clojure/clojure`
-only): the runner is what makes `clojure -M:test` do anything, and
-`babashka/fs` must also be resolvable — either add it to project `:deps` (the
-task namespace requires it at runtime under bb regardless) or via the alias's
-`:extra-deps`; prefer adding `babashka/fs {:mvn/version "0.5.34"}` to
-project `:deps` since Slice 2 code needs it either way (verified: this repo's
-plain classpath has no `babashka.fs`). Caveat: the user-level
-`~/.clojure/deps.edn` defines a bare `:test` alias; project-level alias
-merging wins, but the project alias must carry its own `:main-opts`.
+only): the runner is what makes `clojure -M:test` do anything. Dependency
+placement (**DS14 — single choice**): add **`babashka/fs {:mvn/version
+"0.5.34"}` to project `:deps`** (not the alias's `:extra-deps`) — Slice 2 code
+requires it under bb regardless, so the project-level declaration is the one
+home; verified this repo's plain classpath currently has no `babashka.fs`.
+Caveat: the user-level `~/.clojure/deps.edn` defines a bare `:test` alias;
+project-level alias merging wins, but the project alias must carry its own
+`:main-opts` (it does).
 
 Acceptance tests unblocked: none directly — it makes Steps 1.3/2.2's test files
 runnable as a suite from a single command (`clojure -M:test`).
@@ -225,8 +281,10 @@ fails (cognitect/test-runner property).
   with `:extra-paths ["test"]`, the `com.cognitect/test-runner` dependency, and
   `:main-opts ["-m" "cognitect.test-runner"]` (a bare extra-paths/extra-deps
   alias runs nothing — verified). An alternative would be a bb task, but a deps
-  alias keeps test tooling out of the shipped task surface. Flagged in open
-  questions below — the design called this non-blocking.
+  alias keeps test tooling out of the shipped task surface. Steps 1.3/2.2 use
+  an interim bb one-liner (DS14) until this lands; `babashka/fs` goes in
+  project `:deps`, not the alias (DS14). The design's open question on test
+  invocation is now settled by Step 2.4.
 
 ## Simplicity review notes (plan self-review)
 
