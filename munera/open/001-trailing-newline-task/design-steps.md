@@ -39,6 +39,19 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       `{:doc :requires :task}`; requirements' Task-shape clause corrected to
       match.*
 
+- [ ] **DS4 — Specify the I/O-error stderr message format.** The design's
+      "Reporting" section defines only two offending-file formats (missing /
+      surplus trailing newlines), but plan Step 2.3 and D7 require `run` to
+      also report per-file I/O-error outcomes. Add a third message format to
+      design.md Reporting (e.g. `trailing-newline: error   <path>`, or include
+      the exception message) so Step 2.1/2.3 don't each invent one.
+
+- [ ] **DS5 — Align plan.md steps with steps.md.** `steps.md` carries a
+      Step 2.4 (deps.edn `:test` alias, T2) that has no corresponding step
+      section in plan.md; it appears only under decision T2 and the
+      verification line. Add a Step 2.4 description to plan.md Slice 2 (or an
+      explicit cross-reference) so the two files agree on the step set.
+
 ## Implementation notes for later steps
 
 - T1's outcome function should return per-file structured data (path, status,
@@ -48,3 +61,6 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
 - Step 2.4 (`deps.edn` `:test` alias, T2) touches a shared project file; keep
   it as its own commit so the task's core namespace remains revertable
   independently of test tooling changes.
+- When implementing D7 error entries in Step 2.1, catch I/O exceptions around
+  read and write separately per file — a failed read must still yield an
+  outcome (so check mode reports it) without attempting the fix-mode write.
