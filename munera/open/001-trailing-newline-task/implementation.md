@@ -312,3 +312,11 @@
   Step 2.4's alias shape is correct as specified; the failure is a tooling/
   resolution quirk of self-referential local deps, not a deps.edn authoring
   error — left unchecked for that reason (no known fix within repo scope).
+
+- Second implementation review (2026-12-12, three parallel facet reviews —
+  coverage, code quality, tests; commits a788232..HEAD): all facets passed.
+  Added 4 follow-up steps to steps.md (Slice 4, items 4.1–4.4). Non-compliance
+  with orchestration instructions: the `sub-agent` workflow failed to compile
+  (template var without `:path`), so facets ran via the `reviewer` workflow
+  instead; async delegate results were not retrievable in the parent context,
+  forcing sync mode.

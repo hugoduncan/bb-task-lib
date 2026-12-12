@@ -90,6 +90,31 @@
       (interim invocation, DS14). Check: `clojure -M:test` runs the suite from a
       single command, passes, and exits non-zero on failure.
 
+## Slice 4 — Second implementation-review follow-ups (2026-12-12)
+
+- [ ] **4.1** Preserve the pre-repair status on write-failure outcomes: in
+      `process-file!`, a throw from `write-file-bytes` currently yields
+      `{:status nil :error? true}`, but DS10/step 2.1 pin "failed write keeps
+      the pre-repair status with `:error? true`". Catch read and write
+      separately (or thread the computed status into the error entry) so the
+      entry retains its `:needs-append`/`:needs-trim` status; one line, no
+      change to the exit predicate.
+- [ ] **4.2** Simplify the I/O helpers in `trailing_newline.clj`: drop the
+      misleading `^java.io.File` hint on `process-file!` (the walker delivers
+      `java.nio.file.Path`) and remove the redundant `(java.io.File. (str f))`
+      wrapping in `read-file-bytes`/`write-file-bytes` — `clojure.java.io`
+      accepts the Path directly (or use `Files/readAllBytes`/`Files/write`).
+- [ ] **4.3** Tests: repeat the "binary, empty and ok files absent from
+      outcomes" fixture with `:fix true`, asserting both empty outcomes and
+      byte-identical file contents — the only regression currently unguarded
+      in AC4/AC5 wiring (R4's never-modify obligation in fix mode). Also add
+      one `should-fail?` table row: check mode with an error entry alone →
+      true.
+- [ ] **4.4** Cosmetic consistency: normalise the new `test` task's formatting
+      in `bb.edn` to the surrounding task entries' style; make `bytes-of`
+      charset-explicit (`(.getBytes s "UTF-8")`) and write the binary test
+      fixture with the same idiom as the other fixtures in the file.
+
 ## Slice 3 — Implementation-review follow-ups (2026-12-12)
 
 - [x] **3.1** Make the DS19 "scan continues past bad file" test real:
