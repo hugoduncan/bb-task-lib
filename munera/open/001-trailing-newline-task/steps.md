@@ -92,20 +92,20 @@
 
 ## Slice 3 — Implementation-review follow-ups (2026-12-12)
 
-- [ ] **3.1** Make the DS19 "scan continues past bad file" test real:
+- [x] **3.1** Make the DS19 "scan continues past bad file" test real:
       `check-files-test`'s flanked-violators case never induces a read
       failure, so it would pass even if the per-file catch in `:visit-file`
       were deleted (steps 2.2 sanctioned portable failure triggers as
       untested glue, but the test name claims more than it asserts). Rename
       to what it actually tests ("adjacent violators both reported") or induce
       a genuine read failure so the inner catch is exercised.
-- [ ] **3.2** Cover the DS6 exit predicate: step 2.2 claims "exit-0 via run's
+- [x] **3.2** Cover the DS6 exit predicate: step 2.2 claims "exit-0 via run's
       check" and "repaired files signal failure per the DS6 predicate", but no
       test exercises `run`'s exit decision — only `check-files` outcome data.
       Extract a small pure `should-fail? [outcomes fix?]` (or equivalent) seam
       and table-test it in both modes, or amend step 2.2's wording to concede
       the run-level exit behaviour is untested glue per DS20-style rationale.
-- [ ] **3.3** Simplify `trailing_newline.clj`: factor one private
+- [x] **3.3** Simplify `trailing_newline.clj`: factor one private
       `new-with-trailing-newline` helper used by both `append-newline` and
       `trim-and-append` (currently two different byte-array construction
       mechanisms — internal consistency break), and stop classifying twice per
@@ -113,7 +113,7 @@
       `corrected-bytes`; pass the computed status or branch on it). While
       there: rename the shadowing `path-str` local in `walk-one-path!` and
       simplify `run`'s two-source map rebuild destructuring.
-- [ ] **3.4** Test polish: delete the duplicated
+- [x] **3.4** Test polish: delete the duplicated
       `(aset-byte bs 8999 (int \newline))` line in the "NUL at index 8192"
       boundary test; tighten the check/fix-mode outcome assertions from
       `some #(...)` to exact sorted path→status vectors for stronger failure

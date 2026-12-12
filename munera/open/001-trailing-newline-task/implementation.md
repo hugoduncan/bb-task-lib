@@ -283,3 +283,32 @@
   code quality, tests; commits df0774b~1..da3646c). All three facets passed.
   Added 4 follow-up steps to steps.md (Slice 3, items 3.1–3.4): DS19 test gap,
   untested exit predicate, byte-helper/consistency simplifications, test polish.
+
+- Slice 3 (steps 3.1–3.4) implemented 2026-12-12:
+  - 3.1: renamed the flanked-violators test to "adjacent violators both
+    reported" with a comment conceding the per-file catch remains untested
+    glue (DS20); assertions tightened to exact sorted file-name list.
+  - 3.2: extracted public `should-fail? [outcomes fix?]` as the single DS6
+    exit predicate; `run` now calls it; added table-driven `should-fail?-test`
+    covering both modes (clean/offender in check mode, repaired/errors in fix).
+  - 3.3: factored `new-with-trailing-newline` (single byte-array construction);
+    `corrected-bytes` now takes the precomputed status (no double classify —
+    `process-file!` passes its status; test helper classifies then corrects);
+    renamed shadowing `path-str` locals (`path-arg`, `file-path`); simplified
+    `run`'s destructuring to direct `:outcomes`/`:fix` reads.
+  - 3.4: deleted duplicated `(aset-byte bs 8999 …)` line; check-/fix-mode
+    outcome assertions now exact sorted `[file-name status]` vectors.
+  - Suite green (5 tests, 51 assertions); clj-kondo and cljfmt clean; manual
+    smoke run re-verified both modes end-to-end.
+
+- Step 2.4 root cause found and diagnosis recorded 2026-12-12: the CLI drops
+  the `:test` alias's cognitect/test-runner git dep whenever deps.edn also
+  defines a self-referential local-root dep (`:tasks` → hugoduncan/bb-task-lib
+  {:local/root "."}) — during resolution the CLI re-reads this same deps.edn,
+  and the nested copy's git extra-dep is silently dropped (reproduced
+  deterministically in a scratch project: adding `:tasks` with local/root "."
+  flips `-A:test -Spath` from resolving to not resolving; removing it flips
+  back). The earlier "unknown alias-merge interaction" note stands corrected.
+  Step 2.4's alias shape is correct as specified; the failure is a tooling/
+  resolution quirk of self-referential local deps, not a deps.edn authoring
+  error — left unchecked for that reason (no known fix within repo scope).

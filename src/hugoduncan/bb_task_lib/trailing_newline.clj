@@ -30,30 +30,31 @@
       (= (char (aget bs (- n 2))) \newline) :needs-trim
       :else :ok)))
 
-(defn- append-newline [^bytes bs]
-  (let [out (byte-array (inc (count bs)))]
-    (System/arraycopy bs 0 out 0 (count bs))
-    (aset-byte out (count bs) (int \newline))
+(defn- new-with-trailing-newline
+  "Copy the first n bytes of bs followed by a single newline."
+  [^bytes bs n]
+  (let [out (byte-array (inc n))]
+    (System/arraycopy bs 0 out 0 n)
+    (aset-byte out n (int \newline))
     out))
-
-(defn- trim-and-append [^bytes bs]
-  (let [n     (count bs)
-        start (loop [i n]
-                (if (and (pos? i) (= \newline (char (aget bs (dec i)))))
-                  (recur (dec i))
-                  i))]
-    (byte-array (concat (map byte (take start bs)) [(int \newline)]))))
 
 (defn corrected-bytes
   "Return bytes with the trailing newline run normalised to exactly one:
   append a single newline when missing; strip the entire trailing run of
   newlines and append exactly one otherwise. Compliant, empty and binary
   inputs are returned unchanged. Idempotent by construction."
-  [^bytes bs]
-  (case (classify bs)
-    :needs-append (append-newline bs)
-    :needs-trim   (trim-and-append bs)
-    bs))
+  [^bytes bs status]
+  (let [n     (count bs)
+        start (if (= :needs-trim status)
+                (loop [i n]
+                  (if (and (pos? i) (= \newline (char (aget bs (dec i)))))
+                    (recur (dec i))
+                    i))
+                n)]
+    (case status
+      :needs-append (new-with-trailing-newline bs n)
+      :needs-trim   (new-with-trailing-newline bs start)
+      bs)))
 
 (defn- parse-opts [args]
   (loop [args  args
@@ -102,34 +103,34 @@
         status (classify bytes)]
     (when (interesting? status)
       (when fix?
-        (write-file-bytes f (corrected-bytes bytes)))
+        (write-file-bytes f (corrected-bytes bytes status)))
       {:path path :status status :error? false :message nil})))
 
 (defn- walk-one-path!
   "Walk a single path argument, collecting outcome entries into outcomes atom.
   Returns the walker's own error entry if the walk itself fails (DS19 outer catch)."
-  [path-str outcomes fix?]
-  (if-not (fs/exists? path-str)
+  [path-arg outcomes fix?]
+  (if-not (fs/exists? path-arg)
     ;; Explicit path missing → D7 error outcome with fixed message (DS24)
-    (vswap! outcomes conj {:path path-str :status nil :error? true
+    (vswap! outcomes conj {:path path-arg :status nil :error? true
                            :message "no such file or directory"})
     (try
-      (fs/walk-file-tree path-str
+      (fs/walk-file-tree path-arg
                          {:follow-links true
                           :visit-file (fn [f _attrs]
                                         (when (fs/regular-file? f)
-                                          (let [path-str (str f)]
+                                          (let [file-path (str f)]
                                             (try
                                               (when-let [outcome (process-file! f fix?)]
                                                 (vswap! outcomes conj outcome))
                                               (catch Exception e
                                                 (vswap! outcomes conj
-                                                        {:path path-str :status nil :error? true
+                                                        {:path file-path :status nil :error? true
                                                          :message (ex-message e)})))))
                                         :continue)})
       (catch Exception e
         ;; Walker-internal failure only (DS19 outer catch)
-        (vswap! outcomes conj {:path path-str :status nil :error? true
+        (vswap! outcomes conj {:path path-arg :status nil :error? true
                                :message (ex-message e)})))))
 
 (defn check-files
@@ -146,8 +147,8 @@
     (if no-paths?
       {:outcomes [] :no-paths? true}
       (let [outcomes (volatile! [])]
-        (doseq [p effective-paths]
-          (walk-one-path! p outcomes fix))
+        (doseq [path-arg effective-paths]
+          (walk-one-path! path-arg outcomes fix))
         {:outcomes (sort-by :path @outcomes)
          :no-paths? false}))))
 
@@ -162,9 +163,18 @@
       (= :needs-trim status)
       (println "trailing-newline: surplus trailing newlines" path))))
 
+(defn should-fail?
+  "Exit predicate (DS6): true when the process must signal failure — in check
+  mode when any outcome exists (all are offenders per DS9c), in fix mode only
+  on I/O errors (:error?), since successful repairs exit 0 (D5/C9)."
+  [outcomes fix?]
+  (boolean (if fix?
+             (some :error? outcomes)
+             (seq outcomes))))
+
 (defn run
   "Entry point for bb task. Parses args, checks/fixes files, reports results,
-  and exits with appropriate code. Check mode: exits 1 if any offending files.
+  and exits via should-fail?. Check mode: exits 1 if any offending files.
   Fix mode: exits non-zero only on I/O errors (D5/C9: successful repairs exit 0)."
   []
   (let [opts   (parse-opts *command-line-args*)
@@ -173,15 +183,8 @@
       (do
         (println "No paths to check.")
         (System/exit 0))
-      (let [{:keys [outcomes fix]} {:outcomes (:outcomes result) :fix (:fix opts)}]
+      (let [outcomes (:outcomes result)
+            fix?     (:fix opts)]
         ;; Report each outcome (DS22 order: report then exit)
         (run! report-outcome! outcomes)
-        ;; Exit per DS6/plan Step 2.1:
-        ;; - Check mode: exit 1 iff any outcome exists (all are offenders per DS9c)
-        ;; - Fix mode: exit non-zero only on :error? entries (D5/C9: repairs exit 0)
-        (System/exit
-         (if fix
-           ;; Fix mode: fail only on errors
-           (if (some :error? outcomes) 1 0)
-           ;; Check mode: fail if any outcomes
-           (if (seq outcomes) 1 0)))))))
+        (System/exit (if (should-fail? outcomes fix?) 1 0))))))

@@ -7,7 +7,9 @@
 (defn- bytes-of [^String s] (.getBytes s))
 
 (defn- corrected-string [s]
-  (String. ^bytes (trailing-newline/corrected-bytes (bytes-of s))))
+  (let [bs (bytes-of s)]
+    (String. ^bytes (trailing-newline/corrected-bytes bs
+                                                      (trailing-newline/classify bs)))))
 
 (deftest classify-test
   ;; Classifies a file's trailing-newline state per the design's rule order
@@ -35,7 +37,6 @@
       ;; byte-array zero-initialises every byte, so a neutral fill is needed
       ;; before probing the window boundary.
       (dotimes [i 9000] (aset-byte bs i (int \a)))
-      (aset-byte bs 8999 (int \newline))
       (aset-byte bs 8999 (int \newline))
       (aset-byte bs 8192 0)
       (is (= :ok (trailing-newline/classify bs)))))
@@ -131,15 +132,10 @@
             result    (trailing-newline/check-files
                        {:fix false :paths [dir-str] :defaults? false})
             outcomes  (:outcomes result)]
-        (is (= 2 (count outcomes)))
-        ;; Outcomes sorted by path (DS23)
-        (let [paths (map :path outcomes)]
-          (is (= paths (sort paths))))
-        ;; Both offenders present with correct statuses
-        (is (some #(= :needs-append (:status %)) outcomes))
-        (is (some #(= :needs-trim (:status %)) outcomes))
-        ;; No errors in check mode on valid files
-        (is (not-any? :error? outcomes)))))
+        ;; Exact sorted path→status vector (DS23): strongest failure signal
+        (is (= [["double-newline.txt" :needs-trim]
+                ["no-newline.txt"     :needs-append]]
+               (map (juxt #(fs/file-name (:path %)) :status) outcomes))))))
 
   (testing "fix mode repairs files and includes pre-repair status"
     ;; D5/DS9c: repaired files keep their needs-* status, no :error? entries
@@ -155,12 +151,10 @@
         ;; Both files repaired
         (is (= "text\n" content1))
         (is (= "text\n" content2))
-        ;; Outcomes include both with pre-repair statuses
-        (is (= 2 (count outcomes)))
-        (is (some #(= :needs-append (:status %)) outcomes))
-        (is (some #(= :needs-trim (:status %)) outcomes))
-        ;; No errors (successful repairs don't count as errors per D5)
-        (is (not-any? :error? outcomes)))))
+        ;; Exact sorted path→status vector; no errors per D5
+        (is (= [["fix1.txt" :needs-append]
+                ["fix2.txt" :needs-trim]]
+               (map (juxt #(fs/file-name (:path %)) :status) outcomes))))))
 
   (testing "binary, empty, and ok files absent from outcomes"
     ;; DS9c: only interesting entries appear
@@ -185,18 +179,34 @@
             _       (spit (str dir-str "/mmm.txt") "middle no newline")
             result  (trailing-newline/check-files
                      {:fix false :paths [dir-str] :defaults? false})
-            paths   (map :path (:outcomes result))]
-        (is (= 3 (count paths)))
-        (is (= paths (sort paths))))))
+            paths   (map #(fs/file-name (:path %)) (:outcomes result))]
+        (is (= ["aaa.txt" "mmm.txt" "zzz.txt"] paths)))))
 
-  (testing "scan continues past bad file with flanked violators"
-    ;; DS19: per-file try/catch doesn't abort walk; though we can't easily induce
-    ;; portable read failures, the missing-path case exercises the error shape
+  (testing "adjacent violators both reported"
+    ;; Two neighbouring offender files both appear; note this does NOT induce a
+    ;; read failure, so it does not exercise the per-file catch (DS20 glue)
     (fs/with-temp-dir [dir {}]
       (let [dir-str (str dir)
             _       (spit (str dir-str "/before.txt") "no newline")
             _       (spit (str dir-str "/after.txt") "also no newline")
             result  (trailing-newline/check-files
                      {:fix false :paths [dir-str] :defaults? false})]
-        ;; Both violators appear despite potential issues in between
-        (is (= 2 (count (:outcomes result))))))))
+        (is (= ["after.txt"  "before.txt"]
+               (map #(fs/file-name (:path %)) (:outcomes result))))))))
+
+(deftest should-fail?-test
+  ;; DS6 exit predicate, table-tested in both modes (step 3.2)
+  (let [offender [{:path "a" :status :needs-append :error? false :message nil}]
+        repaired [{:path "a" :status :needs-trim   :error? false :message nil}]
+        err      [{:path "a" :status nil :error? true :message "boom"}]
+        mixed    (conj offender err)]
+    (is (false? (@#'trailing-newline/should-fail? [] false))
+        "clean check-mode scan passes")
+    (is (true? (@#'trailing-newline/should-fail? offender false))
+        "check mode fails on offenders")
+    (is (false? (@#'trailing-newline/should-fail? repaired true))
+        "fix mode exits 0 after successful repairs (D5/C9)")
+    (is (true? (@#'trailing-newline/should-fail? err true))
+        "fix mode fails on I/O errors")
+    (is (true? (@#'trailing-newline/should-fail? mixed false))
+        "check mode fails when errors are present too")))
