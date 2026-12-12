@@ -336,3 +336,10 @@
   - 4.4: normalised `test` task formatting in `bb.edn`; made `bytes-of`
     charset-explicit via `(.getBytes s "UTF-8")`.
   - Suite green (5 tests, 56 assertions); clj-kondo and cljfmt clean.
+
+- Third implementation review (2026-12-12, three parallel facet reviews —
+  coverage, code quality, tests; commits df0774b~1..68659d7): all facets
+  passed; added 7 follow-up steps to steps.md (Slice 5). Non-compliance with
+  orchestration instructions: the `sub-agent` workflow failed to compile
+  (template var "input" without a :path), so facets ran via the `reviewer`
+  workflow instead.
