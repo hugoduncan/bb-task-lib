@@ -4,25 +4,22 @@
 Branch `add-tasks` — adding new babashka tasks to `hugoduncan/bb-task-lib`.
 
 ## Project Snapshot
-- **Lib:** `hugoduncan/bb-task-lib` — babashka task library installed via `bbum`
-- **Manifest:** `bbum.edn` — defines `:lib` and `:tasks` map; each task has `:doc`, `:files`, `:task`
+- **Lib:** `hugoduncan/bb-task-lib` — standalone babashka task library consumed via bb local/path dependencies
 - **Src:** `src/hugoduncan/bb_task_lib/`
 - **Existing tasks:** `:ref-report` (clojure-lsp public fn visibility), `:file-lengths` (line-count CI gate)
 
 ## Task Shape
+Tasks are declared in `bb.edn` under `:tasks`:
 ```edn
-:task-name
-{:doc   "One-liner description"
- :files ["src/hugoduncan/bb_task_lib/task_name.clj"]
- :task  {:doc      "..."
-         :requires ([hugoduncan.bb-task-lib.task-name :as task-name])
-         :task     (task-name/run)}}
+task-name
+{:doc      "One-liner description"
+ :requires ([hugoduncan.bb-task-lib.task-name :as task-name])
+ :task     (task-name/run)}
 ```
+Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
 
 ## Status
 `:gordian`, `:clj-kondo`, `:cljfmt` tasks added and registered.
-`bbum` itself updated: `z-splice-tasks` now inserts tasks in alphabetical order (or grouped by prefix).
-The bbum commit is in `/Users/duncan/projects/hugoduncan/bbum/bbum-master` on branch `bbum-master`.
 
 ## Completed Tasks
 - `:gordian` — `src/hugoduncan/bb_task_lib/gordian.clj`

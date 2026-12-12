@@ -1,0 +1,5 @@
+{:paths ["src"]
+ :deps {}
+ aliases
+ {:tasks
+  {:extra-deps {hugoduncan/bb-task-lib {:local/root "."}}}}}
