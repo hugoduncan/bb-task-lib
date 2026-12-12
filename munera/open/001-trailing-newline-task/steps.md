@@ -36,5 +36,5 @@
       the `file-lengths` shape (R10/P1). Check: smoke-run both modes on a
       scratch file; fix-mode idempotence; `bb clj-kondo` and `bb cljfmt` clean.
 - [ ] **2.4** Make the test suite runnable: add minimal `:test` alias to
-      `deps.edn` (T2 — see plan open question). Check: suite runs from a
+      `deps.edn` (T2 — see plan Step 2.4). Check: suite runs from a
       single command and passes.

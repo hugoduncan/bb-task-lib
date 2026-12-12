@@ -19,3 +19,11 @@
   - Tests currently have no runner: `deps.edn` has only a `:tasks` alias with
     the local lib dep, no `:test` alias and no test files — Step 2.4 (T2) must
     add both `:extra-paths ["test"]` and `org.clojure/clojure`.
+- Plan-review follow-ups DS4/DS5 resolved 2026-12-12:
+  - DS4: the I/O-error stderr format is now specified in plan Step 2.3 (design.md
+    was read-only for this pass): `trailing-newline: I/O error   <path>  <exception
+    message>` using `(ex-message e)`, emitted for outcome entries with
+    `:error? true`. Step 2.1 needs no reporting change — it only produces the
+    outcome data; formatting lives solely in `run` (Step 2.3).
+  - DS5: plan.md Slice 2 gained a Step 2.4 section matching steps.md 2.4; the
+    two files now agree on the step set 1.1–1.3, 2.1–2.4.

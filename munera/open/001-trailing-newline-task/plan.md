@@ -126,8 +126,19 @@ Tests using `fs/create-temp-dir` fixtures covering:
 Prerequisites: 2.1, 2.2.
 
 Add thin `run` glue: parse opts → walk → classify/act → report offending files
-and I/O errors to stderr with the design's two message formats (R9, P3, D7) →
-`System/exit`. Register in `bb.edn` mirroring the `file-lengths` shape
+and I/O errors to stderr with the message formats defined here and in the design
+(R9, P3, D7) → `System/exit`. The three report line formats are (design-steps
+DS4 — recorded here because design.md is not edited at plan-review time; the
+design "Reporting" section carries only the first two):
+
+```
+trailing-newline: missing final newline     <path>
+trailing-newline: surplus trailing newlines <path>
+trailing-newline: I/O error                 <path>  <exception message>
+```
+
+The I/O-error line is produced for outcome entries with `:error? true` (D7);
+the exception message comes from the caught exception (`(ex-message e)`). Register in `bb.edn` mirroring the `file-lengths` shape
 (`:doc`, `:requires`, `:task`) — R10/P1. Note: requirements' Task-shape clause
 originally said `:files`; corrected to `:requires` per actual precedent keys
 (design-steps DS3). Doc one-liner: "Check or fix missing/surplus trailing
@@ -136,6 +147,23 @@ newlines (defaults to check on src/ + test/)".
 Verification: manual smoke runs of both modes against a scratch file;
 `bb trailing-newline --fix` idempotence; lint (`bb clj-kondo`) and format
 (`bb cljfmt`) clean.
+
+### Step 2.4 — `:test` alias in `deps.edn` (T2)
+
+Prerequisites: none strictly (can land before or after the Slice 2 code steps);
+kept as its own commit per design-steps implementation notes since it touches a
+shared project file.
+
+Add a minimal `:test` alias to `deps.edn`: `{:extra-paths ["test"] :extra-deps
+{org.clojure/clojure "..."}}` (exact clojure version aligned with existing
+dependencies in `:paths`/`:deps`). This is the same change described under
+decision **T2** and referenced by steps.md 2.4; no other files are touched.
+
+Acceptance tests unblocked: none directly — it makes Steps 1.3/2.2's test files
+runnable as a suite from a single command (`clojure -M:test`).
+
+Verification: `clojure -M:test` runs the suite and exits successfully (once
+Slice 1/2 test files exist).
 
 ## Decisions affecting requirements or later implementation
 

@@ -39,18 +39,26 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       `{:doc :requires :task}`; requirements' Task-shape clause corrected to
       match.*
 
-- [ ] **DS4 — Specify the I/O-error stderr message format.** The design's
+- [x] **DS4 — Specify the I/O-error stderr message format.** The design's
       "Reporting" section defines only two offending-file formats (missing /
       surplus trailing newlines), but plan Step 2.3 and D7 require `run` to
       also report per-file I/O-error outcomes. Add a third message format to
       design.md Reporting (e.g. `trailing-newline: error   <path>`, or include
       the exception message) so Step 2.1/2.3 don't each invent one.
+      *Resolved 2026-12-12: third format defined in plan Step 2.3 —*
+      `trailing-newline: I/O error   <path>  <exception message>` *(from*
+      `(ex-message e)`*), for outcome entries with `:error? true` (D7). Recorded
+      in plan.md rather than design.md because design.md was read-only for this
+      follow-up pass; the plan is the sole authority Steps 2.1/2.3 implement.*
 
-- [ ] **DS5 — Align plan.md steps with steps.md.** `steps.md` carries a
+- [x] **DS5 — Align plan.md steps with steps.md.** `steps.md` carries a
       Step 2.4 (deps.edn `:test` alias, T2) that has no corresponding step
       section in plan.md; it appears only under decision T2 and the
       verification line. Add a Step 2.4 description to plan.md Slice 2 (or an
       explicit cross-reference) so the two files agree on the step set.
+      *Resolved 2026-12-12: plan.md Slice 2 gained a "Step 2.4 — `:test` alias
+      in `deps.edn` (T2)" section (same commit-separation rationale as here);
+      steps.md 2.4 cross-references it.*
 
 ## Implementation notes for later steps
 
