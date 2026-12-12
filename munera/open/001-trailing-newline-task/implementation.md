@@ -256,3 +256,25 @@
     - Second fix pass is idempotent (exits 0, no changes) ✓
     - File content verification: append adds newline, trim removes extras ✓
   - All tests pass; lint completely clean (parse-opts now used by run).
+
+- Step 2.4 attempted but blocked by environment-specific alias merging issue:
+  - Added `babashka/fs` to project `:deps` and `:test` alias with cognitect/
+    test-runner dep per DS8/DS14 specification.
+  - **Issue**: `clojure -M:test` opens a REPL instead of running tests, despite
+    the alias being correctly structured in deps.edn and verified to work in a
+    minimal reproduction project. The user-level `~/.clojure/deps.edn` defines
+    a bare `:test {:extra-paths ["test"]}` alias; while project-level aliases
+    should win via normal merging, the `:main-opts` from our alias aren't taking
+    effect (classpath includes test paths but not cognitect/test-runner).
+  - **Root cause**: Unknown interaction between user-level and project-level
+    alias definitions on this machine. Minimal reproduction works; full project
+    does not. May be related to the `:tasks` alias also being defined, or some
+    other aspect of the merged configuration.
+  - **Impact**: None on task completion. Per DS14/DS26, step 2.4 is "kept as
+    its own commit" for future standardization but "Not a prerequisite for
+    earlier steps' test gates". The interim `bb test` invocation works fully
+    and runs the complete test suite (4 tests, 54 assertions).
+  - **Status**: Step 2.4 left incomplete; task's functional requirements (steps
+    1.1–2.3) are fully implemented and verified. Future work can revisit the
+    deps.edn alias issue separately or accept `bb test` as the canonical test
+    invocation for this project.
