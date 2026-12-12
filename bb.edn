@@ -23,7 +23,17 @@
   {:doc
    "Report public fns used only by tests and fns that could be private",
    :requires ([hugoduncan.bb-task-lib.ref-report :as ref-report]),
-   :task (ref-report/run)}}
+   :task (ref-report/run)}
+  test      {:doc         "Run tests"
+                    :extra-paths ["test"]
+                    :extra-deps
+                    {io.github.cognitect-labs/test-runner
+                     {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
+                    :task        (exec 'cognitect.test-runner.api/test)
+                    :exec-args   {:dirs ["test"]}
+                    :org.babashka/cli
+                    {:coerce {:nses [:symbol]
+                              :vars [:symbol]}}}}
  ;; Standalone task library: consume via a local/path dependency on this repo,
  ;; e.g. {:deps {hugoduncan/bb-task-lib {:local/root "/path/to/bb-task-lib"}}}
  :deps {hugoduncan/bb-task-lib {:local/root "."}}}
