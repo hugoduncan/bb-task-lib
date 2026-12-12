@@ -4,8 +4,7 @@
   Usage: bb trailing-newline [--fix] [path ...]
 
   Paths default to src/ and test/ if none are given."
-  (:require [babashka.fs :as fs]
-            [clojure.java.io :as io]))
+  (:require [babashka.fs :as fs]))
 
 (defn- nul-in-first-window? [^bytes bs]
   (let [n (min (count bs) 8192)]
@@ -74,18 +73,14 @@
 ;;; ---------------------------------------------------------------------------
 
 (defn- read-file-bytes
-  "Read entire file as raw bytes (DS14: slurp mangles NUL on some bb builds).
-  Accepts java.nio.file.Path or String."
+  "Read entire file as raw bytes (DS14: slurp mangles NUL on some bb builds)."
   [f]
-  (with-open [is (io/input-stream (java.io.File. (str f)))]
-    (.readAllBytes is)))
+  (fs/read-all-bytes f))
 
 (defn- write-file-bytes
-  "Write corrected bytes back to the file.
-  Accepts java.nio.file.Path or String."
+  "Write corrected bytes back to the file."
   [f ^bytes bs]
-  (with-open [os (io/output-stream (java.io.File. (str f)))]
-    (.write os bs)))
+  (fs/write-bytes f bs))
 
 (defn- interesting?
   "True when a classification status warrants an outcome entry (DS9c):
@@ -95,15 +90,19 @@
 
 (defn- process-file!
   "Read, classify, and optionally fix one file. Returns an outcome entry map
-  or nil when the file is uninteresting (DS9c). Exceptions propagate to the
-  caller (:visit-file hook), which catches per DS19."
-  [^java.io.File f fix?]
+  or nil when the file is uninteresting (DS9c). Read failures propagate with
+  nil status; write failures keep the pre-repair status per DS10."
+  [f fix?]
   (let [path   (str f)
         bytes  (read-file-bytes f)
         status (classify bytes)]
     (when (interesting? status)
       (when fix?
-        (write-file-bytes f (corrected-bytes bytes status)))
+        (try
+          (write-file-bytes f (corrected-bytes bytes status))
+          (catch Exception e
+            ;; DS10: failed write keeps pre-repair status with :error? true
+            (throw (ex-info (ex-message e) {:path path :status status})))))
       {:path path :status status :error? false :message nil})))
 
 (defn- walk-one-path!
@@ -124,9 +123,12 @@
                                               (when-let [outcome (process-file! f fix?)]
                                                 (vswap! outcomes conj outcome))
                                               (catch Exception e
-                                                (vswap! outcomes conj
-                                                        {:path file-path :status nil :error? true
-                                                         :message (ex-message e)})))))
+                                                ;; DS10: preserve pre-repair status from write failures
+                                                (let [status (get (ex-data e) :status)
+                                                      path   (or (:path (ex-data e)) file-path)]
+                                                  (vswap! outcomes conj
+                                                          {:path path :status status :error? true
+                                                           :message (ex-message e)}))))))
                                         :continue)})
       (catch Exception e
         ;; Walker-internal failure only (DS19 outer catch)

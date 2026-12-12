@@ -4,7 +4,7 @@
             [hugoduncan.bb-task-lib.trailing-newline
              :as trailing-newline]))
 
-(defn- bytes-of [^String s] (.getBytes s))
+(defn- bytes-of [^String s] (.getBytes s "UTF-8"))
 
 (defn- corrected-string [s]
   (let [bs (bytes-of s)]
@@ -162,13 +162,32 @@
       (let [dir-str (str dir)
             _       (spit (str dir-str "/ok.txt") "good\n")
             _       (spit (str dir-str "/empty.txt") "")
-            _       (let [bs (byte-array [(byte 65) (byte 0) (byte 66)])]
-                      (with-open [os (java.io.FileOutputStream. (str dir-str "/binary.bin"))]
-                        (.write os bs)))
+            _       (let [bs (.getBytes "\u0041\u0000\u0042" "UTF-8")]
+                      (fs/write-bytes (str dir-str "/binary.bin") bs))
             result  (trailing-newline/check-files
                      {:fix false :paths [dir-str] :defaults? false})]
         ;; All uninteresting files → empty outcomes
         (is (empty? (:outcomes result))))))
+
+  (testing "binary, empty, and ok files unchanged in fix mode"
+    ;; DS9c + R4: never-modify obligation holds for uninteresting files
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str       (str dir)
+            _             (spit (str dir-str "/ok.txt") "good\n")
+            _             (spit (str dir-str "/empty.txt") "")
+            _             (let [bs (.getBytes "\u0041\u0000\u0042" "UTF-8")]
+                            (fs/write-bytes (str dir-str "/binary.bin") bs))
+            result        (trailing-newline/check-files
+                           {:fix true :paths [dir-str] :defaults? false})
+            ok-content    (slurp (str dir-str "/ok.txt"))
+            empty-content (slurp (str dir-str "/empty.txt"))
+            binary-bytes  (fs/read-all-bytes (str dir-str "/binary.bin"))]
+        ;; Empty outcomes (no interesting files)
+        (is (empty? (:outcomes result)))
+        ;; Uninteresting files byte-identical after fix mode
+        (is (= "good\n" ok-content))
+        (is (= "" empty-content))
+        (is (= [65 0 66] (vec binary-bytes))))))
 
   (testing "outcome paths are sorted alphabetically"
     ;; DS23: deterministic ordering for reporting and tests
@@ -204,6 +223,8 @@
         "clean check-mode scan passes")
     (is (true? (@#'trailing-newline/should-fail? offender false))
         "check mode fails on offenders")
+    (is (true? (@#'trailing-newline/should-fail? err false))
+        "check mode fails on error entries alone")
     (is (false? (@#'trailing-newline/should-fail? repaired true))
         "fix mode exits 0 after successful repairs (D5/C9)")
     (is (true? (@#'trailing-newline/should-fail? err true))

@@ -320,3 +320,19 @@
   (template var without `:path`), so facets ran via the `reviewer` workflow
   instead; async delegate results were not retrievable in the parent context,
   forcing sync mode.
+
+- Slice 4 (steps 4.1–4.4) implemented 2026-12-12:
+  - 4.1: write-failure now preserves pre-repair status via `ex-info` with
+    `{:path :status}` data; visitor hook reads it back with `(get (ex-data e)
+    :status)`. Read failures still yield nil status.
+  - 4.2: replaced `(io/input-stream (java.io.File. (str f)))` with
+    `fs/read-all-bytes`/`fs/write-bytes` (babashka.fs accepts Path directly);
+    removed unused `clojure.java.io` require; dropped misleading
+    `^java.io.File` type hint on `process-file!`.
+  - 4.3: added fix-mode test asserting binary/empty/ok files are byte-identical
+    after `check-files {:fix true}`; added `should-fail?` row for check mode
+    with error entry alone → true. Switched binary fixtures to `.getBytes` +
+    `fs/write-bytes`.
+  - 4.4: normalised `test` task formatting in `bb.edn`; made `bytes-of`
+    charset-explicit via `(.getBytes s "UTF-8")`.
+  - Suite green (5 tests, 56 assertions); clj-kondo and cljfmt clean.
