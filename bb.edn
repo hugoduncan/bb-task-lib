@@ -1,40 +1,37 @@
 {:tasks
- {
-  clj-kondo
+ {clj-kondo
   {:doc
-   "Lint with clj-kondo (defaults to src/ + test/; use --copy-configs to seed .clj-kondo/ from deps)",
-   :requires ([hugoduncan.bb-task-lib.clj-kondo :as clj-kondo]),
+   "Lint with clj-kondo (defaults to src/ + test/; use --copy-configs to seed .clj-kondo/ from deps)"
+   :requires ([hugoduncan.bb-task-lib.clj-kondo :as clj-kondo])
    :task (clj-kondo/run)}
   cljfmt
   {:doc
-   "Check or fix Clojure formatting with cljfmt (defaults to check on src/ + test/)",
-   :requires ([hugoduncan.bb-task-lib.cljfmt :as cljfmt]),
+   "Check or fix Clojure formatting with cljfmt (defaults to check on src/ + test/)"
+   :requires ([hugoduncan.bb-task-lib.cljfmt :as cljfmt])
    :task (cljfmt/run)}
   file-lengths
-  {:doc "Fail when any source file exceeds 800 lines (configurable)",
-   :requires ([hugoduncan.bb-task-lib.file-lengths :as file-lengths]),
+  {:doc "Fail when any source file exceeds 800 lines (configurable)"
+   :requires ([hugoduncan.bb-task-lib.file-lengths :as file-lengths])
    :task (file-lengths/run)}
   gordian
   {:doc
-   "Analyze codebase architecture with gordian; all args passed through (run with --help for full usage)",
-   :requires ([hugoduncan.bb-task-lib.gordian :as gordian]),
+   "Analyze codebase architecture with gordian; all args passed through (run with --help for full usage)"
+   :requires ([hugoduncan.bb-task-lib.gordian :as gordian])
    :task (gordian/run)}
   ref-report
   {:doc
-   "Report public fns used only by tests and fns that could be private",
-   :requires ([hugoduncan.bb-task-lib.ref-report :as ref-report]),
+   "Report public fns used only by tests and fns that could be private"
+   :requires ([hugoduncan.bb-task-lib.ref-report :as ref-report])
    :task (ref-report/run)}
   test
   {:doc "Run tests (via cognitect/test-runner)"
    :extra-paths ["test"]
-   :extra-deps
-   {io.github.cognitect-labs/test-runner
-    {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
-   :task        (exec 'cognitect.test-runner.api/test)
-   :exec-args   {:dirs ["test"]}
-   :org.babashka/cli
-   {:coerce {:nses [:symbol]
-             :vars [:symbol]}}}
+   :extra-deps {io.github.cognitect-labs/test-runner
+                {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
+   :task (exec 'cognitect.test-runner.api/test)
+   :exec-args {:dirs ["test"]}
+   :org.babashka/cli {:coerce {:nses [:symbol]
+                               :vars [:symbol]}}}
   trailing-newline
   {:doc "Check or fix missing/surplus trailing newlines (defaults to check on src/ + test/)"
    :requires ([hugoduncan.bb-task-lib.trailing-newline :as trailing-newline])

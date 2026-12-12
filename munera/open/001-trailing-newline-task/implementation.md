@@ -343,3 +343,18 @@
   orchestration instructions: the `sub-agent` workflow failed to compile
   (template var "input" without a :path), so facets ran via the `reviewer`
   workflow instead.
+
+- Slice 5 (steps 5.1–5.6) implemented 2026-12-12:
+  - 5.1: steps.md Step 2.1 exit-predicate wording amended to the C9 behaviour
+    (check mode fails on any outcome; fix mode only on `:error?`).
+  - 5.2: decision identifier tags (DS*/D*/AC*/R*/"Step 2.x") scrubbed from
+    comments/docstrings in `trailing_newline.clj` and the test file; prose kept.
+  - 5.3: `bb.edn` reformatted — single-space task-entry style, trailing commas
+    removed, cljfmt-clean; all tasks still discoverable (`bb --tasks`).
+  - 5.4: missing-path message assertion relaxed to non-blank (JDK/OS text varies).
+  - 5.5: added AC6 case — `:defaults? true` with one existing dir containing an
+    offender plus one missing dir → offender appears in outcomes.
+  - 5.6: binary fixtures use `(byte-array [65 0 66])`; `should-fail?-test`
+    converted to a doseq table; comment wording reconciled.
+  - Verification: suite green (5 tests, 58 assertions); clj-kondo and cljfmt
+    clean over src/test/bb.edn.
