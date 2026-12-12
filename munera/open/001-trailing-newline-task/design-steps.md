@@ -60,6 +60,35 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       in `deps.edn` (T2)" section (same commit-separation rationale as here);
       steps.md 2.4 cross-references it.*
 
+- [ ] **DS6 — Define the exit predicate in terms of outcome data.** Plan Step
+      2.1 says "exit 1 iff any offending file or I/O error" but never states
+      whether a *repaired* file counts as "offending". D5 (fix mode exits
+      non-zero after repairs) implies yes, and this is the contract of the T1
+      seam that Step 2.2's integration tests must assert. Specify it explicitly
+      in the outcome-seam description — e.g. exit condition = any outcome with
+      status `:needs-append`/`:needs-trim` (in either mode) or `:error? true` —
+      so Steps 2.1–2.3 implement one shared definition rather than each
+      re-deriving it from prose.
+
+- [ ] **DS7 — Specify all-paths-missing and explicit-path-does-not-exist
+      behaviour.** Design ("File discovery") states default paths empty after
+      `fs/exists?` filtering → print message, exit 0; no plan step or test
+      covers this (Step 2.2 covers only *some* dirs missing), and the case of
+      an explicit path argument that does not exist is unspecified — check what
+      `babashka.fs/walk-files` does with a non-existent directory/file path
+      (error vs empty) and decide: skip silently, error, or exit 0. Add the
+      chosen behaviour to plan Step 2.1/2.3 and a test case to Step 2.2.
+
+- [ ] **DS8 — Make the test invocation actually runnable.** Plan Step 2.4 /
+      decision T2 claim "`clojure -M:test` runs the suite", but a `:test` deps
+      alias with only `:extra-paths` and `:extra-deps` executes nothing on its
+      own (no main, no runner; repo has no existing test task). Specify the
+      concrete invocation before implementing Step 2.4 — options: add
+      `:main-opts` with a test-runner dep (e.g. `cognitect/test-runner`), an
+      explicit `-e "(require ...) (run-tests)"` command recorded in the step,
+      or run the suite via bb instead of CLI. Update Step 2.4's verification
+      line to match.
+
 ## Implementation notes for later steps
 
 - T1's outcome function should return per-file structured data (path, status,
