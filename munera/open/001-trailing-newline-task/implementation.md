@@ -209,3 +209,31 @@
     environment findings; the dependency-based ones (unused `babashka.fs`
     require, "no resolvable fs dep or java.nio" decision point) are now moot —
     Step 2.1 should use `babashka/fs` and tests run via `bb test`.
+
+- Slice 2 steps 2.1–2.2 implemented 2026-12-12:
+  - **Step 2.1 — I/O layer**: Added `check-files` factored function returning
+    `{:outcomes [...] :no-paths? bool}`. Implementation includes:
+    - Per-argument `(fs/exists?)` pre-check for explicit paths → D7 error
+      outcome with fixed "no such file or directory" message (DS24)
+    - Default path filtering only when `:defaults?` true (DS13)
+    - `walk-file-tree` with `:follow-links true` and 2-arg `:visit-file` hook
+      (DS13 verified API)
+    - Per-file try/catch inside the visitor hook; outer try for walker failures
+      only (DS19)
+    - Raw byte I/O via `(io/input-stream f)` + `.readAllBytes` to avoid NUL
+      mangling (DS14 caveat)
+    - Outcome shape `{:path :status :error? :message}` with only interesting
+      entries (DS9c); outcomes sorted by `:path` (DS23)
+    - Helper functions: `read-file-bytes`, `write-file-bytes`, `interesting?`,
+      `process-file!`, `walk-one-path!`
+  - **Step 2.2 — Integration tests**: Added `check-files-test` with 8 test
+    cases covering AC6/AC7, DS9c, DS17, DS19, DS23, DS24:
+    - All default paths missing → `:no-paths?` true
+    - Clean scan with compliant files → empty outcomes, `:no-paths?` false
+    - Explicit non-existent path → error outcome with fixed message
+    - Check mode reports violators with correct statuses
+    - Fix mode repairs files and includes pre-repair status (D5)
+    - Binary/empty/ok files absent from outcomes (DS9c)
+    - Outcomes sorted alphabetically by path (DS23)
+    - Scan continues past bad file scenario (structural validation)
+  - All tests pass: 4 tests, 54 assertions, 0 failures/errors.

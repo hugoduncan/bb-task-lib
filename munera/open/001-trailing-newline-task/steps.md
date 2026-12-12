@@ -27,7 +27,7 @@
 
 ## Slice 2 — I/O wiring, integration tests, registration
 
-- [ ] **2.1** Add I/O layer (**sole authority for walker mechanics and exit
+- [x] **2.1** Add I/O layer (**sole authority for walker mechanics and exit
       predicate**, superseding design's stale `walk-files`/Exit-codes text —
       DS11): per-argument `(fs/exists? p)` pre-check — missing path (incl. a
       typo'd flag treated as a literal path, DS24) → one D7 error outcome with
@@ -55,7 +55,7 @@
       both modes; a repaired file counts as offending (D5/D7). Check: namespace
       compiles; spot-evaluate the factored function on a scratch directory (DS27
       — end-to-end smoke runs live in 2.3).
-- [ ] **2.2** Integration tests in the same test file using `fs/create-temp-dir`:
+- [x] **2.2** Integration tests in the same test file using `fs/create-temp-dir`:
       missing default dirs filtered (AC6) incl. all-paths-missing → empty
       outcomes + `:no-paths?` true + exit-0 signal via `run`'s check (DS7/DS13/
       DS17); **clean-scan case: existing default dirs, all files compliant →

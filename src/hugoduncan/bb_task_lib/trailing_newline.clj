@@ -3,7 +3,9 @@
 
   Usage: bb trailing-newline [--fix] [path ...]
 
-  Paths default to src/ and test/ if none are given.")
+  Paths default to src/ and test/ if none are given."
+  (:require [babashka.fs :as fs]
+            [clojure.java.io :as io]))
 
 (defn- nul-in-first-window? [^bytes bs]
   (let [n (min (count bs) 8192)]
@@ -65,3 +67,86 @@
         {:fix       fix?
          :paths     (if (seq explicit) explicit ["src" "test"])
          :defaults? (empty? explicit)}))))
+
+;;; ---------------------------------------------------------------------------
+;;; I/O layer (Step 2.1): walker mechanics, read/classify/act, factored seam
+;;; ---------------------------------------------------------------------------
+
+(defn- read-file-bytes
+  "Read entire file as raw bytes (DS14: slurp mangles NUL on some bb builds).
+  Accepts java.nio.file.Path or String."
+  [f]
+  (with-open [is (io/input-stream (java.io.File. (str f)))]
+    (.readAllBytes is)))
+
+(defn- write-file-bytes
+  "Write corrected bytes back to the file.
+  Accepts java.nio.file.Path or String."
+  [f ^bytes bs]
+  (with-open [os (io/output-stream (java.io.File. (str f)))]
+    (.write os bs)))
+
+(defn- interesting?
+  "True when a classification status warrants an outcome entry (DS9c):
+  only :needs-append and :needs-trim appear; :ok/:empty/:binary do not."
+  [status]
+  (#{:needs-append :needs-trim} status))
+
+(defn- process-file!
+  "Read, classify, and optionally fix one file. Returns an outcome entry map
+  or nil when the file is uninteresting (DS9c). Exceptions propagate to the
+  caller (:visit-file hook), which catches per DS19."
+  [^java.io.File f fix?]
+  (let [path   (str f)
+        bytes  (read-file-bytes f)
+        status (classify bytes)]
+    (when (interesting? status)
+      (when fix?
+        (write-file-bytes f (corrected-bytes bytes)))
+      {:path path :status status :error? false :message nil})))
+
+(defn- walk-one-path!
+  "Walk a single path argument, collecting outcome entries into outcomes atom.
+  Returns the walker's own error entry if the walk itself fails (DS19 outer catch)."
+  [path-str outcomes fix?]
+  (if-not (fs/exists? path-str)
+    ;; Explicit path missing → D7 error outcome with fixed message (DS24)
+    (vswap! outcomes conj {:path path-str :status nil :error? true
+                           :message "no such file or directory"})
+    (try
+      (fs/walk-file-tree path-str
+                         {:follow-links true
+                          :visit-file (fn [f _attrs]
+                                        (when (fs/regular-file? f)
+                                          (let [path-str (str f)]
+                                            (try
+                                              (when-let [outcome (process-file! f fix?)]
+                                                (vswap! outcomes conj outcome))
+                                              (catch Exception e
+                                                (vswap! outcomes conj
+                                                        {:path path-str :status nil :error? true
+                                                         :message (ex-message e)})))))
+                                        :continue)})
+      (catch Exception e
+        ;; Walker-internal failure only (DS19 outer catch)
+        (vswap! outcomes conj {:path path-str :status nil :error? true
+                               :message (ex-message e)})))))
+
+(defn check-files
+  "Factored seam: walk paths, classify files, optionally fix, return outcome
+  data. Returns {:outcomes [...] :no-paths? bool}. Outcomes are sorted by :path
+  (DS23) and contain only interesting entries (DS9c): offending/repaired files
+  and I/O-error entries."
+  [{:keys [fix paths defaults?] :as _opts}]
+  ;; Filter default paths with fs/exists?; explicit paths are never filtered (DS13)
+  (let [effective-paths (if defaults?
+                          (filterv #(fs/exists? %) paths)
+                          paths)
+        no-paths?       (and defaults? (empty? effective-paths))]
+    (if no-paths?
+      {:outcomes [] :no-paths? true}
+      (let [outcomes (volatile! [])]
+        (doseq [p effective-paths]
+          (walk-one-path! p outcomes fix))
+        {:outcomes (sort-by :path @outcomes)
+         :no-paths? false}))))

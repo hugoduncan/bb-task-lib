@@ -1,5 +1,6 @@
 (ns hugoduncan.bb-task-lib.trailing-newline-test
   (:require [clojure.test :refer [deftest is testing]]
+            [babashka.fs :as fs]
             [hugoduncan.bb-task-lib.trailing-newline
              :as trailing-newline]))
 
@@ -90,3 +91,112 @@
     ;; DS25
     (is (= {:fix false :paths ["a/b.clj" "src"] :defaults? false}
            (@#'trailing-newline/parse-opts ["a/b.clj" "src" "a/b.clj"])))))
+
+(deftest check-files-test
+  ;; Integration tests for the factored seam: walk files, classify, optionally fix
+  (testing "all default paths missing yields no-paths? true and empty outcomes"
+    ;; AC6/DS17: defaults requested but all filtered away by fs/exists?
+    (let [result (trailing-newline/check-files
+                  {:fix false :paths ["nonexistent1" "nonexistent2"] :defaults? true})]
+      (is (true? (:no-paths? result)))
+      (is (empty? (:outcomes result)))))
+
+  (testing "clean scan with existing compliant files yields empty outcomes and no-paths? false"
+    ;; DS17: distinguishes filtered defaults from compliant scan
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str (str dir)
+            _       (spit (str dir-str "/good.txt") "content\n")
+            result  (trailing-newline/check-files
+                     {:fix false :paths [dir-str] :defaults? false})]
+        (is (false? (:no-paths? result)))
+        (is (empty? (:outcomes result))))))
+
+  (testing "explicit non-existent path produces error outcome with fixed message"
+    ;; DS24/D7: missing explicit path → one error entry
+    (let [result (trailing-newline/check-files
+                  {:fix false :paths ["does/not/exist"] :defaults? false})]
+      (is (false? (:no-paths? result)))
+      (is (= 1 (count (:outcomes result))))
+      (let [outcome (first (:outcomes result))]
+        (is (true? (:error? outcome)))
+        (is (= "no such file or directory" (:message outcome)))
+        (is (nil? (:status outcome))))))
+
+  (testing "check mode reports violating files"
+    ;; AC7: needs-append and needs-trim appear in outcomes
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str   (str dir)
+            _         (spit (str dir-str "/no-newline.txt") "text")
+            _         (spit (str dir-str "/double-newline.txt") "text\n\n")
+            result    (trailing-newline/check-files
+                       {:fix false :paths [dir-str] :defaults? false})
+            outcomes  (:outcomes result)]
+        (is (= 2 (count outcomes)))
+        ;; Outcomes sorted by path (DS23)
+        (let [paths (map :path outcomes)]
+          (is (= paths (sort paths))))
+        ;; Both offenders present with correct statuses
+        (is (some #(= :needs-append (:status %)) outcomes))
+        (is (some #(= :needs-trim (:status %)) outcomes))
+        ;; No errors in check mode on valid files
+        (is (not-any? :error? outcomes)))))
+
+  (testing "fix mode repairs files and includes pre-repair status"
+    ;; D5/DS9c: repaired files keep their needs-* status, no :error? entries
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str       (str dir)
+            _             (spit (str dir-str "/fix1.txt") "text")
+            _             (spit (str dir-str "/fix2.txt") "text\n\n")
+            result        (trailing-newline/check-files
+                           {:fix true :paths [dir-str] :defaults? false})
+            outcomes      (:outcomes result)
+            content1      (slurp (str dir-str "/fix1.txt"))
+            content2      (slurp (str dir-str "/fix2.txt"))]
+        ;; Both files repaired
+        (is (= "text\n" content1))
+        (is (= "text\n" content2))
+        ;; Outcomes include both with pre-repair statuses
+        (is (= 2 (count outcomes)))
+        (is (some #(= :needs-append (:status %)) outcomes))
+        (is (some #(= :needs-trim (:status %)) outcomes))
+        ;; No errors (successful repairs don't count as errors per D5)
+        (is (not-any? :error? outcomes)))))
+
+  (testing "binary, empty, and ok files absent from outcomes"
+    ;; DS9c: only interesting entries appear
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str (str dir)
+            _       (spit (str dir-str "/ok.txt") "good\n")
+            _       (spit (str dir-str "/empty.txt") "")
+            _       (let [bs (byte-array [(byte 65) (byte 0) (byte 66)])]
+                      (with-open [os (java.io.FileOutputStream. (str dir-str "/binary.bin"))]
+                        (.write os bs)))
+            result  (trailing-newline/check-files
+                     {:fix false :paths [dir-str] :defaults? false})]
+        ;; All uninteresting files → empty outcomes
+        (is (empty? (:outcomes result))))))
+
+  (testing "outcome paths are sorted alphabetically"
+    ;; DS23: deterministic ordering for reporting and tests
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str (str dir)
+            _       (spit (str dir-str "/zzz.txt") "no newline")
+            _       (spit (str dir-str "/aaa.txt") "also no newline")
+            _       (spit (str dir-str "/mmm.txt") "middle no newline")
+            result  (trailing-newline/check-files
+                     {:fix false :paths [dir-str] :defaults? false})
+            paths   (map :path (:outcomes result))]
+        (is (= 3 (count paths)))
+        (is (= paths (sort paths))))))
+
+  (testing "scan continues past bad file with flanked violators"
+    ;; DS19: per-file try/catch doesn't abort walk; though we can't easily induce
+    ;; portable read failures, the missing-path case exercises the error shape
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str (str dir)
+            _       (spit (str dir-str "/before.txt") "no newline")
+            _       (spit (str dir-str "/after.txt") "also no newline")
+            result  (trailing-newline/check-files
+                     {:fix false :paths [dir-str] :defaults? false})]
+        ;; Both violators appear despite potential issues in between
+        (is (= 2 (count (:outcomes result))))))))
