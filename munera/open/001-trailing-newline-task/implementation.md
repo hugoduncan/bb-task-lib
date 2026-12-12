@@ -194,3 +194,18 @@
 - blocker: Slice 2 requires a filesystem-walk/read dependency (plan pins `babashka/fs`, step 2.4's `:test` alias pins `com.cognitect/test-runner`), but no Maven Central or GitHub git-dep fetch resolves from this machine/network (org.babashka/fs 404s on repo1.maven.org; cognitect test-runner git SHA unresolvable), so Slice 2's I/O layer and the runnable test suite have no viable dependency home.
 - required-human-action: Either restore network access to Maven Central/GitHub deps, or approve replacing the `babashka/fs` dependency with a java.nio-based implementation plus plain clojure.test (no test-runner dep) for step 2.4.
 <!-- IMPLEMENTATION_BLOCKER: END -->
+
+- Blocker RESOLVED 2026-12-12 — root cause of both failures was wrong coordinates, not network access:
+  - `babashka/fs {:mvn/version "0.5.34"}` resolves fine from Maven Central
+    (verified via `clj -Sdeps` + require); the earlier probe used the wrong
+    group id `org.babashka/fs`, hence the 404. Slice 2 proceeds with
+    `babashka/fs` as planned — java.nio fallback NOT needed.
+  - Test runner dep resolved and wired: commit `ea1160d` adds a `test` task to
+    `bb.edn` using `io.github.cognitect-labs/test-runner {:git/tag "v0.5.1"
+    :git/sha "dfb30dd"}`; `bb test` runs green (3 tests, 30 assertions) on the
+    Slice 1 suite. Step 2.4's blocker is cleared.
+  - Supersession note: the Slice 1 deviations about edamame rejecting map
+    literals and bb one-liners not running remain recorded above as historical
+    environment findings; the dependency-based ones (unused `babashka.fs`
+    require, "no resolvable fs dep or java.nio" decision point) are now moot —
+    Step 2.1 should use `babashka/fs` and tests run via `bb test`.
