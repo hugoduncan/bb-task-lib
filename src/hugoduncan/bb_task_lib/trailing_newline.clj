@@ -90,24 +90,26 @@
 
 (defn- process-file!
   "Read, classify, and optionally fix one file. Returns an outcome entry map
-  or nil when the file is uninteresting. Read failures propagate with
-  nil status; write failures keep the pre-repair status."
+  or nil when the file is uninteresting. Read failures propagate; a failed
+  write returns an error outcome keeping the pre-repair status."
   [f fix?]
   (let [path   (str f)
         bytes  (read-file-bytes f)
         status (classify bytes)]
     (when (interesting? status)
-      (when fix?
+      (if fix?
         (try
           (write-file-bytes f (corrected-bytes bytes status))
+          {:path path :status status :error? false :message nil}
           (catch Exception e
             ;; failed write keeps pre-repair status with :error? true
-            (throw (ex-info (ex-message e) {:path path :status status})))))
-      {:path path :status status :error? false :message nil})))
+            {:path path :status status :error? true
+             :message (ex-message e)}))
+        {:path path :status status :error? false :message nil}))))
 
 (defn- walk-one-path!
-  "Walk a single path argument, collecting outcome entries into outcomes atom.
-  Returns the walker's own error entry if the walk itself fails."
+  "Walk a single path argument, conjing outcome entries onto the outcomes
+  atom. Returns nil."
   [path-arg outcomes fix?]
   (if-not (fs/exists? path-arg)
     ;; Explicit path missing → one error outcome with a fixed message
@@ -123,12 +125,11 @@
                                               (when-let [outcome (process-file! f fix?)]
                                                 (vswap! outcomes conj outcome))
                                               (catch Exception e
-                                                ;; preserve pre-repair status from write failures
-                                                (let [status (get (ex-data e) :status)
-                                                      path   (or (:path (ex-data e)) file-path)]
-                                                  (vswap! outcomes conj
-                                                          {:path path :status status :error? true
-                                                           :message (ex-message e)}))))))
+                                                ;; read failures and walker-level
+                                                ;; errors still land here
+                                                (vswap! outcomes conj
+                                                        {:path file-path :status nil :error? true
+                                                         :message (ex-message e)})))))
                                         :continue)})
       (catch Exception e
         ;; walker-internal failure only (outer catch)

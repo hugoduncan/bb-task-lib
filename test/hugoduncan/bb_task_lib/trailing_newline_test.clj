@@ -27,8 +27,11 @@
     (is (= :empty (trailing-newline/classify (bytes-of "")))))
   (testing "NUL bytes in the first 8192 bytes mark the file binary"
     (let [nul-at-start (bytes-of "\u0000")
+          ;; byte-array is zero-initialised, so fill with a non-NUL byte
+          ;; first — otherwise every byte is NUL and the test proves nothing
           nul-at-window-end (byte-array 9000)]
-      (aset-byte nul-at-window-end 8191 0)
+      (dotimes [i 9000] (aset-byte nul-at-window-end i (int \a)))
+      (aset-byte nul-at-window-end 8191 (int 0))
       (is (= :binary (trailing-newline/classify nul-at-start)))
       (is (= :binary (trailing-newline/classify nul-at-window-end)))))
   (testing "a NUL byte first appearing at index 8192 is not binary"
@@ -123,15 +126,17 @@
         (is (empty? (:outcomes result))))))
 
   (testing "explicit non-existent path produces error outcome with fixed message"
-    ;; Missing explicit path → one error entry
+    ;; Missing explicit path → one error entry with our own fixed message,
+    ;; not a JDK exception text — exact equality is appropriate here
     (let [result (trailing-newline/check-files
                   {:fix false :paths ["does/not/exist"] :defaults? false})]
       (is (false? (:no-paths? result)))
       (is (= 1 (count (:outcomes result))))
       (let [outcome (first (:outcomes result))]
         (is (true? (:error? outcome)))
-        ;; Message text is platform/JDK-dependent; only require a non-blank one
-        (is (re-find #"(?i).+" (:message outcome)))
+        ;; This message is pinned by our own code, not a JDK exception,
+        ;; so exact equality is safe and preserves signal
+        (is (= "no such file or directory" (:message outcome)))
         (is (nil? (:status outcome))))))
 
   (testing "check mode reports violating files"

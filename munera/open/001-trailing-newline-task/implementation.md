@@ -362,3 +362,18 @@
 - Fourth implementation review (2026-12-12, three parallel facet reviews —
   coverage, code quality, tests; commits df0774b..e5de13d): all facets passed
   with minor findings; added 4 follow-up steps to steps.md (Slice 6).
+
+- Slice 6 (steps 6.1–6.4) implemented 2026-12-12:
+  - 6.1: This entry is the required record that the `bb.edn` `test` task was
+    added deliberately as the working substitute for step 2.4's blocked
+    `clojure -M:test` alias (step 2.4 remains unchecked due to the
+    self-referential local-root dep resolution quirk documented above).
+  - 6.2: Simplified write-failure handling — `process-file!` now returns an
+    error outcome directly on write failure instead of throwing/re-catching;
+    removed misleading docstring claim from `walk-one-path!`.
+  - 6.3: Strengthened nul-at-window-end classify fixture — array filled with
+    non-NUL byte first, then only index 8191 set to NUL (byte-array is
+    zero-initialised by default).
+  - 6.4: Restored exact equality assertion for missing-path message (pinned
+    by our own code, not JDK exception text); updated comment accordingly.
+  - Verification: suite green (5 tests, 58 assertions); clj-kondo and cljfmt clean.
