@@ -90,14 +90,22 @@ discovery"/"Reporting"):
   - check mode: collect offending `(path, reason)` pairs
   - fix mode: for actionable statuses write `corrected-bytes`; compliant/empty/
     binary files never opened for writing (design guarantee)
-- Exit-code policy: exit 1 iff any offending file at scan time (both modes;
-  **D5**); `System/exit` per P3.
+- Per-file outcome entries `{:path :status :action :error?}` (design "Outcome
+  data shape"): one shape drives check reporting, fix reporting, exit policy,
+  and I/O-error handling.
+- I/O-error handling (**D7**): read/write failures produce an outcome entry
+  with `:error? true` — reported to stderr by `run` like an offender; no
+  exception escapes the factored function.
+- Exit-code policy: exit 1 iff any offending file or I/O error at scan time
+  (both modes; **D5/D7**); `System/exit` per P3.
 
 Edge cases requiring unit tests (via a `check-paths`/`act-on-files` function
 that returns outcome data, factored so it does not call `System/exit` — D6):
 - temp dir with mixed fixtures: violating file fixed to exactly one `\n`;
   compliant file byte-identical after fix pass; double-run of fix is
-  idempotent (no re-write); binary file untouched and unreported.
+  idempotent (no re-write); binary file untouched and unreported; unreadable
+  or unwritable file yields `{:error? true}` outcome and non-zero exit signal
+  data (D7).
 
 Acceptance tests unblocked: AC1–AC5 end-to-end at the walk+classify+act layer,
 plus D5 exit-condition data.
@@ -118,9 +126,11 @@ Tests using `fs/create-temp-dir` fixtures covering:
 Prerequisites: 2.1, 2.2.
 
 Add thin `run` glue: parse opts → walk → classify/act → report offending files
-to stderr with the design's two message formats (R9, P3) → `System/exit`.
-Register in `bb.edn` mirroring the `file-lengths` shape (`:doc`, `:requires`,
-`:task`) — R10/P1. Doc one-liner: "Check or fix missing/surplus trailing
+and I/O errors to stderr with the design's two message formats (R9, P3, D7) →
+`System/exit`. Register in `bb.edn` mirroring the `file-lengths` shape
+(`:doc`, `:requires`, `:task`) — R10/P1. Note: requirements' Task-shape clause
+originally said `:files`; corrected to `:requires` per actual precedent keys
+(design-steps DS3). Doc one-liner: "Check or fix missing/surplus trailing
 newlines (defaults to check on src/ + test/)".
 
 Verification: manual smoke runs of both modes against a scratch file;

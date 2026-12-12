@@ -23,8 +23,9 @@ implementation will likely be Clojure/Babashka:
 ## Wider project requirements and decisions that constrain this task
 
 - **Task shape** (project manifest): the task must be registered in the project's
-  `bb.edn` tasks map with `:doc`, `:files`, `:task` sub-map, matching existing
-  tasks (`:file-lengths`, `:clj-kondo`, `:cljfmt`).
+  `bb.edn` tasks map with `:doc`, `:requires`, `:task` sub-map, matching
+  existing tasks (`:file-lengths`, `:clj-kondo`, `:cljfmt`). _(corrected
+  2026-12-12 — original text said `:files`, contradicting the cited precedents)_
 - **Project-neutral implementation** (AGENTS.md): the task code lives in
   `src/hugoduncan/bb_task_lib/` as a pure function namespace with a `run` entry,
   must be correct for any project using the library (no embedded knowledge).
@@ -38,7 +39,10 @@ implementation will likely be Clojure/Babashka:
 
 - **R1** — Given a file whose last byte is not a newline, in check mode the task
   reports the file and exits non-zero; in fix mode it appends a single trailing
-  newline and exits zero.
+  newline. Fix mode still exits non-zero when it repaired files (keeps the task
+  usable as a "there were problems" signal in check→fix CI pipelines); compliant
+  no-op runs exit zero. _(decision C8 supersedes the original "exits zero"
+  wording)_
 - **R2** — Given a file whose trailing bytes are exactly one newline (`...\n` but
   not `...\n\n`), the task never modifies it and exits zero in both modes
   (idempotent; no churn on compliant files). _(decided C4)_
@@ -135,6 +139,8 @@ _(Idempotence of fix — old AC7 — is composition of AC1 and AC2; removed per 
   only "not silently successful" retained.
 - **C7**: accepted — binary-detection heuristic is a design choice; outcome
   guarantee (never report/modify binaries) is the requirement.
+- **C8** (2026-12-12, plan-review resolution): fix mode exits non-zero when it
+  repaired files, superseding R1's original "exits zero" wording (design D5).
 
 No remaining ambiguities; requirements ready for design.
 

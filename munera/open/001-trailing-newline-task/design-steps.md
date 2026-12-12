@@ -5,7 +5,7 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
 
 ## Slice 1
 
-- [ ] **DS1 — Resolve fix-mode exit code: D5 conflicts with R1.** Plan Step
+- [x] **DS1 — Resolve fix-mode exit code: D5 conflicts with R1.** Plan Step
       2.1 and decision D5 keep "fix mode exits 1 when it found offenders", but
       requirements R1 explicitly say "in fix mode it appends a single trailing
       newline **and exits zero**". Design D5 justifies the deviation, but the
@@ -14,8 +14,10 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       D5/plan Step 2.3 so fix mode exits 0 after successful repair. Do not
       implement Step 2.3's exit policy until this is settled — it changes the
       contract of the outcome seam (T1) and its integration tests (Step 2.2).
+      *Resolved 2026-12-12: D5 kept (fix mode exits 1 when it repaired files);
+      requirements R1 amended with a superseding decision record. Plan updated.*
 
-- [ ] **DS2 — I/O-error behaviour: "not silently successful" has no plan
+- [x] **DS2 — I/O-error behaviour: "not silently successful" has no plan
       step.** Requirements keep the residual obligation that I/O errors are
       only constrained by "not silently successful" (decided C6), but neither
       the design nor the plan/steps address read/write failures at all. Add an
@@ -23,15 +25,19 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       are reported to stderr and cause a non-zero exit — and reflect it in the
       outcome data shape (T1 seam) so Step 2.1's factored function can carry
       the error case without calling `System/exit`.
+      *Resolved 2026-12-12: new decision D7 — read/write failures produce an
+      outcome entry reported to stderr and cause non-zero exit; outcome shape
+      extended in design and plan Step 2.1.*
 
-## Slice 2
-
-- [ ] **DS3 — Confirm `bb.edn` entry keys: `:requires` vs `:files`.** The
+- [x] **DS3 — Confirm `bb.edn` entry keys: `:requires` vs `:files`.** The
       requirements' "Task shape" clause names `{:doc :files :task}` while all
       existing tasks in `bb.edn` (and design/plan) use `{:doc :requires :task}`.
       Almost certainly the requirement text is stale, but Step 2.3 should
       proceed with the actual precedent keys and note the requirement-text
       discrepancy rather than inventing a `:files` key.
+      *Resolved 2026-12-12: confirmed — existing tasks in `bb.edn` use
+      `{:doc :requires :task}`; requirements' Task-shape clause corrected to
+      match.*
 
 ## Implementation notes for later steps
 

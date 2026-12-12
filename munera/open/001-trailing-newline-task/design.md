@@ -145,6 +145,14 @@ Tests live in `test/hugoduncan/bb_task_lib/trailing_newline_test.clj`
 
 Private vars are tested via the `#'` idiom (project standard).
 
+## Outcome data shape (T1 seam)
+
+The Slice 2 factored function (paths + opts → outcome data) returns per-file
+entries: `{:path :status :action :error?}` where `:status` ∈ classify
+statuses, `:action` ∈ `:none | :repaired | :reported`, and `:error?` marks
+I/O failures (see D7). Check-mode reporting, fix-mode reporting, the exit-code
+policy, and I/O-error handling all derive from this one shape.
+
 ## Decisions
 
 ### Project-wide decisions (inherited from project decisions / precedents)
@@ -178,6 +186,13 @@ Private vars are tested via the `#'` idiom (project standard).
   usable as a "there were problems" signal; alternative (always exit 0 after
   successful fix) hides information and was not requested. Low risk: worst
   case is a louder-than-necessary script failure.
+- **D7 — I/O errors are reported, not silent**: a read/write failure on a
+  file produces an outcome entry with `:error? true`, is reported to stderr
+  like an offender, and causes non-zero exit (satisfies the residual C6
+  obligation "not silently successful" with minimal machinery; no retry or
+  partial-rollback logic — git recovery covers fix-mode damage). Alternatives
+  rejected: swallowing errors (violates C6), propagating exceptions out of the
+  factored seam (untestable, kills `run` mid-scan).
 - **D6 — Tests target `classify`/`corrected-bytes` + a temp-dir integration
   path rather than driving `run` end-to-end**: `run` calls `System/exit`, which
   kills the test JVM; testing the logic cluster covers AC1–AC5 exactly, and
