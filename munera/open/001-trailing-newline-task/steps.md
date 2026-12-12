@@ -180,3 +180,39 @@
 - 5.7 satisfied by the Slice 5 entry above: the `bb.edn` `test` task is
   recorded there as the deliberate working substitute for step 2.4's
   blocked `clojure -M:test` alias (see the Step 2.4 notes).
+
+## Slice 6 — Fourth implementation-review follow-ups (2026-12-12)
+
+- [ ] **6.1** Add the record step 5.7 requires to `implementation.md`: a
+      note that the `bb.edn` `test` task was added deliberately as the working
+      substitute for step 2.4's blocked `clojure -M:test` alias, so it doesn't
+      read as orphan surface. Step 5.7 is currently checked off with a
+      satisfaction note, but the required artifact does not exist in
+      implementation.md (the claim points at the Slice 5 entry, which covers
+      only 5.1–5.6).
+
+- [ ] **6.2** Simplify write-failure handling in `trailing_newline.clj`:
+      `process-file!` catches a `write-file-bytes` exception only to rethrow an
+      `ex-info` carrying `:path`/`:status`, which the visitor hook in
+      `walk-one-path!` recatches one frame up. Since both sites produce exactly
+      an outcome map anyway, have `process-file!` return the error outcome
+      directly on write failure (`{:path path :status status :error? true
+      :message (ex-message e)}`) and drop the throw/recatch; the outer catch
+      keeps handling read/walk failures. Also fix the `walk-one-path!`
+      docstring, which claims it "returns the walker's own error entry" — it
+      never returns an entry (it conjes onto `outcomes` and returns nil).
+
+- [ ] **6.3** Strengthen the nul-at-window-end classify fixture in
+      `trailing_newline_test.clj`: `(byte-array 9000)` is zero-initialised, so
+      every byte is already NUL and setting index 8191 to 0 changes nothing —
+      a classifier inspecting only byte 0 would pass. Fill the array with a
+      non-NUL byte first, then set only index 8191 to 0 (keep or drop the
+      separate 8192 boundary fixture).
+
+- [ ] **6.4** Restore signal in `check-files-test`'s "explicit non-existent
+      path" case: the missing-path message is pinned by our own code
+      (`walk-one-path!`, `"no such file or directory"`), never taken from a JDK
+      exception, so step 5.4's relaxation to any non-blank string discards
+      signal unnecessarily (a wrong walker-internal message would pass). Assert
+      exact equality and correct the comment — the platform-fragile caveat
+      applies only to read-failure outcomes, which this case doesn't induce.

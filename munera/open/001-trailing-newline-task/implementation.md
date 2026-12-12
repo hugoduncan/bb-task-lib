@@ -358,3 +358,7 @@
     converted to a doseq table; comment wording reconciled.
   - Verification: suite green (5 tests, 58 assertions); clj-kondo and cljfmt
     clean over src/test/bb.edn.
+
+- Fourth implementation review (2026-12-12, three parallel facet reviews —
+  coverage, code quality, tests; commits df0774b..e5de13d): all facets passed
+  with minor findings; added 4 follow-up steps to steps.md (Slice 6).
