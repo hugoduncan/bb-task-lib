@@ -2,7 +2,7 @@
 
 ## Slice 1 — Pure logic namespace + unit tests
 
-- [ ] **1.1** Scaffold `src/hugoduncan/bb_task_lib/trailing_newline.clj` with
+- [x] **1.1** Scaffold `src/hugoduncan/bb_task_lib/trailing_newline.clj` with
       pure `classify` (empty → binary/NUL-in-first-8KiB → needs-append →
       needs-trim/ok) and `corrected-bytes` (append / strip trailing `\n` run +
       append one / identity). Check: functions compile; spot-evaluate
@@ -10,14 +10,14 @@
       in plan Step 1.1 — plain-LF cases only (DS15 dropped the CRLF claims;
       DS16 pinned all-newlines statuses: `"\n\n"` → `{:needs-trim}` corrected
       `"\n"`, `"\n"` alone → `{:ok}` unchanged, zero-byte strip → single `\n`).
-- [ ] **1.2** Add private `parse-opts` (cljfmt idiom): `--fix` → fix mode,
+- [x] **1.2** Add private `parse-opts` (cljfmt idiom): `--fix` → fix mode,
       else check; unknown `-` args are paths; explicit paths deduplicated,
       first-given order preserved (DS25); defaults `{:fix false :paths
       ["src" "test"] :defaults? true}`, `:defaults? false` once any explicit
       path is given; **no filtering here** (DS13 — filtering lives in Step
       2.1). Check: parse spot-checks match plan edge cases (incl. duplicate
       explicit paths). Implements A2, R6, R7.
-- [ ] **1.3** Create `test/hugoduncan/bb_task_lib/trailing_newline_test.clj`
+- [x] **1.3** Create `test/hugoduncan/bb_task_lib/trailing_newline_test.clj`
       with table-driven tests of `classify`/`corrected-bytes` covering AC1–AC5
       fixtures (empty, missing newline, ok, double/multiple newlines, NUL
       binary incl. NUL-at-index-8191/in-8192 boundary (DS12), all-newlines

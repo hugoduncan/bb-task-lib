@@ -153,3 +153,39 @@
   `(with-open [is (io/input-stream p)] (.readAllBytes is))` (verified: yields
   `(65 0 66)` for `"A\0B"`), not `slurp`, or the NUL-probe/binary rule will see
   mangled data. (`babashka.fs` has no `input-stream`.)
+
+- Slice 1 (pure logic, steps 1.1–1.3) implemented 2026-12-12:
+  - New `src/hugoduncan/bb_task_lib/trailing_newline.clj` with pure
+    `classify`/`corrected-bytes` and private `parse-opts`; new test cluster in
+    `test/hugoduncan/bb_task_lib/trailing_newline_test.clj`.
+  - **Deviations from the task docs (forced by verified environment facts):**
+    - `classify` returns a bare keyword (`:empty :binary :needs-append
+      :needs-trim :ok`) instead of the design's single-key status maps
+      (`{:empty}` etc.). The bb/edamame builds on this machine reject odd-form
+      map literals — even `(println {:ok})` fails to parse at read time — so
+      keyword statuses are the only form that parses and round-trips. Slice
+      2's outcome shape `{:path :status …}` is unaffected: `:status` holds one
+      of these keywords (nil on error entries). design.md's "Core abstraction"
+      map syntax should be read as superseded (same pattern as DS11/DS15).
+    - Step 2.4 (`:test` alias) is **blocked on dependency availability**, not
+      code shape: `org.babashka/fs` (incl. 0.5.26/0.5.27/0.5.34) does not
+      resolve from this network (repo1.maven.org 404s the artifact; GitHub
+      release-asset fetch also fails), and the plan's
+      `com.cognitect/test-runner` git dep is likewise unresolvable.
+    - Interim test invocation actually used (replaces DS14/DS18's bb command,
+      which cannot run on this machine): from the repo root,
+      `clj -Sdeps '{:paths ["src" "test"]}' -M <runner>` where the runner
+      requires the test namespace and exits nonzero when
+      `(t/run-tests '<ns>)` reports `:fail`/`:error`. The unused
+      `babashka.fs` require was dropped from the Slice 1 namespace; Step 2.1
+      must either obtain a resolvable fs dependency or implement walking with
+      java.nio/java.io — decision needed before proceeding.
+    - Byte-comparison caveat (this bb build): `(= byte-value char-literal)` is
+      always false across the Byte/Character box boundary (`(= 10 \newline)` →
+      false even though both are 10 when `int`-cast), so byte↔char comparisons
+      must go through `(char (aget bs i))` or compare ints. Encoded in
+      `classify`/`trim-and-append`.
+  - Verification: unit suite green under plain Clojure CLI (3 tests, 30
+    assertions, 0 failures/errors); `bb clj-kondo` clean apart from the
+    expected unused-private-var `parse-opts` warning (wired in Step 2.x);
+    `cljfmt fix` applied to both files.
