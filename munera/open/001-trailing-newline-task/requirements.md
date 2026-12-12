@@ -41,13 +41,12 @@ implementation will likely be Clojure/Babashka:
    and exits zero.
 2. Given a file that already ends with a newline, the task never modifies it and
    exits zero in both modes (idempotent; no churn on trailing-newline-only diffs).
-3. Empty files are left unmodified (no synthetic newline added) — an empty file
-   trivially has "no last byte" but adding one is not desired. _(flagged below)_
+3. Empty files are left unmodified (no synthetic newline added). _(decided A3)_
 4. Binary files (detected by a heuristic, e.g. NUL byte in first chunk or
    non-UTF8/decode failure) are skipped entirely: never reported, never modified.
 5. Default paths are `src/` and `test/` when no positional arguments are given;
    non-existent default dirs are silently filtered (per existing convention).
-6. A `--fix` flag selects fix mode; the default is check mode. _(flagged below)_
+6. A `--fix` flag selects fix mode; the default is check mode. _(decided A2)_
 7. The implementation uses Babashka/Clojure only — no external binaries — and
    works on macOS and Linux under any shell.
 8. Registered in `bbum.edn` as `:trailing-newline` with doc one-liner, in the
@@ -89,25 +88,21 @@ Each verifiable; test cluster in the task namespace.
    1; fix makes content `a\nb\n`. _(rules 1, 2)_
 2. File `a\nb\n` → check exits 0 silently; fix leaves bytes unchanged
    (byte-identical). _(rule 2)_
-3. Empty file → both modes exit 0 and leave it empty. _(rule 3 — pending
-   confirmation)_
+3. Empty file → both modes exit 0 and leave it empty. _(rule 3, A3)_
 4. Binary file (contains NUL byte) with no trailing newline → both modes exit 0,
    never modified/reported. _(rule 4)_
 5. With no path arguments, only files under `src/` and `test/` are considered;
    missing default dirs do not cause errors. _(rule 5)_
-6. Default (no `--fix`) is check mode: violating file → exit non-zero. _(rule 6 —
-   pending confirmation)_
+6. Default (no `--fix`) is check mode: violating file → exit non-zero. _(rule 6, A2)_
 7. Fixing an already-fixed tree changes nothing (idempotence, AC1+AC2 combined).
 
-## Ambiguities / open questions (blocking sign-off)
+## Resolved ambiguities (user decisions, 2026-12-12)
 
-- **A1 (scope)**: user mentioned "test files" — is the initial scope only
-  `test/`-shaped content, or all text files under default paths? Requirements
-  currently assume **all text files** under `src/` + `test/`.
-- **A2 (mode default)**: check-by-default with `--fix` opt-in assumed. If you
-  want fix-by-default with `--check` for CI, requirement 6 inverts.
-- **A3 (empty files)**: assumed *leave empty*. POSIX purists may want a newline
-  even for empty files; that would be a "write single `\n`" rule instead.
+- **A1 (scope)**: resolved — all text files under default paths (`src/` + `test/`).
+- **A2 (mode default)**: resolved — check by default; fix is opt-in via `--fix`.
+- **A3 (empty files)**: resolved — empty files stay empty.
+
+No remaining ambiguities; requirements ready for design.
 
 ## Causes of complexity
 
