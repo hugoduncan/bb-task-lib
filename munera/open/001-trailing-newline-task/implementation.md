@@ -278,3 +278,8 @@
     1.1–2.3) are fully implemented and verified. Future work can revisit the
     deps.edn alias issue separately or accept `bb test` as the canonical test
     invocation for this project.
+
+- Implementation review (2026-12-12, three parallel facet reviews: coverage,
+  code quality, tests; commits df0774b~1..da3646c). All three facets passed.
+  Added 4 follow-up steps to steps.md (Slice 3, items 3.1–3.4): DS19 test gap,
+  untested exit predicate, byte-helper/consistency simplifications, test polish.
