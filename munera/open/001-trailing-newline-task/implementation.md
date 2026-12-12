@@ -19,6 +19,13 @@
   - Tests currently have no runner: `deps.edn` has only a `:tasks` alias with
     the local lib dep, no `:test` alias and no test files — Step 2.4 (T2) must
     add both `:extra-paths ["test"]` and `org.clojure/clojure`.
+- Second plan-review pass (2026-12-12, four parallel sub-agent reviews:
+  design coverage, under-specified behaviour, incidental complexity, steps &
+  verification). Findings merged into design-steps.md DS9–DS14; no findings
+  duplicated existing DS1–DS8. Verified facts from this pass: the repo has no
+  `test/` directory yet and only 5 files under `src/`, so walk-ordering
+  concerns are moot but the Step 2.4 runner ordering issue (DS14) is real —
+  Steps 1.3/2.2 have nothing runnable to go green with until 2.4 lands.
 - Plan-review follow-ups DS4/DS5 resolved 2026-12-12:
   - DS4: the I/O-error stderr format is now specified in plan Step 2.3 (design.md
     was read-only for this pass): `trailing-newline: I/O error   <path>  <exception
