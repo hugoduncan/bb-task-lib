@@ -106,3 +106,16 @@
     `bb --classpath src -e "(require (quote [hugoduncan.bb-task-lib.trailing-newline-test :as t])) (#'t/run-tests)"`
     runs the suite pre-2.4; Step 2.4 unchanged as own commit, but `babashka/fs`
     placement is now a single choice — project `:deps`.
+- Third plan-review pass (2026-12-12, three parallel sub-agent reviews: design
+  coverage, under-specified behaviour, incidental complexity). New findings
+  merged into design-steps.md as DS15–DS27; no duplication of DS1–DS14. Most
+  consequential: DS15 (verified by execution in bb — DS12's "verified
+  arithmetically" CRLF claim is wrong; the strip-all-\n algorithm leaves
+  "a\r\n\r\n" unchanged and it classifies {:ok}, not {:needs-trim}), DS17
+  ("No paths to check." misfires on clean default scans — seam cannot
+  distinguish filtered-away defaults from compliant-scan), DS18 (interim bb
+  test invocation omits `test` from the classpath — gate dead as written).
+- Implementation fact (empirical, bb 1.13.x): for "a\r\n\r\n" the trailing LF
+  run is one byte; strip-all-then-append-one returns the input unchanged, and
+  classify yields {:ok} (second-to-last byte is CR). Both DS12's corrected
+  fixture and its classification claim need revision before Step 1.1 is built.

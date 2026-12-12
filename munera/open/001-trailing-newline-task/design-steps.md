@@ -314,6 +314,159 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
         alias carries only `:extra-paths`, the test-runner dep, and
         `:main-opts`.*
 
+## Third plan-review pass (2026-12-12) — new actionable findings
+
+Third review round (parallel sub-agents: design coverage, under-specified
+behaviour, incidental complexity; findings merged and de-duplicated against
+DS1–DS14). New items below.
+
+### Slice 1
+
+- [ ] **DS15 — `corrected-bytes` strip-all-`\n` algorithm contradicts the CRLF
+      fixture (blocking).** Plan Step 1.1 pins both the DS12 algorithm ("strip
+      the trailing run of `\n` bytes, append one `\n`") and the fixture
+      `"a\r\n\r\n"` → `"a\r\n"`. Verified by execution (bb): for
+      `"a\r\n\r\n"` (`a CR LF CR LF`) the trailing `\n`-run is a single byte
+      (preceded by CR), so strip-then-append yields `a CR LF CR LF` —
+      **unchanged**, not `"a\r\n"`. DS12's "verified arithmetically" claim is
+      wrong (it silently assumed the CR is stripped too). Also, by the design's
+      own classify rules `"a\r\n\r\n"` classifies `{:ok}` (last byte LF,
+      second-to-last is CR not LF), so the fixture's stated `{:needs-trim}`
+      classification is also wrong. Step 1.3's test will fail as specified.
+      Decide one of: (a) make the trim CR-aware (strip trailing run of
+      `(LF | CR LF)` pairs, then append `\n`) and adjust classify rule 4
+      accordingly; (b) change the fixture/design Trade-offs note to drop CRLF
+      claims (CRLF is out of scope per requirements — simplest option); do not
+      implement Step 1.1 until chosen. Affects: plan.md Step 1.1, steps.md
+      1.1/1.3, design-steps DS12 resolution.
+
+- [ ] **DS16 — Pin `classify` for all-newlines input and add the fixture.**
+      DS12 pins `"\n\n"` → corrected `"\n"` but neither plan Step 1.1's
+      fixture list nor any step states its status (`{:needs-trim}` per design
+      rule 4 — second-to-last of a length-2 input is `\n`; note the length-1
+      guard, `"\n"` alone → `{:ok}`). An implementer following the fixtures
+      literally will not test this. Also pin that when the trailing run equals
+      the whole file (all newlines), the strip yields zero bytes and the result
+      is a single `\n` — no negative-length slice. Affects: plan.md Step 1.1,
+      steps.md 1.1/1.3 fixture lists.
+
+### Slice 2
+
+- [ ] **DS17 — "No paths to check." misfires on clean default scans
+      (blocking).** Steps 2.3 define `run` printing "No paths to check." +
+      exit 0 when the factored function returns empty outcomes with
+      `:defaults? true`. But per DS9c, compliant/empty/binary files also
+      produce no entries — so a normal clean check of existing `src/`+`test/`
+      (a fully compliant repo; the common case) prints "No paths to check.",
+      contradicting AC2's "exits 0 silently" and misreporting why. The seam as
+      specified cannot distinguish "defaults all filtered away" from "scanned,
+      nothing offending". Fix: make the factored function return carry
+      post-filter path survival (e.g. `{:outcomes [...] :no-paths? bool}` or a
+      scanned-count), keyed only when the `fs/exists?` filter emptied the
+      defaults — not the parse-level `:defaults?` flag; Step 2.3 keys the
+      message off that. Add a Step 2.2 test case: default dirs exist, all files
+      compliant → empty outcomes and exit 0 via the normal predicate. Affects:
+      plan.md Steps 2.1/2.3, steps.md 2.1–2.3.
+
+- [ ] **DS18 — Interim bb test invocation has the wrong classpath (blocking
+      gate).** Steps 1.3/2.2 and DS14 prescribe `bb --classpath src -e "(require
+      ... trailing-newline-test ...)"`, but the test namespace lives under
+      `test/`, which is not on the classpath — the require fails. This is the
+      only green-check for Steps 1.3/2.2 until 2.4 lands, so the gate is dead
+      as written. Correct to `bb --classpath src:test -e ...` in plan Step 1.3,
+      steps.md 1.3/2.2, and DS14's note; verify the run-tests form exits
+      non-zero on failure (or wrap with an explicit exit). Affects: plan.md
+      Step 1.3 (+ Steps 2.2/2.4 references), steps.md 1.3/2.2, DS14.
+
+- [ ] **DS19 — Pin walker-hook exception flow: where the per-file try/catch
+      lives.** Step 2.1 pins the 2-arg `:visit-file` hook and its required
+      return values but not what happens when a file's classify/read/act throws
+      inside the hook (the natural implementation point). Whether an escaping
+      exception aborts the walk or is delivered elsewhere changes the blast
+      radius of one bad file. Pin: catch per file **inside** `:visit-file`,
+      record the D7 error outcome, always return `:continue`; state what the
+      outer `(try ... catch Exception e)` around the walk then actually covers
+      (walker-internal failures only). Add a Step 2.1/2.2 fixture: an
+      unreadable file flanked by two violating files — both violators must
+      appear in outcomes (proves the scan continues). Affects: plan.md Step
+      2.1, steps.md 2.1. (DS13 covered hook arity/returns, not exception flow.)
+
+- [ ] **DS20 — Decide how the D7 read/write-failure test induces failure
+      portably.** Steps 2.1/2.2 require a unit test where an unreadable/
+      unwritable file yields `{:error? true}`, but no step says how the test
+      makes I/O fail portably; chmod-000 fixtures are root-sensitive (CI
+      containers) and platform-sensitive. The only concretely implementable D7
+      path today is missing-explicit-path (via the `fs/exists?` pre-check,
+      already tested in 2.2). Decide one and record it: (a) declare
+      permission-based failures untested glue under D6's rationale — the
+      `{:error? true}` shape is fully exercised by the missing-path case and
+      catch blocks are thin per-file wrappers; or (b) specify a portable,
+      mock-free failure trigger with the exact fixture. Affects: plan.md Steps
+      2.1/2.2, steps.md 2.1/2.2.
+
+- [ ] **DS21 — Simplify the outcome shape or pin `:action`'s values.** The DS9
+      shape `{:path :status :action :error? :message}` expresses error-ness
+      three redundant ways (`:error? true`, `:status nil` sentinel, non-nil
+      `:message`) while `:action` is never printed (`:repaired`) and `:reported`
+      appears nowhere. Two review lenses independently proposed collapsing to a
+      single discriminator — e.g. `{:path :status :message}` with
+      `:status ∈ {:needs-append :needs-trim :io-error}` — after which reporting
+      dispatches on one field and the DS6 predicate is exactly `(seq outcomes)`
+      (given DS9c's only-interesting-entries guarantee). This re-shapes, not
+      reopens, DS9's decisions. At minimum: drop `:action` (or pin its values),
+      state that the exit predicate equals `(some identity outcomes)`, and note
+      tests must compare outcomes order-independently (walk order is
+      filesystem-dependent — see DS23). Affects: plan.md Step 2.1 (+ Steps
+      2.2/2.3 references), steps.md 2.1.
+
+- [ ] **DS22 — Fix steps.md 2.3 operation order.** steps.md 2.3 reads "parse →
+      if empty outcomes and `:defaults? true` … exit 0 → act → stderr report",
+      placing the emptiness check before the factored function's output exists.
+      plan.md 2.3 has the correct order (call once, branch on result). Align
+      steps.md wording — matters more once DS17 changes what distinguishes the
+      empty case. Affects: steps.md 2.3.
+
+- [ ] **DS23 — Pin outcome ordering policy.** `walk-file-tree` order is
+      filesystem-dependent and precedent `file-lengths` sorts output; the plan
+      never says whether outcomes are sorted (e.g. by path) before reporting or
+      whether tests may assume any order. Without a pin, Step 2.2's list
+      comparisons are flake bait. One sentence in Step 2.1 ("outcomes in walk
+      order; reporting and tests must not assume order" — or "sorted by path")
+      closes it. Affects: plan.md Steps 2.1/2.2, steps.md 2.1/2.2.
+
+- [ ] **DS24 — Accept flag-typo-as-missing-path explicitly (one sentence).**
+      `--fix=src/foo.clj` is treated as a path per precedent, fails the
+      existence pre-check, and silently yields check mode plus an error line
+      for a path literally named `--fix=...`. The behaviour is
+      precedent-consistent, but Step 2.3 should state it is accepted and pin
+      that missing-path errors use a fixed message (DS13 already implies), so
+      the implementer makes no further invention. Affects: plan.md Steps
+      2.1/2.3, steps.md 2.3.
+
+- [ ] **DS25 — Decide duplicate path arguments.** The same explicit path passed
+      twice is walked twice: check mode emits duplicate stderr lines; fix mode
+      silently dedupes via `{:ok}` on the second visit (DS9c side effect). Pin
+      either "deduplicate path args before walking" or "duplicates accepted,
+      repeated reporting allowed". Affects: plan.md Steps 1.2/2.1, steps.md
+      1.2/2.1.
+
+- [ ] **DS26 — Justify or delete Step 2.4's test-runner machinery.** The
+      `:test` alias (cognitect/test-runner pinned to a git SHA), the
+      `babashka/fs` project-dep addition, and the user-level alias-merging
+      caveat exist only to run tests whose interim bb one-liner already works.
+      The repo has no Clojure test tradition and the plan never argues why
+      cognitect/test-runner beats a bb invocation. Either record the explicit
+      justification (e.g. project-wide runner future) or make the bb gate
+      permanent and delete Step 2.4 + its `:deps` change. Affects: plan.md Step
+      2.4 / decision T2, steps.md 2.4.
+
+- [ ] **DS27 — Trim duplicated manual verification between Steps 2.1 and 2.3.**
+      Both Check lines require temp-dir/scratch-file fix-and-idempotence runs;
+      the automated tests (Steps 1.3/2.2) already cover it at the T1 seam. Keep
+      one end-to-end smoke run in Step 2.3 (exercises untested `run` glue) and
+      reduce Step 2.1's check to "compiles + spot-eval". Affects: plan.md Steps
+      2.1/2.3 Check lines, steps.md 2.1/2.3.
+
 ## Implementation notes for later steps
 
 - T1's outcome function should return per-file structured data (path, status,
