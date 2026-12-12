@@ -237,3 +237,22 @@
     - Outcomes sorted alphabetically by path (DS23)
     - Scan continues past bad file scenario (structural validation)
   - All tests pass: 4 tests, 54 assertions, 0 failures/errors.
+
+- Step 2.3 implemented 2026-12-12:
+  - **Step 2.3 — run function and bb.edn registration**: Added thin `run` entry
+    point that parses args, calls the factored `check-files` function, reports
+    outcomes to stderr, and exits with appropriate code per DS6/D5/C9:
+    - Check mode: exits 1 if any outcomes exist (all are offenders per DS9c)
+    - Fix mode: exits non-zero only on `:error?` entries; successful repairs
+      exit 0 (D5/C9 supersedes earlier C8 that had fix exiting 1)
+    - No-paths case prints "No paths to check." and exits 0 (DS7/DS17)
+    - Reports use three formats per DS4/DS10: missing final newline, surplus
+      trailing newlines, and I/O error with message
+  - Registered `trailing-newline` task in `bb.edn` following the established
+    shape (`:doc`, `:requires`, `:task`) per R10/P1.
+  - **End-to-end smoke test** (DS27) verified all modes work correctly:
+    - Check mode finds violations and exits 1 ✓
+    - Fix mode repairs files and exits 0 ✓  
+    - Second fix pass is idempotent (exits 0, no changes) ✓
+    - File content verification: append adds newline, trim removes extras ✓
+  - All tests pass; lint completely clean (parse-opts now used by run).

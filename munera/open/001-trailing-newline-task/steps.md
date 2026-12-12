@@ -68,7 +68,7 @@
       both appear (DS19; portable read-failure triggers untested per DS20);
       outcome lists compared as sorted-by-`:path` sequences (DS23). Check: all
       green (interim bb invocation per plan Step 1.3 until 2.4 lands — DS14/DS18).
-- [ ] **2.3** Add thin `run`, in order (DS22): parse → call the Step 2.1 factored
+- [x] **2.3** Add thin `run`, in order (DS22): parse → call the Step 2.1 factored
       function once → branch on its result: `:no-paths?` true → print "No paths
       to check." + exit 0 (DS7/DS13/DS17); else stderr report — one line per
       outcome entry, fix mode reusing the check-mode offender wordings (DS10),

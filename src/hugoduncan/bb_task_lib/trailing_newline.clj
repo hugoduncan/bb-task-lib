@@ -150,3 +150,38 @@
           (walk-one-path! p outcomes fix))
         {:outcomes (sort-by :path @outcomes)
          :no-paths? false}))))
+
+(defn- report-outcome!
+  "Report a single outcome to stderr per DS4/DS10 formats."
+  [{:keys [path status error? message]}]
+  (binding [*out* *err*]
+    (cond
+      error?     (println "trailing-newline: I/O error" path message)
+      (= :needs-append status)
+      (println "trailing-newline: missing final newline" path)
+      (= :needs-trim status)
+      (println "trailing-newline: surplus trailing newlines" path))))
+
+(defn run
+  "Entry point for bb task. Parses args, checks/fixes files, reports results,
+  and exits with appropriate code. Check mode: exits 1 if any offending files.
+  Fix mode: exits non-zero only on I/O errors (D5/C9: successful repairs exit 0)."
+  []
+  (let [opts   (parse-opts *command-line-args*)
+        result (check-files opts)]
+    (if (:no-paths? result)
+      (do
+        (println "No paths to check.")
+        (System/exit 0))
+      (let [{:keys [outcomes fix]} {:outcomes (:outcomes result) :fix (:fix opts)}]
+        ;; Report each outcome (DS22 order: report then exit)
+        (run! report-outcome! outcomes)
+        ;; Exit per DS6/plan Step 2.1:
+        ;; - Check mode: exit 1 iff any outcome exists (all are offenders per DS9c)
+        ;; - Fix mode: exit non-zero only on :error? entries (D5/C9: repairs exit 0)
+        (System/exit
+         (if fix
+           ;; Fix mode: fail only on errors
+           (if (some :error? outcomes) 1 0)
+           ;; Check mode: fail if any outcomes
+           (if (seq outcomes) 1 0)))))))
