@@ -97,12 +97,11 @@ check.", exit 0 (matches `file-lengths`/`cljfmt`).
   Unknown flags starting with `-` are treated as paths (same as precedent
   tasks) rather than adding new validation semantics (project consistency).
 - Default mode: check (R7/AC7, decided A2). Check mode never writes.
-  - Exit codes: exit 1 iff the outcome list is non-empty (any offender, or any
-    I/O-error entry) in **both** modes — a repaired file counts as offending
-    (D5; "not silently successful", CI-usable). Compliant/no-op runs exit 0.
-    This single predicate is defined once in plan.md Step 2.1 (DS6); it
-    supersedes any earlier phrasing here. Exit is via `System/exit` like all
-    precedent tasks.
+  - Exit codes: **check mode** exits 1 iff the outcome list contains an
+    offender; **fix mode** exits 0 on successful repair and non-zero only for
+    problems with the fix itself (I/O-error entries) — matching the cljfmt
+    precedent, which always exits 0 after fixing (D5). Compliant/no-op runs
+    exit 0. Exit is via `System/exit` like all precedent tasks.
 
 ## Reporting
 
@@ -193,10 +192,12 @@ Step 2.1 (DS9c).
 - **D4 — Walk via `babashka.fs/walk-file-tree`, not external `find`**: R8
   rules out shell tools even though `file-lengths` uses them; walk-file-tree
   is the same capability in-library.
-- **D5 — Fix mode still exits non-zero when it repaired files**: keeps the task
-  usable as a "there were problems" signal; alternative (always exit 0 after
-  successful fix) hides information and was not requested. Low risk: worst
-  case is a louder-than-necessary script failure.
+- **D5 — Fix mode exits 0 on successful repair**: non-zero is reserved for
+  problems with the fix itself (I/O errors, per D7). Matches the cljfmt
+  precedent (verified empirically: `cljfmt fix` exits 0 after reformatting);
+  check mode remains the CI signal. Supersedes the earlier decision to exit
+  non-zero after repair — rejected for inconsistency with every other gate
+  task in this repo.
 - **D7 — I/O errors are reported, not silent**: a read/write failure on a
   file produces an outcome entry with `:error? true`, is reported to stderr
   like an offender, and causes non-zero exit (satisfies the residual C6
@@ -216,8 +217,10 @@ Step 2.1 (DS9c).
   justifies it. A later tail-window optimisation would not change any interface
   above (`classify` could accept a lazy head/tail supplier without breaking its
   contract).
-- **Fix mode exit code** (D5): convenience loss vs information retention —
-  retained information.
+- **Fix mode exit code** (D5): a script chaining check→fix loses the
+  "there were problems" signal from fix's exit code; accepted in favour of
+  consistency with cljfmt precedent. The stderr report still names every
+  repaired file.
 - **No CRLF awareness**: out of scope per requirements; the trailing-repair
   rule is "strip the entire trailing run of `\n`, append exactly one" — it is
   not CR-aware and makes no CRLF promise. `"a\r\n\r\n"` already ends in

@@ -175,11 +175,12 @@ codes" paragraph — design-steps DS11).
   above — reported to stderr by `run` like an offender; no exception escapes
   the factored function. Catch read and write separately per file: a failed
   read must not attempt the fix-mode write (implementation notes).
-- Exit-code policy (**DS6**, single definition — Steps 2.1–2.3 share it): given
-  DS9c's only-interesting-entries guarantee, exit 1 iff `(some identity
-  outcomes)` (equivalently: any entry has `:error? true` or `:status`
-  `:needs-append`/`:needs-trim`), in **both** modes; i.e. a *repaired* file
-  counts as offending (consistent with **D5/D7**). Otherwise exit 0;
+- Exit-code policy (**DS6**, single definition — Steps 2.1–2.3 share it):
+  **check mode** exits 1 iff `(some identity outcomes)` (given DS9c's
+  only-interesting-entries guarantee, any entry is an offender); **fix mode**
+  exits non-zero only when some entry has `:error? true` — a *repaired* file
+  does not cause failure (D5 as revised per cljfmt precedent: fix exits 0 on
+  successful repair; non-zero reserved for problems with the fix itself, D7).
   `System/exit` per P3.
 
 Edge cases requiring unit tests (via a factored function that returns the
@@ -194,7 +195,8 @@ Edge cases requiring unit tests (via a factored function that returns the
   spot-eval only); no chmod-000 or platform-specific fixtures are mandated.
 
 Acceptance tests unblocked: AC1–AC5 end-to-end at the walk+classify+act layer,
-plus D5 exit-condition data.
+plus D5 exit-condition data (check fails on offenders; fix succeeds after
+repair; fix fails only on I/O-error entries).
 
 ### Step 2.2 — Integration test cluster (temp-dir) for AC6/AC7
 
@@ -210,8 +212,9 @@ Tests using `fs/create-temp-dir` fixtures covering:
 - an explicit path argument that does not exist yields one `{:error? true}`
   outcome and is treated as offending by the DS6 exit predicate (DS7/D7)
 - default mode without `--fix` reports violators and signals failure via
-  outcome data (AC7, R7); fix-mode outcomes on repaired files signal failure
-  per the DS6 exit predicate (D5)
+  outcome data (AC7, R7); fix-mode run that repairs files yields **exit-0
+  data** — no entry has `:error? true`, even though repaired files appear in
+  outcomes for reporting (D5 as revised per cljfmt precedent)
 - binary and empty files absent from outcomes in both modes (AC4/AC5 wiring)
   — also assert `:ok` files produce no entry (DS9c)
 - **scan continues past a bad file (DS19):** an unreadable file flanked by two
@@ -232,8 +235,8 @@ Add thin `run` glue, in this order (DS22): parse opts → **call** the Step 2.1
 factored function once → branch on its result map: if `:no-paths?` is true, print
 "No paths to check." and exit 0; otherwise report every outcome to stderr with
 the three line formats defined below, then `System/exit` using the single DS6 exit
-predicate defined in Step 2.1 (`(some identity outcomes)` — any entry, per
-DS9c/DS21). A typo'd flag such as `--fix=src/foo.clj` is accepted as a literal
+predicate defined in Step 2.1 (check: `(some identity outcomes)`; fix:
+`(some #(true? (:error? %)) outcomes)` — per D5 as revised/DS9c). A typo'd flag such as `--fix=src/foo.clj` is accepted as a literal
 path (check mode plus one I/O-error line for the string; fixed message — DS24).
 Because outcomes carry only interesting entries (DS9c), reporting is a straight
 map over the outcome list — one line per entry, no filtering — and **fix mode

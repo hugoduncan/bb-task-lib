@@ -39,10 +39,10 @@ implementation will likely be Clojure/Babashka:
 
 - **R1** — Given a file whose last byte is not a newline, in check mode the task
   reports the file and exits non-zero; in fix mode it appends a single trailing
-  newline. Fix mode still exits non-zero when it repaired files (keeps the task
-  usable as a "there were problems" signal in check→fix CI pipelines); compliant
-  no-op runs exit zero. _(decision C8 supersedes the original "exits zero"
-  wording)_
+  newline and the run exits zero (non-zero is reserved for problems with the
+  fix itself, e.g. I/O errors) — matching the `cljfmt` precedent. Compliant
+  no-op runs exit zero. _(decision C9 supersedes C8's "fix mode still exits
+  non-zero" ruling)_
 - **R2** — Given a file whose trailing bytes are exactly one newline (`...\n` but
   not `...\n\n`), the task never modifies it and exits zero in both modes
   (idempotent; no churn on compliant files). _(decided C4)_
@@ -141,6 +141,10 @@ _(Idempotence of fix — old AC7 — is composition of AC1 and AC2; removed per 
   guarantee (never report/modify binaries) is the requirement.
 - **C8** (2026-12-12, plan-review resolution): fix mode exits non-zero when it
   repaired files, superseding R1's original "exits zero" wording (design D5).
+  _(superseded by C9)_
+- **C9** (2026-12-12, user decision): fix mode exits zero on successful repair;
+  non-zero is reserved for problems with the fix itself (I/O errors) — matching
+  the verified `cljfmt` precedent. Supersedes C8; design D5 revised accordingly.
 
 No remaining ambiguities; requirements ready for design.
 
