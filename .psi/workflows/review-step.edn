@@ -2,7 +2,7 @@
  :steps
  [{:name           "review",
    :type           :session,
-   :thinking-level :off,
+   :thinking-level :low,
    :tools          ["read" "bash" "edit" "edit-clj" "write" "delegate"],
    :skills         ["work-independently"
                     "clojure-coding-standards"
@@ -31,7 +31,7 @@ Then:\n\n1. add unchecked follow-up items to the task's steps.md for every new a
                     "REPEAT" {:goto "follow-up"}}}
   {:name            "follow-up",
    :type            :session,
-   :thinking-level  :off,
+   :thinking-level  :low,
    :tools           ["read" "bash" "edit" "edit-clj" "write" "delegate"],
    :prompt-workflow "review-follow-up-steps.md",
    :skills          ["work-independently"
