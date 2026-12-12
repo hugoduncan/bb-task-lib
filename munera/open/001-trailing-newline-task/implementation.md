@@ -377,3 +377,9 @@
   - 6.4: Restored exact equality assertion for missing-path message (pinned
     by our own code, not JDK exception text); updated comment accordingly.
   - Verification: suite green (5 tests, 58 assertions); clj-kondo and cljfmt clean.
+
+- Fifth implementation review (2026-12-12, three parallel facet reviews —
+  coverage, code quality, tests; commits df0774b~1..18d2614): all facets passed.
+  Added 4 follow-up steps to steps.md (Slice 7): bb.edn missing trailing
+  newline, optional constant/helper polish, test robustness/clarity polish, and
+  a coverage-gap decision item.

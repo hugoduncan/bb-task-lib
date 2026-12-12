@@ -216,3 +216,31 @@
       signal unnecessarily (a wrong walker-internal message would pass). Assert
       exact equality and correct the comment — the platform-fragile caveat
       applies only to read-failure outcomes, which this case doesn't induce.
+
+## Slice 7 — Fifth implementation-review follow-ups (2026-12-12)
+
+- [ ] **7.1** `bb.edn` ends without a trailing newline (final byte is `}`);
+      the tool itself would flag it if defaults covered root config files
+      (defaults are only `src/` and `test/`). Append the missing `\n`.
+      Optionally decide whether docs/defaults should acknowledge root config
+      files, but that is arguably scope creep.
+
+- [ ] **7.2** Optional polish in `trailing_newline.clj`: extract the magic
+      number 8192 (duplicated in code and docstring) as a named private
+      constant; consider a tiny private `error-entry` helper for the repeated
+      outcome-map literals in `process-file!`/`walk-one-path!` (both genuinely
+      marginal — apply only if they improve local comprehension).
+
+- [ ] **7.3** Test polish in `trailing_newline_test.clj`: (a) derive missing
+      paths in `check-files-test` from the temp dir (e.g. `(str dir
+      "/missing")`) instead of hardcoded CWD-relative literals; (b) restructure
+      the "defaults mode reports offenders" test to create the offender file up
+      front for a cleaner arrange–act–assert shape; (c) add one case asserting
+      a full `:path` (not just `(fs/file-name ...)`) so a wrong directory
+      prefix cannot pass undetected.
+
+- [ ] **7.4** Coverage note (decision needed, not necessarily a change): no
+      test pins "regular file passed directly as a path argument" behaviour
+      nor `:follow-links true` symlink-dir descent. Either add tests or record
+      an explicit untested-glue ruling in implementation.md (as done for the
+      per-file catch, DS20).
