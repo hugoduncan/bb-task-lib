@@ -119,3 +119,37 @@
   run is one byte; strip-all-then-append-one returns the input unchanged, and
   classify yields {:ok} (second-to-last byte is CR). Both DS12's corrected
   fixture and its classification claim need revision before Step 1.1 is built.
+- Third-pass plan-review follow-ups DS15–DS27 resolved 2026-12-12 (all
+  design-steps items checked; plan.md + steps.md updated in the same pass):
+  - DS15: CRLF claims dropped — `corrected-bytes` is strip-all-`\n`-append-one
+    only, no CR-awareness; `"a\r\n\r\n"` classifies `{:ok}` and is returned
+    unchanged (design's Trade-offs CRLF note is stale, superseded by plan 1.1).
+  - DS16: all-newlines fixtures carry statuses (`"\n\n"` → `{:needs-trim}` →
+    `"\n"`; length-1 guard for `"\n"` alone).
+  - DS17/DS22: factored function returns `{:outcomes :no-paths?}`; `run` keys
+    "No paths to check." off `:no-paths?` (defaults-requested-and-all-filtered),
+    not emptiness — clean scans exit 0 silently; steps.md 2.3 reordered to
+    call-then-branch.
+  - DS18: interim invocation corrected to `bb --classpath src:test -e ...`;
+    verified the `(System/exit …)` wrapper over `clojure.test/run-tests`
+    results exits non-zero on failure (tested live on bb 1.13.231).
+  - DS19–DS21: per-file try/catch pinned inside `:visit-file` (always return
+    `:continue`; outer try = walker-internal failures only); permission-based
+    failure tests declared untested glue (missing-path case exercises the error
+    shape); outcome shape reshaped to `{:path :status :error? :message}` —
+    `:action` dropped, exit predicate simplified to `(some identity outcomes)`.
+  - DS23–DS25: outcomes sorted by `:path`; typo'd flags accepted as literal
+    paths with fixed message "no such file or directory"; duplicate explicit
+    path args deduplicated in `parse-opts` (first-given order).
+  - DS26/DS27: Step 2.4 kept with recorded justification (standard runner-backed
+    suite command); manual end-to-end smoke run consolidated into Step 2.3 only;
+    Step 2.1's check reduced to compile + spot-eval.
+- Implementation facts discovered this pass (bb 1.13.231): `clojure.test/
+  run-tests` returns a summary map with `:fail`/`:error` — the exit wrapper in
+  the interim command keys on those, since bb does not auto-fail on failing
+  assertions when tests are invoked via an `-e` one-liner. Note plain
+  `(clojure.core/slurp)` on a NUL-containing file returned a *string* (the NUL
+  did not survive visibly) — Slice 2 must read raw bytes, e.g.
+  `(with-open [is (io/input-stream p)] (.readAllBytes is))` (verified: yields
+  `(65 0 66)` for `"A\0B"`), not `slurp`, or the NUL-probe/binary rule will see
+  mangled data. (`babashka.fs` has no `input-stream`.)
