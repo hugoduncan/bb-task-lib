@@ -22,10 +22,9 @@ implementation will likely be Clojure/Babashka:
 
 ## Wider project requirements and decisions that constrain this task
 
-- **Task shape** (`bbum.edn` manifest): the task must be registered as an entry
-  in the `:tasks` map with `:doc`, `:files`, `:task` sub-map, matching existing
-  tasks (`:file-lengths`, `:clj-kondo`, `:cljfmt`). Registered tasks are inserted
-  alphabetically by bbum.
+- **Task shape** (project manifest): the task must be registered in the project's
+  `bb.edn` tasks map with `:doc`, `:files`, `:task` sub-map, matching existing
+  tasks (`:file-lengths`, `:clj-kondo`, `:cljfmt`).
 - **Project-neutral implementation** (AGENTS.md): the task code lives in
   `src/hugoduncan/bb_task_lib/` as a pure function namespace with a `run` entry,
   must be correct for any project using the library (no embedded knowledge).
@@ -37,38 +36,40 @@ implementation will likely be Clojure/Babashka:
 
 ## Requirements
 
-1. Given a file whose last byte is not a newline, in check mode the task reports
-   the file and exits non-zero; in fix mode it appends a single trailing newline
-   and exits zero.
-2. Given a file whose trailing bytes are exactly one newline (`...\n` but not
-   `...\n\n`), the task never modifies it and exits zero in both modes
-   (idempotent; no churn on compliant files). _(decided C4)_
-3. Given a file ending in two or more newlines (`...\n\n...`), in check mode the
-   task reports it and exits non-zero; in fix mode it strips surplus trailing
-   newlines so exactly one remains. _(decided C4)_
-4. Empty files are left unmodified (no synthetic newline added). _(decided A3)_
-5. Binary files (detected by a heuristic, e.g. NUL byte or decode failure) are
-   skipped entirely: never reported, never modified. The specific heuristic is a
-   design choice; the outcome guarantee is the obligation. _(decided C7)_
-6. Default paths are `src/` and `test/` when no positional arguments are given;
-   non-existent default dirs are silently filtered (per existing convention).
-7. A `--fix` flag selects fix mode; the default is check mode. _(decided A2)_
-8. The implementation uses Babashka/Clojure only — no external binaries or shell
-   dependency — and supports macOS and Linux as a minimum platform obligation
-   (this rules out designs relying on single-vendor CLI tooling such as `sed -i`).
-   _(decided C5)_
-9. Offending files are reported to the user and the task exits non-zero; the
-   output stream is a design choice (stderr used by precedent tasks, not a rule).
-   _(decided C3)_
-10. Registered in `bbum.edn` as `:trailing-newline` with doc one-liner, in the
-    established task-shape. _(decided C1 — README clause removed; no per-task
-    README convention exists)_
+- **R1** — Given a file whose last byte is not a newline, in check mode the task
+  reports the file and exits non-zero; in fix mode it appends a single trailing
+  newline and exits zero.
+- **R2** — Given a file whose trailing bytes are exactly one newline (`...\n` but
+  not `...\n\n`), the task never modifies it and exits zero in both modes
+  (idempotent; no churn on compliant files). _(decided C4)_
+- **R3** — Given a file ending in two or more newlines (`...\n\n...`), in check
+  mode the task reports it and exits non-zero; in fix mode it strips surplus
+  trailing newlines so exactly one remains. _(decided C4)_
+- **R4** — Empty files are left unmodified (no synthetic newline added).
+  _(decided A3)_
+- **R5** — Binary files (detected by a heuristic, e.g. NUL byte or decode
+  failure) are skipped entirely: never reported, never modified. The specific
+  heuristic is a design choice; the outcome guarantee is the obligation.
+  _(decided C7)_
+- **R6** — Default paths are `src/` and `test/` when no positional arguments are
+  given; non-existent default dirs are silently filtered (per existing convention).
+- **R7** — A `--fix` flag selects fix mode; the default is check mode. _(decided A2)_
+- **R8** — The implementation uses Babashka/Clojure only — no external binaries or
+  shell dependency — and supports macOS and Linux as a minimum platform obligation
+  (this rules out designs relying on single-vendor CLI tooling such as `sed -i`).
+  _(decided C5)_
+- **R9** — Offending files are reported to the user and the task exits non-zero;
+  the output stream is a design choice (stderr used by precedent tasks, not a rule).
+  _(decided C3)_
+- **R10** — Registered in the project's `bb.edn` as `:trailing-newline` with doc
+  one-liner, in the established task-shape. _(decided C1 — README clause removed;
+  no per-task README convention exists)_
 
 ## Competing requirements / trade-offs
 
 - **Safety of fix vs simplicity**: the portable `tail -c1 && echo >>` idiom is
   simple and battle-tested, but only covers appending; surplus-newline stripping
-  (requirement 3) forces a read/rewrite design in Babashka rather than pure shell
+  (R3) forces a read/rewrite design in Babashka rather than pure shell
   append. For typical source files either memory profile is fine.
 - **Check vs fix as default**: check-as-default matches library gate tasks and
   CI safety; fix-as-default is more convenient locally but destructive by
@@ -97,18 +98,19 @@ fixing existing violations across projects.
 
 Each verifiable; test cluster in the task namespace.
 
-1. A regular text file `a\nb` (no final newline) → check reports it and exits
-   1; fix makes content `a\nb\n`. _(rules 1, 2)_
-2. File `a\nb\n` → check exits 0 silently; fix leaves bytes unchanged
-   (byte-identical). _(rule 2)_
-3. File `a\nb\n\n` → check reports it and exits 1; fix makes content `a\nb\n`.
-   Also `a\nb\n\n\n\n` → fix yields `a\nb\n`. _(rule 3, C4)_
-4. Empty file → both modes exit 0 and leave it empty. _(rule 4, A3)_
-5. Binary file (contains NUL byte) with no trailing newline → both modes exit 0,
-   never modified/reported. _(rule 5)_
-6. With no path arguments, only files under `src/` and `test/` are considered;
-   missing default dirs do not cause errors. _(rule 6)_
-7. Default (no `--fix`) is check mode: violating file → exit non-zero. _(rule 7, A2)_
+- **AC1** — A regular text file `a\nb` (no final newline) → check reports it and
+  exits 1; fix makes content `a\nb\n`. _(R1, R2)_
+- **AC2** — File `a\nb\n` → check exits 0 silently; fix leaves bytes unchanged
+  (byte-identical). _(R2)_
+- **AC3** — File `a\nb\n\n` → check reports it and exits 1; fix makes content
+  `a\nb\n`. Also `a\nb\n\n\n\n` → fix yields `a\nb\n`. _(R3, C4)_
+- **AC4** — Empty file → both modes exit 0 and leave it empty. _(R4, A3)_
+- **AC5** — Binary file (contains NUL byte) with no trailing newline → both modes
+  exit 0, never modified/reported. _(R5)_
+- **AC6** — With no path arguments, only files under `src/` and `test/` are
+  considered; missing default dirs do not cause errors. _(R6)_
+- **AC7** — Default (no `--fix`) is check mode: violating file → exit non-zero.
+  _(R7, A2)_
 
 _(Idempotence of fix — old AC7 — is composition of AC1 and AC2; removed per C2.)_
 
