@@ -60,7 +60,8 @@ fix mode's repair decision, and the tests. One rule cluster, one test cluster
 Pure function `(bytes) -> bytes`:
 
 - `{:needs-append}` → `conj` a single `\n`.
-- `{:needs-trim}` → slice from index 0 to (len − trailing-newline-count + 1).
+- `{:needs-trim}` → strip the entire trailing run of `\n` bytes, then append
+  exactly one `\n` (pinned in plan.md Step 1.1, DS12/DS15).
 - otherwise unchanged.
 
 Fix mode writes `corrected-bytes` only when classification ≠ `{:ok}` and the
@@ -70,19 +71,24 @@ fix pass the byte string ends in exactly one `\n` and classifies as `{:ok}`.
 
 ## File discovery
 
-Walk each path argument with `babashka.fs/walk-files`, keeping regular files
-(`fs/regular-file?`). No external `find` (unlike `file-lengths`), because R8
-forbids shell/tooling dependency; `walk-files` is pure Babashka. Symlinks:
-`walk-files` does not follow directory symlinks by default and regular-file
-filtering excludes special files; following file symlinks is not required by
-any requirement — treat them as ordinary files (read/write through the path),
+Walk each path argument with `babashka.fs/walk-file-tree` and a two-arg
+`:visit-file` hook, keeping regular files (`fs/regular-file?`). No external
+`find` (unlike `file-lengths`), because R8 forbids shell/tooling dependency;
+`walk-file-tree` is pure Babashka. Exact visitor mechanics, per-argument
+existence checks, and per-file exception flow are pinned in plan.md Step 2.1
+(the sole authority for walker mechanics). Symlinks:
+regular-file filtering excludes special files, and the walk follows links per
+plan.md Step 2.1 (`:follow-links true`); following file symlinks is not
+required by any requirement — treat them as ordinary files (read/write through the path),
 which matches `tail -c1` reference idiom behaviour. Trade-off accepted: a
 symlinked target outside the tree may be rewritten in fix mode; acceptable for
 low-criticality dev tooling with git recovery.
 
 Default paths `["src" "test"]`, filtered with `(filterv #(fs/exists? %))` —
-the established pattern (memory: `filter-default-paths.md`; R6/AC6). Empty
-after filtering → print message, exit 0 (matches `file-lengths`/`cljfmt`).
+the established pattern (memory: `filter-default-paths.md`; R6/AC6); explicit
+path arguments are never filtered and a missing explicit path becomes an error
+outcome (plan.md Steps 1.2/2.1). All default paths missing → print "No paths to
+check.", exit 0 (matches `file-lengths`/`cljfmt`).
 
 ## CLI and modes
 
@@ -91,11 +97,12 @@ after filtering → print message, exit 0 (matches `file-lengths`/`cljfmt`).
   Unknown flags starting with `-` are treated as paths (same as precedent
   tasks) rather than adding new validation semantics (project consistency).
 - Default mode: check (R7/AC7, decided A2). Check mode never writes.
-- Exit codes: both modes exit 1 iff there were offending files at scan time;
-  fix mode additionally exits 1 when it found offenders (the user asked for a
-  reportable condition; this matches "not silently successful" and keeps CI
-  usable in check→fix pipelines). Compliant/no-op runs exit 0. Exit is via
-  `System/exit` like all precedent tasks.
+  - Exit codes: exit 1 iff the outcome list is non-empty (any offender, or any
+    I/O-error entry) in **both** modes — a repaired file counts as offending
+    (D5; "not silently successful", CI-usable). Compliant/no-op runs exit 0.
+    This single predicate is defined once in plan.md Step 2.1 (DS6); it
+    supersedes any earlier phrasing here. Exit is via `System/exit` like all
+    precedent tasks.
 
 ## Reporting
 
@@ -120,7 +127,7 @@ non-zero exit + user-visible report; binary and empty files never appear
 | R3, AC3 | `classify` rule 2nd-to-last check; trim slice |
 | R4, AC4 | `classify` rule 1 — empty short-circuits everything |
 | R5, AC5 | NUL-probe heuristic (first 8 KiB) → `{:binary}`, skipped |
-| R6, AC6 | default paths + `fs/exists?` filter + walk-files |
+| R6, AC6 | default paths + `fs/exists?` filter + walk-file-tree |
 | R7, AC7 | `--fix` flag; check is the nil-default branch |
 | R8 | Babashka-only: byte I/O via JVM/bb builtins, `babashka.fs`, no proc/shell |
 | R9, AC(AC1/3 reporting) | stderr report + `System/exit 1` |
@@ -148,10 +155,14 @@ Private vars are tested via the `#'` idiom (project standard).
 ## Outcome data shape (T1 seam)
 
 The Slice 2 factored function (paths + opts → outcome data) returns per-file
-entries: `{:path :status :action :error?}` where `:status` ∈ classify
-statuses, `:action` ∈ `:none | :repaired | :reported`, and `:error?` marks
-I/O failures (see D7). Check-mode reporting, fix-mode reporting, the exit-code
-policy, and I/O-error handling all derive from this one shape.
+entries: `{:path :status :error? :message}` where `:status` ∈ `{:needs-append
+:needs-trim nil}` is the **pre-repair** classification (nil on error entries),
+`:error? true` entries carry a `:message` string, and only interesting entries
+appear — `{:ok}`, `{:empty}`, `{:binary}` files produce no entry. This shape
+supersedes the earlier sketch with an `:action` field (dropped per DS21).
+Check-mode reporting, fix-mode reporting, the exit-code policy, and I/O-error
+handling all derive from this one shape. Full semantics pinned in plan.md
+Step 2.1 (DS9c).
 
 ## Decisions
 
@@ -179,9 +190,9 @@ policy, and I/O-error handling all derive from this one shape.
   Alternatives considered: try-decode-as-UTF-8 (rejects valid latin-1 sources
   unnecessarily), full-file scan (wasted work on large binaries),
   extension allowlist (violates project-neutral, no embedded knowledge).
-- **D4 — Walk via `babashka.fs/walk-files`, not external `find`**: R8 rules out
-  shell tools even though `file-lengths` uses them; walk-files is the same
-  capability in-library.
+- **D4 — Walk via `babashka.fs/walk-file-tree`, not external `find`**: R8
+  rules out shell tools even though `file-lengths` uses them; walk-file-tree
+  is the same capability in-library.
 - **D5 — Fix mode still exits non-zero when it repaired files**: keeps the task
   usable as a "there were problems" signal; alternative (always exit 0 after
   successful fix) hides information and was not requested. Low risk: worst
@@ -207,9 +218,13 @@ policy, and I/O-error handling all derive from this one shape.
   contract).
 - **Fix mode exit code** (D5): convenience loss vs information retention —
   retained information.
-- **No CRLF awareness**: out of scope per requirements; `\r\n\r\n` at EOF is
-  `:needs-trim` (trims the extra LF, leaving `\r\n`). Stated so behaviour is
-  not ambiguous even though untested by acceptance criteria.
+- **No CRLF awareness**: out of scope per requirements; the trailing-repair
+  rule is "strip the entire trailing run of `\n`, append exactly one" — it is
+  not CR-aware and makes no CRLF promise. `"a\r\n\r\n"` already ends in
+  exactly one `\n`, classifies `{:ok}`, and is returned unchanged (correct;
+  supersedes the earlier claim that it trims to `"a\r\n"`, verified by
+  execution per DS15). Stated so behaviour is not ambiguous even though
+  untested by acceptance criteria.
 
 ## Open questions (non-blocking)
 
