@@ -1,0 +1,44 @@
+# Design steps — Task 001: `:trailing-newline`
+
+Follow-up items arising from the plan/steps review (2026-12-12). Each item is
+an actionable finding not already captured in design.md / plan.md / steps.md.
+
+## Slice 1
+
+- [ ] **DS1 — Resolve fix-mode exit code: D5 conflicts with R1.** Plan Step
+      2.1 and decision D5 keep "fix mode exits 1 when it found offenders", but
+      requirements R1 explicitly say "in fix mode it appends a single trailing
+      newline **and exits zero**". Design D5 justifies the deviation, but the
+      requirement text is not amended to match. Either amend R1 (record as a
+      user decision superseding the original exit-zero wording) or change
+      D5/plan Step 2.3 so fix mode exits 0 after successful repair. Do not
+      implement Step 2.3's exit policy until this is settled — it changes the
+      contract of the outcome seam (T1) and its integration tests (Step 2.2).
+
+- [ ] **DS2 — I/O-error behaviour: "not silently successful" has no plan
+      step.** Requirements keep the residual obligation that I/O errors are
+      only constrained by "not silently successful" (decided C6), but neither
+      the design nor the plan/steps address read/write failures at all. Add an
+      explicit, minimal handling decision — e.g. unreadable/unwritable files
+      are reported to stderr and cause a non-zero exit — and reflect it in the
+      outcome data shape (T1 seam) so Step 2.1's factored function can carry
+      the error case without calling `System/exit`.
+
+## Slice 2
+
+- [ ] **DS3 — Confirm `bb.edn` entry keys: `:requires` vs `:files`.** The
+      requirements' "Task shape" clause names `{:doc :files :task}` while all
+      existing tasks in `bb.edn` (and design/plan) use `{:doc :requires :task}`.
+      Almost certainly the requirement text is stale, but Step 2.3 should
+      proceed with the actual precedent keys and note the requirement-text
+      discrepancy rather than inventing a `:files` key.
+
+## Implementation notes for later steps
+
+- T1's outcome function should return per-file structured data (path, status,
+  action taken) so check-mode reporting, fix-mode reporting, exit-code policy
+  (DS1), and I/O-error cases (DS2) all derive from one shape — avoids a second
+  parallel result path if DS1/DS2 change decisions.
+- Step 2.4 (`deps.edn` `:test` alias, T2) touches a shared project file; keep
+  it as its own commit so the task's core namespace remains revertable
+  independently of test tooling changes.
