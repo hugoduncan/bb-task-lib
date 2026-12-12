@@ -189,3 +189,8 @@
     assertions, 0 failures/errors); `bb clj-kondo` clean apart from the
     expected unused-private-var `parse-opts` warning (wired in Step 2.x);
     `cljfmt fix` applied to both files.
+
+<!-- IMPLEMENTATION_BLOCKER: START -->
+- blocker: Slice 2 requires a filesystem-walk/read dependency (plan pins `babashka/fs`, step 2.4's `:test` alias pins `com.cognitect/test-runner`), but no Maven Central or GitHub git-dep fetch resolves from this machine/network (org.babashka/fs 404s on repo1.maven.org; cognitect test-runner git SHA unresolvable), so Slice 2's I/O layer and the runnable test suite have no viable dependency home.
+- required-human-action: Either restore network access to Maven Central/GitHub deps, or approve replacing the `babashka/fs` dependency with a java.nio-based implementation plus plain clojure.test (no test-runner dep) for step 2.4.
+<!-- IMPLEMENTATION_BLOCKER: END -->
