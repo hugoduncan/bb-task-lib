@@ -9,7 +9,8 @@ text-file convention), so editors, diffs, and tooling never report
 The task should be usable in two modes:
 
 - **check** — non-destructive; exit non-zero listing offending files (CI gate)
-- **fix**  — append the missing newline (portable idiom), skipping binary files
+- **fix**  — make the trailing bytes correct: append a missing newline, strip
+  surplus trailing newlines down to exactly one; skip binary files
 
 Reference shell idiom the fix mode must remain equivalent to, even though the
 implementation will likely be Clojure/Babashka:
@@ -39,34 +40,45 @@ implementation will likely be Clojure/Babashka:
 1. Given a file whose last byte is not a newline, in check mode the task reports
    the file and exits non-zero; in fix mode it appends a single trailing newline
    and exits zero.
-2. Given a file that already ends with a newline, the task never modifies it and
-   exits zero in both modes (idempotent; no churn on trailing-newline-only diffs).
-3. Empty files are left unmodified (no synthetic newline added). _(decided A3)_
-4. Binary files (detected by a heuristic, e.g. NUL byte in first chunk or
-   non-UTF8/decode failure) are skipped entirely: never reported, never modified.
-5. Default paths are `src/` and `test/` when no positional arguments are given;
+2. Given a file whose trailing bytes are exactly one newline (`...\n` but not
+   `...\n\n`), the task never modifies it and exits zero in both modes
+   (idempotent; no churn on compliant files). _(decided C4)_
+3. Given a file ending in two or more newlines (`...\n\n...`), in check mode the
+   task reports it and exits non-zero; in fix mode it strips surplus trailing
+   newlines so exactly one remains. _(decided C4)_
+4. Empty files are left unmodified (no synthetic newline added). _(decided A3)_
+5. Binary files (detected by a heuristic, e.g. NUL byte or decode failure) are
+   skipped entirely: never reported, never modified. The specific heuristic is a
+   design choice; the outcome guarantee is the obligation. _(decided C7)_
+6. Default paths are `src/` and `test/` when no positional arguments are given;
    non-existent default dirs are silently filtered (per existing convention).
-6. A `--fix` flag selects fix mode; the default is check mode. _(decided A2)_
-7. The implementation uses Babashka/Clojure only — no external binaries — and
-   works on macOS and Linux under any shell.
-8. Registered in `bbum.edn` as `:trailing-newline` with doc one-liner, in the
-   established task-shape; dogfooded usage documented in README if that is the
-   existing pattern.
+7. A `--fix` flag selects fix mode; the default is check mode. _(decided A2)_
+8. The implementation uses Babashka/Clojure only — no external binaries or shell
+   dependency — and supports macOS and Linux as a minimum platform obligation
+   (this rules out designs relying on single-vendor CLI tooling such as `sed -i`).
+   _(decided C5)_
+9. Offending files are reported to the user and the task exits non-zero; the
+   output stream is a design choice (stderr used by precedent tasks, not a rule).
+   _(decided C3)_
+10. Registered in `bbum.edn` as `:trailing-newline` with doc one-liner, in the
+    established task-shape. _(decided C1 — README clause removed; no per-task
+    README convention exists)_
 
 ## Competing requirements / trade-offs
 
 - **Safety of fix vs simplicity**: the portable `tail -c1 && echo >>` idiom is
-  simple and battle-tested, but a Clojure implementation reading/rewriting bytes
-  can avoid rewriting whole file content (memory) — for typical source files
-  either is fine; in-place byte append preserves mtime-independent content.
+  simple and battle-tested, but only covers appending; surplus-newline stripping
+  (requirement 3) forces a read/rewrite design in Babashka rather than pure shell
+  append. For typical source files either memory profile is fine.
 - **Check vs fix as default**: check-as-default matches library gate tasks and
   CI safety; fix-as-default is more convenient locally but destructive by
-  accident. Requirement 6 currently assumes check default.
+  accident. Resolved: check default (A2).
 
 ## Scope
 
 In scope: one new task namespace, manifest registration, the check/fix logic
-with binary-file skip, tests for the logic.
+(append missing newline, strip surplus trailing newlines) with binary-file skip,
+tests for the logic.
 
 Out of scope (separate tasks if wanted): a general "file hygiene" suite task;
 configurable newline style (CRLF handling); pre-commit-hook integration;
@@ -76,9 +88,10 @@ fixing existing violations across projects.
 
 - **Input domain**: filesystem paths (files) under project dirs; CLI args
   `[--fix] [paths...]`.
-- **Output domain**: check mode → report to stderr + exit code {0,1}; fix mode →
-  byte-level file modification (append exactly `\n`) + exit {0, non-zero on I/O
-  error}.
+- **Output domain**: check mode → user-visible report of offending files + exit
+  code {0,1}; fix mode → byte-level file modification (exactly one trailing
+  newline) + exit code {0,1}. I/O error behaviour is unspecified: no requirement
+  constrains it beyond "not silently successful". _(decided C6)_
 
 ## Acceptance criteria
 
@@ -88,19 +101,38 @@ Each verifiable; test cluster in the task namespace.
    1; fix makes content `a\nb\n`. _(rules 1, 2)_
 2. File `a\nb\n` → check exits 0 silently; fix leaves bytes unchanged
    (byte-identical). _(rule 2)_
-3. Empty file → both modes exit 0 and leave it empty. _(rule 3, A3)_
-4. Binary file (contains NUL byte) with no trailing newline → both modes exit 0,
-   never modified/reported. _(rule 4)_
-5. With no path arguments, only files under `src/` and `test/` are considered;
-   missing default dirs do not cause errors. _(rule 5)_
-6. Default (no `--fix`) is check mode: violating file → exit non-zero. _(rule 6, A2)_
-7. Fixing an already-fixed tree changes nothing (idempotence, AC1+AC2 combined).
+3. File `a\nb\n\n` → check reports it and exits 1; fix makes content `a\nb\n`.
+   Also `a\nb\n\n\n\n` → fix yields `a\nb\n`. _(rule 3, C4)_
+4. Empty file → both modes exit 0 and leave it empty. _(rule 4, A3)_
+5. Binary file (contains NUL byte) with no trailing newline → both modes exit 0,
+   never modified/reported. _(rule 5)_
+6. With no path arguments, only files under `src/` and `test/` are considered;
+   missing default dirs do not cause errors. _(rule 6)_
+7. Default (no `--fix`) is check mode: violating file → exit non-zero. _(rule 7, A2)_
+
+_(Idempotence of fix — old AC7 — is composition of AC1 and AC2; removed per C2.)_
 
 ## Resolved ambiguities (user decisions, 2026-12-12)
 
 - **A1 (scope)**: resolved — all text files under default paths (`src/` + `test/`).
 - **A2 (mode default)**: resolved — check by default; fix is opt-in via `--fix`.
 - **A3 (empty files)**: resolved — empty files stay empty.
+
+## Challenge decisions (2026-12-12, user)
+
+- **C1**: accepted — README documentation clause removed from registration requirement.
+- **C2**: accepted — redundant idempotence AC consolidated into AC1+AC2.
+- **C3**: accepted — report stream decoupled; non-zero exit + user-visible report is the obligation.
+- **C4**: accepted with scope expansion — surplus trailing newlines are stripped in
+  fix mode and reported in check mode (new requirement 3, new AC3). The task now
+  enforces "exactly one" as originally stated in Purpose.
+- **C5**: accepted — macOS + Linux retained as an explicit minimum platform
+  obligation; rationale: keeps single-vendor CLI tooling (e.g. `sed -i`) out of
+  plausible designs.
+- **C6**: accepted — I/O-error clause removed from output domain; unspecified,
+  only "not silently successful" retained.
+- **C7**: accepted — binary-detection heuristic is a design choice; outcome
+  guarantee (never report/modify binaries) is the requirement.
 
 No remaining ambiguities; requirements ready for design.
 
