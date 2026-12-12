@@ -83,9 +83,19 @@ Extend the namespace with the I/O layer confined here (design "File
 discovery"/"Reporting"):
 
 - `default-paths` → `(filterv #(fs/exists? %))` over `["src" "test"]`
-  (P2 pattern; R6 second half).
-- Walk: `babashka.fs/walk-files`, keep `fs/regular-file?` (D4 — no external
-  `find`).
+  (P2 pattern; R6 second half). All paths missing after filtering → print
+  "No paths to check." and exit 0 (`file-lengths` precedent, DS7).
+- Walk: `babashka.fs/walk-file-tree` with a `:visit-file` visitor collecting
+  files where `fs/regular-file?` is true (D4 — no external `find`; corrected
+  from the design's stale `walk-files`, which does not exist in current
+  Babashka — see design-steps DS7). Wrap each walk path in
+  `(try ... (catch Exception e ...))`: walking a non-existent or file path is
+  delivered through the visitor's `:visit-file-failed`/exception path, so an
+  explicit path argument that does not exist yields one D7 error outcome
+  (`{:error? true}`, reported like other I/O errors — no crash, no silent
+  skip). Note: `walk-file-tree` returns the root path and is visitor-driven;
+  single-arg lazy seqing throws `ArityException`, so always pass a visitor
+  map.
 - Read whole file as `[B]`; classify; act:
   - check mode: collect offending `(path, reason)` pairs
   - fix mode: for actionable statuses write `corrected-bytes`; compliant/empty/
@@ -96,8 +106,12 @@ discovery"/"Reporting"):
 - I/O-error handling (**D7**): read/write failures produce an outcome entry
   with `:error? true` — reported to stderr by `run` like an offender; no
   exception escapes the factored function.
-- Exit-code policy: exit 1 iff any offending file or I/O error at scan time
-  (both modes; **D5/D7**); `System/exit` per P3.
+- Exit-code policy (**DS6**, single definition — Steps 2.1–2.3 share it):
+  exit 1 iff `(some :error? outcomes)` or any outcome has `:status`
+  `:needs-append`/`:needs-trim`, in **both** modes; i.e. a *repaired* file
+  counts as offending (consistent with **D5/D7**; `:action :repaired` is
+  report-only, the predicate keys on `:status`/`:error?`). Otherwise exit 0;
+  `System/exit` per P3.
 
 Edge cases requiring unit tests (via a `check-paths`/`act-on-files` function
 that returns outcome data, factored so it does not call `System/exit` — D6):
@@ -116,18 +130,25 @@ Prerequisites: 2.1.
 
 Tests using `fs/create-temp-dir` fixtures covering:
 - missing default dirs are silently filtered; only existing dirs scanned
-  (AC6, R6)
+  (AC6, R6); **all** default paths missing → empty outcome list and a
+  not-offending signal (exit-0 data) (DS7)
+- an explicit path argument that does not exist yields one `{:error? true}`
+  outcome and is treated as offending by the DS6 exit predicate (DS7/D7)
 - default mode without `--fix` reports violators and signals failure via
-  outcome data (AC7, R7)
+  outcome data (AC7, R7); fix-mode outcomes on repaired files signal failure
+  per the DS6 exit predicate (D5)
 - binary and empty files absent from outcomes in both modes (AC4/AC5 wiring)
 
 ### Step 2.3 — `run` entry and `bb.edn` registration
 
 Prerequisites: 2.1, 2.2.
 
-Add thin `run` glue: parse opts → walk → classify/act → report offending files
-and I/O errors to stderr with the message formats defined here and in the design
-(R9, P3, D7) → `System/exit`. The three report line formats are (design-steps
+Add thin `run` glue: parse opts (→ if all paths missing after default
+filtering, print "No paths to check." and exit 0 — DS7) → walk → classify/act
+→ report offending files and I/O errors to stderr with the message formats
+defined here and in the design (R9, P3, D7) → `System/exit` using the single
+DS6 exit predicate defined in Step 2.1 (`:error? true` or status
+`:needs-append`/`:needs-trim` present). The three report line formats are (design-steps
 DS4 — recorded here because design.md is not edited at plan-review time; the
 design "Reporting" section carries only the first two):
 
@@ -154,16 +175,33 @@ Prerequisites: none strictly (can land before or after the Slice 2 code steps);
 kept as its own commit per design-steps implementation notes since it touches a
 shared project file.
 
-Add a minimal `:test` alias to `deps.edn`: `{:extra-paths ["test"] :extra-deps
-{org.clojure/clojure "..."}}` (exact clojure version aligned with existing
-dependencies in `:paths`/`:deps`). This is the same change described under
-decision **T2** and referenced by steps.md 2.4; no other files are touched.
+Add a `:test` alias to `deps.edn` that is **actually runnable** (DS8 — an
+alias with only `:extra-paths`/`:extra-deps` executes nothing):
+
+```edn
+:test {:extra-paths ["test"]
+       :extra-deps {com.cognitect/test-runner
+                    {:git/url "https://github.com/cognitect-labs/test-runner"
+                     :sha "f7ef16dc3b8332bc02ae094745e0ec8ee363c02d"}}
+       :main-opts ["-m" "cognitect.test-runner"]}
+```
+
+This supersedes the earlier T2 sketch (`:extra-paths` + `org.clojure/clojure`
+only): the runner is what makes `clojure -M:test` do anything, and
+`babashka/fs` must also be resolvable — either add it to project `:deps` (the
+task namespace requires it at runtime under bb regardless) or via the alias's
+`:extra-deps`; prefer adding `babashka/fs {:mvn/version "0.5.34"}` to
+project `:deps` since Slice 2 code needs it either way (verified: this repo's
+plain classpath has no `babashka.fs`). Caveat: the user-level
+`~/.clojure/deps.edn` defines a bare `:test` alias; project-level alias
+merging wins, but the project alias must carry its own `:main-opts`.
 
 Acceptance tests unblocked: none directly — it makes Steps 1.3/2.2's test files
 runnable as a suite from a single command (`clojure -M:test`).
 
-Verification: `clojure -M:test` runs the suite and exits successfully (once
-Slice 1/2 test files exist).
+Verification: `clojure -M:test` exits successfully and reports the full test
+counts (once Slice 1/2 test files exist); exit code is non-zero when any test
+fails (cognitect/test-runner property).
 
 ## Decisions affecting requirements or later implementation
 
@@ -182,13 +220,13 @@ Slice 1/2 test files exist).
   code is tested; only unreproducible glue (exit, stderr) stays untested,
   matching precedent. Alternative — capturing `System/exit` via security
   manager or subclassing — adds machinery with no behavioural gain.
-- **T2 — Test invocation**: no test task exists in this repo. Plan uses
-  `clojure -M:test` after adding a minimal `:test` alias to `deps.edn`
-  (extra-paths `["test"]` + `org.clojure/clojure` dependency). This is the
-  smallest change that makes the design's test file runnable; an alternative
-  would be a bb task, but a deps alias keeps test tooling out of the shipped
-  task surface. Flagged in open questions below — the design called this
-  non-blocking.
+- **T2 — Test invocation** (revised per DS8): no test task exists in this
+  repo. Plan uses `clojure -M:test` after adding a `:test` alias to `deps.edn`
+  with `:extra-paths ["test"]`, the `com.cognitect/test-runner` dependency, and
+  `:main-opts ["-m" "cognitect.test-runner"]` (a bare extra-paths/extra-deps
+  alias runs nothing — verified). An alternative would be a bb task, but a deps
+  alias keeps test tooling out of the shipped task surface. Flagged in open
+  questions below — the design called this non-blocking.
 
 ## Simplicity review notes (plan self-review)
 

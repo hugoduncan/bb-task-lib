@@ -60,7 +60,7 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       in `deps.edn` (T2)" section (same commit-separation rationale as here);
       steps.md 2.4 cross-references it.*
 
-- [ ] **DS6 — Define the exit predicate in terms of outcome data.** Plan Step
+- [x] **DS6 — Define the exit predicate in terms of outcome data.** Plan Step
       2.1 says "exit 1 iff any offending file or I/O error" but never states
       whether a *repaired* file counts as "offending". D5 (fix mode exits
       non-zero after repairs) implies yes, and this is the contract of the T1
@@ -69,8 +69,14 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       status `:needs-append`/`:needs-trim` (in either mode) or `:error? true` —
       so Steps 2.1–2.3 implement one shared definition rather than each
       re-deriving it from prose.
+      *Resolved 2026-12-12: exit predicate defined once, in the design's
+      Outcome data shape (T1) section and mirrored in plan Step 2.1 / steps.md
+      2.1–2.3: `(some :error? outcomes)` or any outcome with status
+      `:needs-append`/`:needs-trim` — i.e. a repaired file counts as offending
+      (consistent with D5). Note: exit predicate uses `:status`, not
+      `:action`; `:action :repaired` is report-only.*
 
-- [ ] **DS7 — Specify all-paths-missing and explicit-path-does-not-exist
+- [x] **DS7 — Specify all-paths-missing and explicit-path-does-not-exist
       behaviour.** Design ("File discovery") states default paths empty after
       `fs/exists?` filtering → print message, exit 0; no plan step or test
       covers this (Step 2.2 covers only *some* dirs missing), and the case of
@@ -78,8 +84,21 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       `babashka.fs/walk-files` does with a non-existent directory/file path
       (error vs empty) and decide: skip silently, error, or exit 0. Add the
       chosen behaviour to plan Step 2.1/2.3 and a test case to Step 2.2.
+      *Resolved 2026-12-12 (empirically verified on bb 1.13.231):*
+      - `babashka.fs/walk-files` does **not exist** in current Babashka
+        (`fs/walk-file-tree` is the walker; visitor-based, and lazy seqing a
+        single-arg call throws `ArityException`). Design/plan reference to
+        `walk-files` is stale; corrected to `walk-file-tree`.
+      - A non-existent (or file) path passed to `walk-file-tree` yields an
+        exception via the visitor's `:visit-file-failed`; plan decision: wrap
+        each walk in `(try ... (catch Exception e outcome {:error? true}))` —
+        explicit paths that don't exist produce one D7 error outcome (reported,
+        non-zero exit), not a crash and not silent skip.
+      - All default paths missing after `fs/exists?` filter → "No paths to
+        check." message, exit 0 (`file-lengths` precedent). Added to plan Step
+        2.1/2.3 and steps.md 2.1/2.2 test cases.*
 
-- [ ] **DS8 — Make the test invocation actually runnable.** Plan Step 2.4 /
+- [x] **DS8 — Make the test invocation actually runnable.** Plan Step 2.4 /
       decision T2 claim "`clojure -M:test` runs the suite", but a `:test` deps
       alias with only `:extra-paths` and `:extra-deps` executes nothing on its
       own (no main, no runner; repo has no existing test task). Specify the
@@ -88,6 +107,17 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       explicit `-e "(require ...) (run-tests)"` command recorded in the step,
       or run the suite via bb instead of CLI. Update Step 2.4's verification
       line to match.
+      *Resolved 2026-12-12: chose `:main-opts ["-m" "cognitect.test-runner"]`
+      with `:extra-deps {com.cognitect/test-runner {:git/sha
+      "f7ef16dc3b8332bc02ae094745e0ec8ee363c02d"}}`, recording the exact
+      invocation in plan Step 2.4. Note: user-level `~/.clojure/deps.edn`
+      already defines a bare `:test` alias (`{:extra-paths ["test"]}`); a
+      project-level alias of the same name wins via normal alias merging, but
+      the project alias must declare `:main-opts`/`:extra-deps` itself. Also
+      verified: `clojure -M:test` on this repo currently has no `babashka.fs`
+      on the classpath (project deps.edn `:deps {}`), so Step 2.4's alias must
+      add `org.clojure/clojure` **and** the task namespace's runtime deps
+      (`babashka/fs`) to run tests that require them.*
 
 ## Implementation notes for later steps
 
