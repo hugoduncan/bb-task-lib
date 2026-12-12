@@ -143,3 +143,35 @@
       boundary test; tighten the check/fix-mode outcome assertions from
       `some #(...)` to exact sorted path→status vectors for stronger failure
       signals.
+## Slice 5 — Third implementation-review follow-ups (2026-12-12)
+
+- [ ] **5.1** Amend step 2.1's stale exit-predicate wording in this file: it
+      still carries the pre-C9 text "exit 1 iff `(some identity outcomes)` … in
+      both modes; a repaired file counts as offending". The implementation and
+      plan Step 2.1 are correct per C9 (fix mode exits non-zero only on
+      `:error?` entries); bring the checked step text in line with them.
+- [ ] **5.2** Strip task-decision identifier tags (`DS6`, `D7/DS7`, `DS9c`,
+      `(Step 2.1)` etc.) from comments and docstrings in
+      `src/hugoduncan/bb_task_lib/trailing_newline.clj`; keep the prose
+      explanations, drop the jargon — sibling namespaces contain no such refs
+      (the task docs retain the mapping).
+- [ ] **5.3** Finish step 4.4's bb.edn normalisation: the `test` task entry
+      still uses value-aligned multi-space padding rather than the single-space
+      style of its siblings. Optionally fix the pre-existing `{` brace
+      formatting that makes `cljfmt check bb.edn` fail.
+- [ ] **5.4** Relax the platform-fragile message assertion in
+      `check-files-test`'s "explicit non-existent path" block — it pins the JDK
+      exception text "no such file or directory" verbatim, which varies across
+      OS/Java versions; match loosely (e.g. case-insensitive regex or non-blank)
+      unless CI is pinned to one OS.
+- [ ] **5.5** AC6 seam gap: no test asserts that with `:defaults? true` and an
+      existing default dir present, offending files under it appear in outcomes
+      (the clean-scan case uses `:defaults? false`). Add one case closing the
+      loop.
+- [ ] **5.6** Test nits: use `(byte-array [65 0 66])` for the binary fixtures in
+      `check-files-test` to match `classify-test`; either convert
+      `should-fail?-test` to a doseq table or drop the "table-tested" wording
+      from its comment.
+- [ ] **5.7** Record in implementation.md that the `bb.edn` `test` task was
+      added deliberately as the working substitute for step 2.4's
+      `clojure -M:test`, so it doesn't read as orphan surface.
