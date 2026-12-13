@@ -434,3 +434,13 @@
     ever cover large binary assets.
   - Verification: suite green (5 tests, 58 assertions); clj-kondo and cljfmt
     clean over src/test/bb.edn.
+
+- Seventh implementation review (2026-12-12, three parallel facet reviews —
+  coverage, code quality, tests; commit range df0774b^..36a9cb4): coverage
+  passed with one minor finding; code quality found a genuine robustness
+  defect (classify/corrected-bytes throw on trailing bytes ≥ 0x80 via signed
+  byte → char conversion — verified live); tests flagged charset/helper,
+  duplicate-fixture, and nested-descent gaps. Added 5 follow-up steps to
+  steps.md (Slice 9). Non-compliance: the `sub-agent` workflow failed to
+  compile again (template var "input" without a :path), so facets ran via the
+  `reviewer` workflow instead.
