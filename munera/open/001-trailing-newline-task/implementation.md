@@ -547,3 +547,11 @@
   test` and `clojure -M:test`; dedup loops are single-responsibility with
   canonicalisation failures falling back safely; tests follow the file's
   arrange–act–assert idiom and assert observable outcomes only.
+
+- Eleventh implementation review (2026-12-13, three parallel facet reviews —
+  source code, tests, artifacts; commit range 1afea77..5a2aa5e): tests facet
+  passed with no findings. Source and artifacts each found issues; added 4
+  follow-up steps to steps.md (Slice 13). Non-compliance note: the first
+  `delegate` call for the tests facet omitted the workflow parameter and was
+  rejected ("workflow is required"), so it had to be re-issued; all three
+  facets otherwise ran via the sub-agent workflow in sync mode.
