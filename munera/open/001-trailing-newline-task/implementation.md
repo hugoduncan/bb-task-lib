@@ -485,3 +485,10 @@
   assertions); clj-kondo and cljfmt clean. Reviewed against
   review-code-implementation / review-test-implementation: both changes are
   comment/formatting only, no signal lost.
+- Tenth implementation review (2026-12-13, three parallel facet reviews —
+  source code, tests, artifacts; commit range a788232..1afea77): no blocking
+  issues; clj-kondo/cljfmt clean, suite green. Added 13 follow-up steps to
+  steps.md (Slice 12). Non-compliance with orchestration instructions: the
+  `sub-agent` workflow failed to compile again (template var "input" without a
+  :path); this time `.psi/workflows/sub-agent.edn` was fixed in place (path
+  added, reloaded) rather than falling back to another workflow.

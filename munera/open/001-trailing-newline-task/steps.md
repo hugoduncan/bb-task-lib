@@ -335,3 +335,87 @@
       overhang; align to the widest binding or move the two's-complement
       comments onto their own lines. Marginal — apply only if the file is
       touched anyway.
+## Slice 12 — Tenth implementation-review follow-ups (2026-12-13)
+
+- [ ] **12.1** Fix a stale comment in `trailing_newline.clj`'s inner catch
+      (`:visit-file`, ~line 134): "read failures and walker-level errors still
+      land here" contradicts step 6.2's resolution — walker-internal failures
+      are handled by the outer catch only, so this is a leftover from the
+      pre-6.2 throw/recatch structure. Trim to "read (and unexpected classify)
+      failures for one file".
+
+- [ ] **12.2** `classify` docstring in `trailing_newline.clj` references the
+      private var `` `binary-probe-size` ``, coupling user-facing docs to an
+      implementation detail (introduced by 7.2's constant extraction). Say
+      "a NUL byte within the first 8 KiB" instead.
+
+- [ ] **12.3** Decide and record handling of overlapping explicit path
+      arguments: `bb trailing-newline src src/foo.clj` scans the same file
+      twice, producing duplicate outcome lines in check mode (fix-mode writes
+      are idempotent, so cosmetic only). `parse-opts` already applies
+      `distinct`, showing dedup intent, but stops at string equality. Either
+      resolve paths to canonical form before walking or record an explicit
+      accepted-edge-case ruling in implementation.md (7.4-style pattern).
+
+- [ ] **12.4** Verify/document symlink-loop behaviour of `:follow-links true`
+      in `walk-one-path!`: no cycle protection is configured, so a directory
+      symlink loop inside the scanned tree could recurse unboundedly. Either
+      confirm babashka.fs's own loop handling and record it as an
+      untested-glue ruling in implementation.md (matching 7.4), or drop
+      `:follow-links` if symlink-dir descent is not required by any
+      requirement.
+
+- [ ] **12.5** Test signal gap in `corrected-bytes-test`: the block "empty,
+      binary and CRLF inputs are returned unchanged" (~line 63) contains no
+      binary fixture — only `""` and `"a\r\n\r\n"` — so a regression where
+      `corrected-bytes` attempted to trim a NUL-containing array would pass
+      (the title-over-promises pattern step 3.1 flagged elsewhere). Add one
+      binary fixture per the classify-first contract, or rename the block to
+      "empty and CRLF inputs are returned unchanged".
+
+- [ ] **12.6** Fix-mode integration test (~line 197, "fix mode repairs
+      files…") lacks a post-fix rescan: idempotence is asserted only at the
+      pure layer. Append `(is (empty? (:outcomes (trailing-newline/check-files
+      {:fix true :paths [dir-str] :defaults? false}))))` after re-running over
+      the just-repaired temp dir, so a fix pass that leaves files re-offending
+      cannot pass.
+
+- [ ] **12.7** Cosmetic: the NUL-window tests' explanatory comment ("byte-array
+      zero-initialises … fill with a non-NUL byte first") is stated twice
+      (~lines 26 and 35) — same verbatim-duplication pattern cleaned up in
+      10.2/11.1. Keep it once; drop from the second test.
+
+- [ ] **12.8** Amend stale pre-C9 wording in steps.md 2.2: "fix-mode
+      repaired-file outcomes signal failure per the DS6 predicate (D5)"
+      contradicts step 2.1 as amended by 5.1, plan.md Step 2.2 ("exit-0 data"),
+      and `should-fail?-test`. Amend to "fix-mode repaired files produce exit-0
+      data — no `:error?` entries even though they appear in outcomes (D5 as
+      revised by C9)".
+
+- [ ] **12.9** Delete the orphan prose under step 5.7 ("5.7 satisfied by the
+      Slice 5 entry above…"): it was a stopgap superseded by step 6.1, which
+      explicitly records that the satisfaction-note approach left no artifact —
+      so the line now contradicts 6.1's own record.
+
+- [ ] **12.10** Record the test-runner coordinate substitution: plan.md Step
+      2.4 and steps.md 2.4 pin `com.cognitect/test-runner` (sha `f7ef16dc…`),
+      but the committed `deps.edn` `:test` alias uses
+      `io.github.cognitect-labs/test-runner {:git/tag "v0.5.1" :git/sha
+      "dfb30dd"}`. Update plan/steps 2.4's coordinates or add an explicit
+      implementation.md record before step 2.4 is attempted again.
+
+- [ ] **12.11** Fix a merged bullet in implementation.md (DS6–DS8 entry): the
+      second bullet runs into the first without a line break, swallowing the
+      DS6/DS7/DS8 sub-bullets' rendering. Insert the missing newline before
+      "- Plan-review follow-ups DS6–DS8".
+
+- [ ] **12.12** Cosmetic: reorder steps.md slices so they read 1, 2, 3, 4, …
+      (Slice 4 currently sits between Slices 2 and 3). No content change.
+
+- [ ] **12.13** Low priority: design.md stale wording — the memory-profile
+      paragraph says files are read "whole (`slurp` into byte array)" but the
+      implementation uses `fs/read-all-bytes` (per 8.3's ruling); the
+      Reporting block's column-aligned example differs from the actual
+      single-space formats pinned in plan Step 2.3. Add these to design.md's
+      supersession notes (DS11/DS15-style) or record that plan Step 2.1's
+      sole-authority declaration covers them.
