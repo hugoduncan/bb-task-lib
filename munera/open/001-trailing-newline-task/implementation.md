@@ -464,3 +464,9 @@
   passed. Added 2 follow-up steps to steps.md (Slice 10). Non-compliance with
   orchestration instructions: the two initial async delegate runs never became
   retrievable via list-runs, so all three facets were re-run in sync mode.
+
+- addressed Slice 10 follow-ups (2026-12-13): 10.1 renamed `e-hi`/`e-lo` to
+  `c3`/`a9` and unified naming to "é" in the high-byte classify fixtures;
+  10.2 deduplicated the nested-file comment and softened the invariant claim in
+  the check-mode assertion comment. Suite green (5 tests, 62 assertions); clj-kondo
+  and cljfmt clean.

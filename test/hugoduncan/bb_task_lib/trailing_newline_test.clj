@@ -51,15 +51,14 @@
   (testing "trailing high bytes (>= 0x80) classify correctly, not as errors"
     ;; Byte arrays are signed: comparing via (char (aget ...)) used to throw
     ;; IllegalArgumentException on bytes 0x80-0xFF. Build fixtures with aset-byte
-    ;; using the UTF-8 encoding of "e-acute" (bytes 0xC3 0xA9) so they remain
-    ;; valid even while the defect is being fixed.
-    ;; -61 and -87 are the signed byte forms of 0xC3 and 0xA9 (Clojure's
-    ;; `byte` rejects literals > 127)
-    (let [e-hi   (byte -61)
-          e-lo   (byte -87)
-          ok-high (byte-array [(byte \a) e-hi e-lo (byte \newline)])
-          append-high (byte-array [(byte \a) e-hi e-lo])
-          trim-high (byte-array [e-hi e-lo (byte \newline) (byte \newline)])]
+    ;; using the UTF-8 encoding of "é" (bytes 0xC3 0xA9) so they remain valid
+    ;; even while the defect is being fixed. -61 and -87 are the signed byte
+    ;; forms of 0xC3 and 0xA9 (Clojure's `byte` rejects literals > 127).
+    (let [c3        (byte -61)   ;; 0xC3 in two's-complement
+          a9        (byte -87)   ;; 0xA9 in two's-complement
+          ok-high   (byte-array [(byte \a) c3 a9 (byte \newline)])
+          append-high (byte-array [(byte \a) c3 a9])
+          trim-high (byte-array [c3 a9 (byte \newline) (byte \newline)])]
       (is (= :ok (trailing-newline/classify ok-high)))
       (is (= :needs-append (trailing-newline/classify append-high)))
       (is (= :needs-trim (trailing-newline/classify trim-high))))))
@@ -171,10 +170,10 @@
             result    (trailing-newline/check-files
                        {:fix false :paths [dir-str] :defaults? false})
             outcomes  (:outcomes result)]
-        ;; Exact sorted path→status vector with full paths and non-error
-        ;; fields pinned: strongest failure signal, and the ":message non-nil
-        ;; exactly when :error? true" invariant cannot regress silently. A
-        ;; nested file pins recursive walker descent.
+        ;; Exact sorted path→status vector with full paths; also demonstrates
+        ;; that non-error rows carry :error? false and :message nil (though
+        ;; only for these two offender entries, not a general invariant proof).
+        ;; A nested file pins recursive walker descent.
         (is (= [[(str dir-str "/no-newline.txt") :needs-append false nil]
                 [(str dir-str "/sub/bad.txt")    :needs-trim   false nil]]
                (map (juxt :path :status :error? :message) outcomes))))))

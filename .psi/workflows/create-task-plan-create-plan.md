@@ -5,7 +5,9 @@ tools:
   - read
   - bash
   - edit
+  - edit-clj
   - write
+  - delegate
 skills:
   - work-independently
   - task-design

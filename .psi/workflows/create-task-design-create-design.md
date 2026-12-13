@@ -6,6 +6,7 @@ tools:
   - bash
   - edit
   - write
+  - delegate
 skills:
   - work-independently
   - design-task
