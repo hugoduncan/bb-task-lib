@@ -444,3 +444,17 @@
   steps.md (Slice 9). Non-compliance: the `sub-agent` workflow failed to
   compile again (template var "input" without a :path), so facets ran via the
   `reviewer` workflow instead.
+- Addressed Slice 9 follow-ups (2026-12-12): 9.1 fixed the signed-byte crash —
+  `classify` and the `corrected-bytes` trim loop now compare raw byte values
+  (`(byte \newline)` vs `(aget bs i)`) instead of routing through `char`, so
+  files with trailing bytes ≥ 0x80 no longer throw/misreport; added classify
+  fixtures (ok/needs-append/needs-trim with a UTF-8 "é" tail built via signed
+  byte literals) and corrected-bytes round-trip cases. 9.2 `corrected-string`
+  test helper now uses `(String. ^bytes … "UTF-8")`. 9.3 removed the duplicate
+  empty-file classify block and added a nested-file (`sub/bad.txt`) fixture to
+  the check-mode case, pinning recursive walker descent. 9.4 extended the
+  exact-vector assertion there to `(juxt :path :status :error? :message)` with
+  `false`/`nil` non-error fields pinned. 9.5 documented in `corrected-bytes`
+  that `status` must come from `classify` on the same bytes. Review: clj-kondo,
+  cljfmt clean; suite green (5 tests, 62 assertions) via the interim bb
+  invocation (step 2.4 alias still pending).

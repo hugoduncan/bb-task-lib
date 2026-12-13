@@ -26,9 +26,11 @@
     (cond
       (zero? n) :empty
       (nul-in-first-window? bs) :binary
-      (not= (char (aget bs (dec n))) \newline) :needs-append
+      ;; Compare raw byte values: bytes are signed, so (char (aget ...))
+      ;; throws on trailing bytes >= 0x80
+      (not= (byte \newline) (aget bs (dec n))) :needs-append
       (< n 2) :ok                     ; a lone "\n" is fine
-      (= (char (aget bs (- n 2))) \newline) :needs-trim
+      (= (byte \newline) (aget bs (- n 2))) :needs-trim
       :else :ok)))
 
 (defn- new-with-trailing-newline
@@ -43,12 +45,14 @@
   "Return bytes with the trailing newline run normalised to exactly one:
   append a single newline when missing; strip the entire trailing run of
   newlines and append exactly one otherwise. Compliant, empty and binary
-  inputs are returned unchanged. Idempotent by construction."
+  inputs are returned unchanged. Idempotent by construction. `status` must
+  be the result of `classify` on those same bytes."
   [^bytes bs status]
   (let [n     (count bs)
         start (if (= :needs-trim status)
                 (loop [i n]
-                  (if (and (pos? i) (= \newline (char (aget bs (dec i)))))
+                  ;; raw byte comparison: signed bytes must not go via char
+                  (if (and (pos? i) (= (byte \newline) (aget bs (dec i))))
                     (recur (dec i))
                     i))
                 n)]

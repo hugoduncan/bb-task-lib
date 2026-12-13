@@ -274,7 +274,7 @@
 
 ## Slice 9 — Seventh implementation-review follow-ups (2026-12-12)
 
-- [ ] **9.1** Fix a real crash on files whose trailing bytes are ≥ 0x80:
+- [x] **9.1** Fix a real crash on files whose trailing bytes are ≥ 0x80:
       `classify` and the trim loop in `corrected-bytes` compare via
       `(char (aget bs i))`, but byte arrays are signed, so bytes 0x80–0xFF
       become negative and `(char …)` throws `IllegalArgumentException`. Any
@@ -285,26 +285,26 @@
       with trailing high bytes (e.g. a `"é"` UTF-8 tail) built via `aset-byte`
       so they remain valid even while the defect is being fixed.
 
-- [ ] **9.2** Make `corrected-string` charset-explicit: `(String. ^bytes …)`
+- [x] **9.2** Make `corrected-string` charset-explicit: `(String. ^bytes …)`
       in the test helper has no charset argument, unlike `bytes-of` (UTF-8 per
       step 4.4); on a non-UTF-8 default JVM every non-ASCII round-trip can
       false-fail or mask regressions. Use `(String. ^bytes … "UTF-8")`.
 
-- [ ] **9.3** Test signal polish: (a) delete the zero-signal duplicate empty-file
+- [x] **9.3** Test signal polish: (a) delete the zero-signal duplicate empty-file
       block in `classify-test` (the `["" :empty]` table row already covers it,
       and its rule-order claim is not actually pinned); (b) add a nested-file
       fixture (`dir/sub/bad.txt`) to one `check-files-test` case so recursive
       walker descent is pinned — a regression scanning only the top level would
       currently pass the whole suite.
 
-- [ ] **9.4** Assert non-error outcome fields end-to-end: extend one existing
+- [x] **9.4** Assert non-error outcome fields end-to-end: extend one existing
       exact-vector assertion in `check-files-test` to `(map (juxt :path :status
       :error? :message) …)` expecting `false`/`nil` on offender entries, so the
       DS9b invariant ":message non-nil exactly when :error? true" cannot
       regress silently. Marginal — apply if it improves signal without
       duplicating incidental detail.
 
-- [ ] **9.5** Optional docstring hardening: state in `corrected-bytes` that
+- [x] **9.5** Optional docstring hardening: state in `corrected-bytes` that
       `status` must be the result of `classify` on those same bytes (all
       in-repo callers already pair them correctly; document only, no validation
       code).

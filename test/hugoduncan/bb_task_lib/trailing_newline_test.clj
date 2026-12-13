@@ -9,7 +9,8 @@
 (defn- corrected-string [s]
   (let [bs (bytes-of s)]
     (String. ^bytes (trailing-newline/corrected-bytes bs
-                                                      (trailing-newline/classify bs)))))
+                                                      (trailing-newline/classify bs))
+             "UTF-8")))
 
 (deftest classify-test
   ;; Classifies a file's trailing-newline state per the rule order
@@ -22,9 +23,6 @@
                           ["a\nb\n\n\n\n" :needs-trim]]]
       (is (= expected (trailing-newline/classify (bytes-of s)))
           (str "classify of " (pr-str s)))))
-  (testing "an empty file stays empty even without a newline"
-    ;; Empty check comes before needs-append
-    (is (= :empty (trailing-newline/classify (bytes-of "")))))
   (testing "NUL bytes in the first 8192 bytes mark the file binary"
     (let [nul-at-start (bytes-of "\u0000")
           ;; byte-array is zero-initialised, so fill with a non-NUL byte
@@ -49,7 +47,22 @@
     (is (= :ok (trailing-newline/classify (bytes-of "\n")))))
   (testing "CRLF-terminated content classifies ok and carries no CR promise"
     ;; Only plain-LF claims are made; "a\r\n\r\n" ends in one \n run of length 1
-    (is (= :ok (trailing-newline/classify (bytes-of "a\r\n\r\n"))))))
+    (is (= :ok (trailing-newline/classify (bytes-of "a\r\n\r\n")))))
+  (testing "trailing high bytes (>= 0x80) classify correctly, not as errors"
+    ;; Byte arrays are signed: comparing via (char (aget ...)) used to throw
+    ;; IllegalArgumentException on bytes 0x80-0xFF. Build fixtures with aset-byte
+    ;; using the UTF-8 encoding of "e-acute" (bytes 0xC3 0xA9) so they remain
+    ;; valid even while the defect is being fixed.
+    ;; -61 and -87 are the signed byte forms of 0xC3 and 0xA9 (Clojure's
+    ;; `byte` rejects literals > 127)
+    (let [e-hi   (byte -61)
+          e-lo   (byte -87)
+          ok-high (byte-array [(byte \a) e-hi e-lo (byte \newline)])
+          append-high (byte-array [(byte \a) e-hi e-lo])
+          trim-high (byte-array [e-hi e-lo (byte \newline) (byte \newline)])]
+      (is (= :ok (trailing-newline/classify ok-high)))
+      (is (= :needs-append (trailing-newline/classify append-high)))
+      (is (= :needs-trim (trailing-newline/classify trim-high))))))
 
 (deftest corrected-bytes-test
   ;; Normalises the trailing newline run to exactly one newline
@@ -67,6 +80,10 @@
   (testing "empty, binary and CRLF inputs are returned unchanged"
     (is (= "" (corrected-string "")))
     (is (= "a\r\n\r\n" (corrected-string "a\r\n\r\n"))))
+  (testing "high-byte tails round-trip through corrected-bytes"
+    ;; UTF-8 "é" tail: previously the trim loop threw on signed bytes >= 0x80
+    (is (= "é\n" (corrected-string "é")))
+    (is (= "é\n" (corrected-string "é\n\n"))))
   (testing "one fix pass reaches a compliant state and stays there"
     ;; Idempotence by construction: fix ∘ fix = fix
     (doseq [s ["a\nb" "a\nb\n" "a\nb\n\n" "a\nb\n\n\n\n" "\n\n"]]
@@ -142,19 +159,25 @@
           ;; so exact equality is safe and preserves signal
           (is (= "no such file or directory" (:message outcome)))
           (is (nil? (:status outcome)))))))
+
   (testing "check mode reports violating files"
-    ;; needs-append and needs-trim appear in outcomes
+    ;; needs-append and needs-trim appear in outcomes; a nested file pins
+    ;; recursive walker descent — top-level-only scanning would miss it
     (fs/with-temp-dir [dir {}]
       (let [dir-str   (str dir)
             _         (spit (str dir-str "/no-newline.txt") "text")
-            _         (spit (str dir-str "/double-newline.txt") "text\n\n")
+            _         (fs/create-dirs (str dir-str "/sub"))
+            _         (spit (str dir-str "/sub/bad.txt") "nested no newline\n\n")
             result    (trailing-newline/check-files
                        {:fix false :paths [dir-str] :defaults? false})
             outcomes  (:outcomes result)]
-        ;; Exact sorted path→status vector: strongest failure signal
-        (is (= [["double-newline.txt" :needs-trim]
-                ["no-newline.txt"     :needs-append]]
-               (map (juxt #(fs/file-name (:path %)) :status) outcomes))))))
+        ;; Exact sorted path→status vector with full paths and non-error
+        ;; fields pinned: strongest failure signal, and the ":message non-nil
+        ;; exactly when :error? true" invariant cannot regress silently. A
+        ;; nested file pins recursive walker descent.
+        (is (= [[(str dir-str "/no-newline.txt") :needs-append false nil]
+                [(str dir-str "/sub/bad.txt")    :needs-trim   false nil]]
+               (map (juxt :path :status :error? :message) outcomes))))))
 
   (testing "fix mode repairs files and includes pre-repair status"
     ;; Repaired files keep their needs-* status, no :error? entries
