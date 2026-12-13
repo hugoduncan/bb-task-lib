@@ -522,3 +522,21 @@
       DS8 (`com.cognitect/test-runner` sha `f7ef16dc…`) with a pointer to the
       12.10 substitution; and fix the missing blank line before the
       `## Slice 10` heading in steps.md.
+## Slice 16 — Fourteenth implementation-review follow-ups (2026-12-13)
+
+- [ ] **16.1** (blocking) Re-nest the four orphaned `testing` blocks in
+      `trailing_newline_test.clj` ("fix mode repairs files…", "binary, empty,
+      and ok files…", "outcome paths are sorted alphabetically", "overlapping
+      explicit path arguments are scanned once", lines ~178–254): the fb87a5a
+      paren repair closed `(deftest check-files-test …)` one paren early, so
+      these blocks execute at namespace load — outside the test lifecycle, and
+      their failures do not affect `bb test`'s exit code (verified: broken
+      assertion still exits 0; runner reports only "Ran 5 tests"). Move them
+      inside `(deftest check-files-test …)` (or a new deftest), re-indent via
+      cljfmt, then verify `bb test` counts the restored blocks and that a
+      deliberately broken assertion yields non-zero exit.
+
+- [ ] **16.2** (nit) Optionally simplify `corrected-bytes`: the
+      `:needs-append`/`:needs-trim` branches are identical calls to
+      `new-with-trailing-newline`; could collapse via an if on
+      `(#{:needs-append :needs-trim} status)`. Current form is acceptable.
