@@ -267,3 +267,22 @@
              [err        true  true  "fix mode fails on I/O errors"]
              [mixed      false true  "check mode fails when errors are present too"]]]
       (is (= expected (@#'trailing-newline/should-fail? outcomes fix?)) message))))
+
+(deftest defaults-composition-test
+  ;; AC6 composition end-to-end: with :defaults? true and default paths,
+  ;; only existing default dirs are scanned — a file under an existing
+  ;; default dir is reported; the missing one contributes nothing.
+  (fs/with-temp-dir [dir {}]
+    (let [src   (str dir "/src")
+          test-d (str dir "/test")
+          _     (fs/create-dirs src)
+          _     (fs/create-dirs test-d)
+          _     (spit (str src "/bad.txt") "no newline")
+          result (trailing-newline/check-files
+                  {:fix false :paths [src test-d] :defaults? true})
+          outcomes (:outcomes result)]
+      (is (false? (:no-paths? result)))
+      ;; Only the offender under the existing default dir is reported —
+      ;; nothing outside src/test is considered.
+      (is (= [[(str src "/bad.txt") :needs-append]]
+             (map (juxt :path :status) outcomes))))))

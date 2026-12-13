@@ -56,9 +56,10 @@
                     (recur (dec i))
                     i))
                 n)]
-    (case status
-      :needs-append (new-with-trailing-newline bs n)
-      :needs-trim   (new-with-trailing-newline bs start)
+    (if (#{:needs-append :needs-trim} status)
+      ;; both branches append exactly one trailing newline; only the copy
+      ;; start differs (trim strips the whole trailing run first)
+      (new-with-trailing-newline bs (if (= :needs-trim status) start n))
       bs)))
 
 (defn- parse-opts [args]
@@ -114,11 +115,13 @@
         {:path path :status status :error? false :message nil}))))
 
 (defn- canonical-key
-  "Canonicalised dedup key for a path; falls back to the literal string when
-  canonicalisation fails."
+  "Canonicalised dedup key for a path; falls back to the lexically
+  normalised path when canonicalisation fails (normalisation never touches
+  the filesystem, so it succeeds far more often — two spellings of the same
+  file still dedup)."
   [p]
   (try (fs/canonicalize p)
-       (catch Exception _ (str p))))
+       (catch Exception _ (str (fs/normalize p)))))
 
 (defn- visit-file!
   "Process one regular file: skip if already seen (by canonical key), else
@@ -132,7 +135,8 @@
         (when-let [outcome (process-file! f fix?)]
           (vswap! outcomes conj outcome))
         (catch Exception e
-          ;; read (and unexpected classify) failures become an error outcome
+          ;; process-file! owns write errors; this catch owns discovery/read
+          ;; (and unexpected classify) errors for one file
           (vswap! outcomes conj {:path file-path :status nil :error? true
                                  :message (ex-message e)}))))))
 
@@ -169,8 +173,8 @@
   (let [effective-paths (if defaults?
                           (filterv #(fs/exists? %) paths)
                           paths)
-        ;; canonical-form dedup: keep the first spelling of each path; paths
-        ;; that fail to canonicalise are always kept.
+        ;; canonical-form dedup: keep the first spelling of each path
+        ;; (canonical-key's normalise fallback rarely fails).
         effective-paths (loop [[p & more] effective-paths kept #{} acc []]
                           (if p
                             (let [k (canonical-key p)]

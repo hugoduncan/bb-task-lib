@@ -681,3 +681,25 @@ form accepted per its own note).
   added as Slice 17 steps (canonical-key fallback, error-seam documentation,
   AC6 composition test). Step 16.2 (optional corrected-bytes simplification)
   remains unchecked per its own note.
+
+## addressed Slice 17 follow-ups (2026-12-13)
+
+- 17.1: `canonical-key` now falls back to `(fs/normalize p)` — lexical
+  normalisation never touches the filesystem, so two spellings of the same
+  path still dedup even when `canonicalize` would fail; docstring and the
+  check-files dedup comment updated to describe the fallback honestly.
+  (Step text suggested `fs/abs-path`, which does not exist in this babashka;
+  `normalize` matches the step's intent — stronger than per-spelling keying,
+  weaker than absolute resolution but paired with the canonicalize-first try.)
+- 17.2: named the two-tier error seam in `visit-file!`'s catch comment:
+  "process-file! owns write errors; this catch owns discovery/read (and
+  unexpected classify) errors for one file".
+- 17.3: added `defaults-composition-test` exercising AC6 end-to-end through
+  `check-files` with `:defaults? true`: temp `src/` and `test/` dirs exist,
+  offender under src reported, nothing outside the default paths considered.
+
+Also applied optional 16.2: collapsed `corrected-bytes`' case into an if on
+`#{:needs-append :needs-trim}` selecting the copy start.
+
+Suite green via `bb test` (6 tests, 65 assertions); clj-kondo and cljfmt
+clean; `bb trailing-newline` self-check exits 0.
