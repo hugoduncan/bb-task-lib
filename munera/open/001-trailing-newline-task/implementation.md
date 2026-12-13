@@ -97,7 +97,15 @@
     return a walk action (`:continue` etc.) or the walk throws. Chosen
     mechanism: explicit per-argument `(fs/exists? p)` pre-check for D7 error
     outcomes (hooks not relied on); `:follow-links true` so symlinked dirs are
-    descended instead of silently dropped as non-regular-file visits; a regular
+    descended instead of silently dropped as non-regular-file visits [amended
+    by 13.3 — re-verified on this environment, both self-referential and
+    relative links: with `:follow-links true`, babashka.fs never descends a
+    directory symlink; the hook receives the link entry itself, not its
+    contents, and our own code's `regular-file?` filter skips it. The DS13
+    rationale ("descended instead of silently dropped") does not hold here:
+    the flag achieves no symlink-dir descent in practice. No requirement
+    mandates symlink-dir descent, so the flag is retained as harmless per
+    design intent — its documented effect is conceded unachieved]; a regular
     file passed as the path argument is itself delivered to `:visit-file`
     (verified — no special case). `parse-opts` now returns `:defaults?`; only
     default paths get `fs/exists?`-filtered, in Step 2.1's factored function;
@@ -507,12 +515,16 @@
     canonicalisation fails. New test "overlapping explicit path arguments are
     scanned once" pins it.
   - 12.4: verified empirically (bb 1.13.231, macOS) — `walk-file-tree` with
-    `:follow-links true` silently skips symlinked directories without visiting
-    them or looping; a self-referential dir symlink produced zero visits and a
-    clean exit, no unbounded recursion (babashka.fs descends links as non-
-    followed entries here). Recorded as an untested-glue ruling matching 7.4:
-    behaviour is babashka.fs-internal and not required by any requirement;
-    `:follow-links` retained per design's explicit symlink-dir descent intent.
+    `:follow-links true` never descends a directory symlink; the hook receives
+    the link entry itself (not its contents), and a self-referential dir
+    symlink produced zero file visits and a clean exit, no unbounded
+    recursion. Recorded as an untested-glue ruling matching 7.4: behaviour is
+    babashka.fs-internal and not required by any requirement; `:follow-links`
+    retained per design's explicit symlink-dir descent intent [corrected by
+    13.3 — re-verified with relative and self-referential links: descent is
+    never achieved in this environment, so the retention rationale concedes
+    the flag's documented effect is not realised; see the amended DS13 note
+    above].
   - 12.5: block renamed to "empty and CRLF inputs are returned unchanged" — a
     binary fixture at the pure layer would only re-prove `classify`'s contract,
     already pinned there.
@@ -555,3 +567,30 @@
   `delegate` call for the tests facet omitted the workflow parameter and was
   rejected ("workflow is required"), so it had to be re-issued; all three
   facets otherwise ran via the sub-agent workflow in sync mode.
+
+- addressed Slice 13 follow-ups (2026-12-12): all 4 items.
+  - 13.1: resolved by implementation, not just wording — `walk-one-path!`
+    now threads a shared `seen-files` set (canonical keys) across all path
+    arguments, so overlapping arguments read+classify each file at most once;
+    the docstring claims this behaviour accurately ("read and report each
+    file at most once"). Verified live: `paths ["." "./a.txt"]` reads `a.txt`
+    once. The pre-existing "overlapping explicit path arguments are scanned
+    once" test still passes unchanged.
+  - 13.2: the outcome-level dedup `reduce` (with its `[#{} []]` accumulator
+    pair) is deleted — per-file seen-files tracking makes it redundant; the
+    path-argument dedup loop also now uses the shared `canonical-key` helper
+    (single spelling of the canonicalise-or-fallback idiom).
+  - 13.3: re-verified empirically (bb, relative and self-referential dir
+    symlinks): with `:follow-links true`, babashka.fs never descends a
+    directory symlink — the hook receives the link entry itself, which our
+    `regular-file?` filter skips. Corrected both the 12.4 ruling (removed the
+    contradictory parenthetical) and the DS13 rationale record: the flag's
+    documented descent effect is not achieved in this environment; no
+    requirement mandates symlink-dir descent, so it is retained as harmless.
+  - 13.4: `bb.edn` test-task docstring updated to
+    `io.github.cognitect-labs/test-runner`.
+  - Review (review-code-implementation: clojure-coding-standards, code-shaper;
+    lint/format checks): clj-kondo and cljfmt clean, line lengths within
+    bounds; no test changes needed (no new behaviour beyond 13.1's existing
+    pinning). Suite green via `clojure -M:test` (5 tests, 64 assertions);
+    `bb trailing-newline --fix` exits 0.

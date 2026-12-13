@@ -113,10 +113,18 @@
              :message (ex-message e)}))
         {:path path :status status :error? false :message nil}))))
 
+(defn- canonical-key
+  "Canonicalised dedup key for a path; falls back to the literal string when
+  canonicalisation fails."
+  [p]
+  (try (fs/canonicalize p)
+       (catch Exception _ (str p))))
+
 (defn- walk-one-path!
   "Walk a single path argument, conjing outcome entries onto the outcomes
-  atom. Returns nil."
-  [path-arg outcomes fix?]
+  atom. Files already recorded in seen-files (by canonical key) are skipped,
+  so overlapping arguments read each file at most once. Returns nil."
+  [path-arg outcomes seen-files fix?]
   (if-not (fs/exists? path-arg)
     ;; Explicit path missing → one error outcome with a fixed message
     (vswap! outcomes conj {:path path-arg :status nil :error? true
@@ -126,16 +134,19 @@
                          {:follow-links true
                           :visit-file (fn [f _attrs]
                                         (when (fs/regular-file? f)
-                                          (let [file-path (str f)]
-                                            (try
-                                              (when-let [outcome (process-file! f fix?)]
-                                                (vswap! outcomes conj outcome))
-                                              (catch Exception e
-                                                ;; read (and unexpected
-                                                ;; classify) failures for one file
-                                                (vswap! outcomes conj
-                                                        {:path file-path :status nil :error? true
-                                                         :message (ex-message e)})))))
+                                          (let [file-path (str f)
+                                                key       (canonical-key file-path)]
+                                            (when-not (contains? @seen-files key)
+                                              (vswap! seen-files conj key)
+                                              (try
+                                                (when-let [outcome (process-file! f fix?)]
+                                                  (vswap! outcomes conj outcome))
+                                                (catch Exception e
+                                                  ;; read (and unexpected
+                                                  ;; classify) failures for one file
+                                                  (vswap! outcomes conj
+                                                          {:path file-path :status nil :error? true
+                                                           :message (ex-message e)}))))))
                                         :continue)})
       (catch Exception e
         ;; walker-internal failure only (outer catch)
@@ -146,9 +157,9 @@
   "Factored seam: walk paths, classify files, optionally fix, return outcome
   data. Returns {:outcomes [...] :no-paths? bool}. Outcomes are sorted by :path
   and contain only interesting entries: offending/repaired files
-  and I/O-error entries. Explicit path arguments are de-duplicated after
-  canonicalisation, so overlapping arguments (e.g. `src` plus `src/foo.clj`)
-  scan each file at most once."
+  and I/O-error entries. Overlapping path arguments (e.g. `src` plus
+  `src/foo.clj`) read and report each file at most once: files are tracked by
+  canonical form as they are visited."
   [{:keys [fix paths defaults?] :as _opts}]
   ;; Filter default paths with fs/exists?; explicit paths are never filtered
   (let [effective-paths (if defaults?
@@ -160,10 +171,9 @@
         seen            (volatile! #{})
         effective-paths (loop [[p & more] effective-paths kept []]
                           (if p
-                            (let [k (try (fs/canonicalize p)
-                                         (catch Exception _ nil))]
+                            (let [k (canonical-key p)]
                               (recur more
-                                     (if (or (nil? k) (contains? @seen k))
+                                     (if (contains? @seen k)
                                        kept
                                        (do (vswap! seen conj k)
                                            (conj kept p)))))
@@ -171,25 +181,13 @@
         no-paths?       (and defaults? (empty? effective-paths))]
     (if no-paths?
       {:outcomes [] :no-paths? true}
-      (let [outcomes (volatile! [])]
+      (let [outcomes   (volatile! [])
+            seen-files (volatile! #{})]
         (doseq [path-arg effective-paths]
-          (walk-one-path! path-arg outcomes fix))
-        ;; Dedup by canonical outcome path: a file argument already covered
-        ;; by an earlier directory walk would otherwise repeat. Canonicalise
-        ;; failures fall back to the literal path as dedup key.
-        {:outcomes (->> @outcomes
-                        (map (fn [outcome]
-                               [(try (fs/canonicalize (:path outcome))
-                                     (catch Exception _ (:path outcome)))
-                                outcome]))
-                        (reduce (fn [acc [k outcome]]
-                                  (if (contains? (first acc) k)
-                                    acc
-                                    [(conj (first acc) k)
-                                     (conj (second acc) outcome)]))
-                                [#{} []])
-                        second
-                        (sort-by :path))
+          (walk-one-path! path-arg outcomes seen-files fix))
+        ;; Files visited once across all arguments via seen-files; the
+        ;; canonical-key fallback keeps uncanonicalisable paths distinct.
+        {:outcomes (sort-by :path @outcomes)
          :no-paths? false}))))
 
 (defn- report-outcome!

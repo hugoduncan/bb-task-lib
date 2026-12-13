@@ -423,7 +423,7 @@
 
 ## Slice 13 — Eleventh implementation-review follow-ups (2026-12-13)
 
-- [ ] **13.1** `check-files` docstring and inline comment claim overlapping
+- [x] **13.1** `check-files` docstring and inline comment claim overlapping
       path arguments "scan each file at most once", but only outcome entries
       are deduped: `"src"` plus `"src/a.txt"` have distinct canonical keys, so
       the dir walk and the direct walk both read+classify `a.txt` (verified).
@@ -431,13 +431,13 @@
       shared visited-file set into `walk-one-path!` (which would also make the
       outcome-level dedup redundant — pick one, not both).
 
-- [ ] **13.2** Simplify the outcome-dedup `reduce` in `check-files`: it carries
+- [x] **13.2** Simplify the outcome-dedup `reduce` in `check-files`: it carries
       a `[#{} []]` pair and reaches into it with `first`/`second`, inconsistent
       with the plain `loop` used for the path-arg dedup lines above. Rewrite as
       one `loop` mirroring that idiom (reverse-collect is harmless — the result
       is sorted afterwards).
 
-- [ ] **13.3** Correct the implementation.md 12.4 ruling: its parenthetical
+- [x] **13.3** Correct the implementation.md 12.4 ruling: its parenthetical
       "babashka.fs descends links as non-followed entries here" contradicts its
       own "silently skips symlinked directories" clause and re-verified
       behaviour (with `:follow-links true`, a dir symlink is skipped entirely —
@@ -448,7 +448,7 @@
       recorded rationale to concede symlink-dir descent is not achieved (no
       requirement mandates it).
 
-- [ ] **13.4** Nit: `bb.edn`'s `test` task docstring says "via
+- [x] **13.4** Nit: `bb.edn`'s `test` task docstring says "via
       cognitect/test-runner" — the committed dep is
       `io.github.cognitect-labs/test-runner` (the 12.10 substitution). Update
       the doc string for consistency.

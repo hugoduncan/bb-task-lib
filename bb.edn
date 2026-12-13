@@ -24,7 +24,7 @@
    :requires ([hugoduncan.bb-task-lib.ref-report :as ref-report])
    :task (ref-report/run)}
   test
-  {:doc "Run tests (via cognitect/test-runner)"
+  {:doc "Run tests (via io.github.cognitect-labs/test-runner)"
    :extra-paths ["test"]
    :extra-deps {io.github.cognitect-labs/test-runner
                 {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
