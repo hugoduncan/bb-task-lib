@@ -470,3 +470,10 @@
   10.2 deduplicated the nested-file comment and softened the invariant claim in
   the check-mode assertion comment. Suite green (5 tests, 62 assertions); clj-kondo
   and cljfmt clean.
+
+- Ninth implementation review (2026-12-13, three parallel facet reviews —
+  coverage, code quality, tests; commit range 4e48a48..ae060e3): all facets
+  passed. Added 2 follow-up steps to steps.md (Slice 11). Non-compliance with
+  orchestration instructions: the `sub-agent` workflow again failed to compile
+  (template var "input" without a :path), so all three facets ran via the
+  `reviewer` workflow instead.
