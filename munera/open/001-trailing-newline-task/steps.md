@@ -524,7 +524,7 @@
       `## Slice 10` heading in steps.md.
 ## Slice 16 — Fourteenth implementation-review follow-ups (2026-12-13)
 
-- [ ] **16.1** (blocking) Re-nest the four orphaned `testing` blocks in
+- [x] **16.1** Re-nest the four orphaned `testing` blocks in
       `trailing_newline_test.clj` ("fix mode repairs files…", "binary, empty,
       and ok files…", "outcome paths are sorted alphabetically", "overlapping
       explicit path arguments are scanned once", lines ~178–254): the fb87a5a

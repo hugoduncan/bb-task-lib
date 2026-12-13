@@ -660,3 +660,14 @@
   outside the test lifecycle, failures invisible to the exit code); added as
   step 16.1. Artifacts facet clean; source facet only nits. Non-compliance:
   none — all facets ran via sub-agents in sync mode as instructed.
+
+## addressed 16.1 (2026-12-13)
+
+Re-nested the four orphaned testing blocks back inside `(deftest
+check-files-test …)`; removed the surplus closing paren on the "check mode
+reports violating files" block left by fb87a5a's early deftest closure.
+Verified: clj-kondo and cljfmt clean, `bb test` runs 5 tests / 63 assertions
+with a deliberate broken assertion producing 1 failure and non-zero exit;
+trailing-newline self-check exits 0 after fixing one surplus newline cljfmt
+introduced at the file end. Step 16.2 left unchecked (optional nit, current
+form accepted per its own note).

@@ -173,85 +173,85 @@
         ;; entries only.
         (is (= [[(str dir-str "/no-newline.txt") :needs-append false nil]
                 [(str dir-str "/sub/bad.txt")    :needs-trim   false nil]]
-               (map (juxt :path :status :error? :message) outcomes)))))))
+               (map (juxt :path :status :error? :message) outcomes))))))
 
-(testing "fix mode repairs files and includes pre-repair status"
+  (testing "fix mode repairs files and includes pre-repair status"
     ;; Repaired files keep their needs-* status, no :error? entries
-  (fs/with-temp-dir [dir {}]
-    (let [dir-str       (str dir)
-          _             (spit (str dir-str "/fix1.txt") "text")
-          _             (spit (str dir-str "/fix2.txt") "text\n\n")
-          result        (trailing-newline/check-files
-                         {:fix true :paths [dir-str] :defaults? false})
-          outcomes      (:outcomes result)
-          content1      (slurp (str dir-str "/fix1.txt"))
-          content2      (slurp (str dir-str "/fix2.txt"))]
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str       (str dir)
+            _             (spit (str dir-str "/fix1.txt") "text")
+            _             (spit (str dir-str "/fix2.txt") "text\n\n")
+            result        (trailing-newline/check-files
+                           {:fix true :paths [dir-str] :defaults? false})
+            outcomes      (:outcomes result)
+            content1      (slurp (str dir-str "/fix1.txt"))
+            content2      (slurp (str dir-str "/fix2.txt"))]
         ;; Both files repaired
-      (is (= "text\n" content1))
-      (is (= "text\n" content2))
+        (is (= "text\n" content1))
+        (is (= "text\n" content2))
         ;; Exact sorted path→status vector; no error entries
-      (is (= [["fix1.txt" :needs-append]
-              ["fix2.txt" :needs-trim]]
-             (map (juxt #(fs/file-name (:path %)) :status) outcomes)))
+        (is (= [["fix1.txt" :needs-append]
+                ["fix2.txt" :needs-trim]]
+               (map (juxt #(fs/file-name (:path %)) :status) outcomes)))
         ;; Post-fix rescan: a fix pass that left files re-offending fails here
-      (is (empty? (:outcomes (trailing-newline/check-files
-                              {:fix true :paths [dir-str] :defaults? false})))))))
+        (is (empty? (:outcomes (trailing-newline/check-files
+                                {:fix true :paths [dir-str] :defaults? false})))))))
 
-(testing "binary, empty, and ok files: absent from outcomes and unchanged in fix mode"
+  (testing "binary, empty, and ok files: absent from outcomes and unchanged in fix mode"
     ;; One shared fixture for both obligations: only interesting entries
     ;; appear in outcomes (check mode), and uninteresting files are never
     ;; modified (fix mode).
-  (fs/with-temp-dir [dir {}]
-    (let [dir-str    (str dir)
-          ok-file    (str dir-str "/ok.txt")
-          empty-file (str dir-str "/empty.txt")
-          bin-file   (str dir-str "/binary.bin")
-          _          (spit ok-file "good\n")
-          _          (spit empty-file "")
-          _          (fs/write-bytes bin-file (byte-array [65 0 66]))]
-      (testing "absent from outcomes in check mode"
-        (let [result (trailing-newline/check-files
-                      {:fix false :paths [dir-str] :defaults? false})]
-          (is (empty? (:outcomes result)))))
-      (testing "unchanged in fix mode"
-        (let [result (trailing-newline/check-files
-                      {:fix true :paths [dir-str] :defaults? false})]
-          (is (empty? (:outcomes result)))
-          (is (= "good\n" (slurp ok-file)))
-          (is (= "" (slurp empty-file)))
-          (is (= [65 0 66] (vec (fs/read-all-bytes bin-file)))))))))
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str    (str dir)
+            ok-file    (str dir-str "/ok.txt")
+            empty-file (str dir-str "/empty.txt")
+            bin-file   (str dir-str "/binary.bin")
+            _          (spit ok-file "good\n")
+            _          (spit empty-file "")
+            _          (fs/write-bytes bin-file (byte-array [65 0 66]))]
+        (testing "absent from outcomes in check mode"
+          (let [result (trailing-newline/check-files
+                        {:fix false :paths [dir-str] :defaults? false})]
+            (is (empty? (:outcomes result)))))
+        (testing "unchanged in fix mode"
+          (let [result (trailing-newline/check-files
+                        {:fix true :paths [dir-str] :defaults? false})]
+            (is (empty? (:outcomes result)))
+            (is (= "good\n" (slurp ok-file)))
+            (is (= "" (slurp empty-file)))
+            (is (= [65 0 66] (vec (fs/read-all-bytes bin-file)))))))))
 
-(testing "outcome paths are sorted alphabetically"
+  (testing "outcome paths are sorted alphabetically"
     ;; Deterministic ordering for reporting and tests
-  (fs/with-temp-dir [dir {}]
-    (let [dir-str (str dir)
-          _       (spit (str dir-str "/zzz.txt") "no newline")
-          _       (spit (str dir-str "/aaa.txt") "also no newline")
-          _       (spit (str dir-str "/mmm.txt") "middle no newline")
-          result  (trailing-newline/check-files
-                   {:fix false :paths [dir-str] :defaults? false})
-          paths   (map :path (:outcomes result))]
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str (str dir)
+            _       (spit (str dir-str "/zzz.txt") "no newline")
+            _       (spit (str dir-str "/aaa.txt") "also no newline")
+            _       (spit (str dir-str "/mmm.txt") "middle no newline")
+            result  (trailing-newline/check-files
+                     {:fix false :paths [dir-str] :defaults? false})
+            paths   (map :path (:outcomes result))]
         ;; Full paths asserted: a wrong directory prefix cannot pass here
-      (is (= [(str dir-str "/aaa.txt")
-              (str dir-str "/mmm.txt")
-              (str dir-str "/zzz.txt")]
-             paths)))))
+        (is (= [(str dir-str "/aaa.txt")
+                (str dir-str "/mmm.txt")
+                (str dir-str "/zzz.txt")]
+               paths)))))
 
-(testing "overlapping explicit path arguments are scanned once"
+  (testing "overlapping explicit path arguments are scanned once"
     ;; Canonical-form dedup: `dir` plus its subdir `dir/sub` reports each
     ;; offending file once, not twice — sub/bad.txt is found by both the dir
     ;; walk and the direct walk of dir/sub.
-  (fs/with-temp-dir [dir {}]
-    (let [dir-str   (str dir)
-          _         (fs/create-dirs (str dir-str "/sub"))
-          _         (spit (str dir-str "/bad.txt") "text")
-          _         (spit (str dir-str "/sub/bad.txt") "text")
-          result    (trailing-newline/check-files
-                     {:fix false :paths [dir-str (str dir-str "/sub")] :defaults? false})
-          outcomes  (:outcomes result)]
-      (is (= [[(str dir-str "/bad.txt")     :needs-append]
-              [(str dir-str "/sub/bad.txt") :needs-append]]
-             (map (juxt :path :status) outcomes))))))
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str   (str dir)
+            _         (fs/create-dirs (str dir-str "/sub"))
+            _         (spit (str dir-str "/bad.txt") "text")
+            _         (spit (str dir-str "/sub/bad.txt") "text")
+            result    (trailing-newline/check-files
+                       {:fix false :paths [dir-str (str dir-str "/sub")] :defaults? false})
+            outcomes  (:outcomes result)]
+        (is (= [[(str dir-str "/bad.txt")     :needs-append]
+                [(str dir-str "/sub/bad.txt") :needs-append]]
+               (map (juxt :path :status) outcomes)))))))
 
 (deftest should-fail?-test
   ;; Exit predicate, table-tested in both modes
@@ -267,4 +267,3 @@
              [err        true  true  "fix mode fails on I/O errors"]
              [mixed      false true  "check mode fails when errors are present too"]]]
       (is (= expected (@#'trailing-newline/should-fail? outcomes fix?)) message))))
-
