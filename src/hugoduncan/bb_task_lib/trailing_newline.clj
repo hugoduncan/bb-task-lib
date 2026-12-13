@@ -120,6 +120,23 @@
   (try (fs/canonicalize p)
        (catch Exception _ (str p))))
 
+(defn- visit-file!
+  "Process one regular file: skip if already seen (by canonical key), else
+  classify/fix and conj any outcome. Read (and unexpected classify) failures
+  for this file become an error outcome."
+  [f outcomes seen-files fix?]
+  (let [file-path (str f)
+        key       (canonical-key file-path)]
+    (when-not (contains? @seen-files key)
+      (vswap! seen-files conj key)
+      (try
+        (when-let [outcome (process-file! f fix?)]
+          (vswap! outcomes conj outcome))
+        (catch Exception e
+          ;; read (and unexpected classify) failures for this file
+          (vswap! outcomes conj {:path file-path :status nil :error? true
+                                 :message (ex-message e)}))))))
+
 (defn- walk-one-path!
   "Walk a single path argument, conjing outcome entries onto the outcomes
   atom. Files already recorded in seen-files (by canonical key) are skipped,
@@ -134,19 +151,7 @@
                          {:follow-links true
                           :visit-file (fn [f _attrs]
                                         (when (fs/regular-file? f)
-                                          (let [file-path (str f)
-                                                key       (canonical-key file-path)]
-                                            (when-not (contains? @seen-files key)
-                                              (vswap! seen-files conj key)
-                                              (try
-                                                (when-let [outcome (process-file! f fix?)]
-                                                  (vswap! outcomes conj outcome))
-                                                (catch Exception e
-                                                  ;; read (and unexpected
-                                                  ;; classify) failures for one file
-                                                  (vswap! outcomes conj
-                                                          {:path file-path :status nil :error? true
-                                                           :message (ex-message e)}))))))
+                                          (visit-file! f outcomes seen-files fix?))
                                         :continue)})
       (catch Exception e
         ;; walker-internal failure only (outer catch)
@@ -158,26 +163,23 @@
   data. Returns {:outcomes [...] :no-paths? bool}. Outcomes are sorted by :path
   and contain only interesting entries: offending/repaired files
   and I/O-error entries. Overlapping path arguments (e.g. `src` plus
-  `src/foo.clj`) read and report each file at most once: files are tracked by
-  canonical form as they are visited."
+  `src/foo.clj`) read each file at most once: files are tracked by canonical
+  form as they are visited."
   [{:keys [fix paths defaults?] :as _opts}]
   ;; Filter default paths with fs/exists?; explicit paths are never filtered
   (let [effective-paths (if defaults?
                           (filterv #(fs/exists? %) paths)
                           paths)
         ;; canonical-form dedup: keep the first spelling of each path, so
-        ;; overlapping arguments scan each file at most once. Paths that
-        ;; fail to canonicalise are always kept.
-        seen            (volatile! #{})
-        effective-paths (loop [[p & more] effective-paths kept []]
+        ;; overlapping arguments read each file at most once. Paths that fail
+        ;; to canonicalise are always kept. The seen set is loop-local: this
+        ;; runs synchronously before any walking begins.
+        effective-paths (loop [[p & more] effective-paths kept #{} acc []]
                           (if p
                             (let [k (canonical-key p)]
-                              (recur more
-                                     (if (contains? @seen k)
-                                       kept
-                                       (do (vswap! seen conj k)
-                                           (conj kept p)))))
-                            (vec kept)))
+                              (recur more (conj kept k)
+                                     (if (contains? kept k) acc (conj acc p))))
+                            (vec acc)))
         no-paths?       (and defaults? (empty? effective-paths))]
     (if no-paths?
       {:outcomes [] :no-paths? true}
@@ -185,8 +187,8 @@
             seen-files (volatile! #{})]
         (doseq [path-arg effective-paths]
           (walk-one-path! path-arg outcomes seen-files fix))
-        ;; Files visited once across all arguments via seen-files; the
-        ;; canonical-key fallback keeps uncanonicalisable paths distinct.
+        ;; Files are visited once across all arguments via the shared
+        ;; seen-files set.
         {:outcomes (sort-by :path @outcomes)
          :no-paths? false}))))
 

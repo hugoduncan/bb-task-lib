@@ -376,7 +376,9 @@
   - 6.1: This entry is the required record that the `bb.edn` `test` task was
     added deliberately as the working substitute for step 2.4's blocked
     `clojure -M:test` alias (step 2.4 remains unchecked due to the
-    self-referential local-root dep resolution quirk documented above).
+    self-referential local-root dep resolution quirk documented above)
+    [superseded by the Slice 12 entry: root cause was an `:aliases` typo;
+    step 2.4 now complete].
   - 6.2: Simplified write-failure handling — `process-file!` now returns an
     error outcome directly on write failure instead of throwing/re-catching;
     removed misleading docstring claim from `walk-one-path!`.
@@ -568,7 +570,7 @@
   rejected ("workflow is required"), so it had to be re-issued; all three
   facets otherwise ran via the sub-agent workflow in sync mode.
 
-- addressed Slice 13 follow-ups (2026-12-12): all 4 items.
+- addressed Slice 13 follow-ups (2026-12-13): all 4 items.
   - 13.1: resolved by implementation, not just wording — `walk-one-path!`
     now threads a shared `seen-files` set (canonical keys) across all path
     arguments, so overlapping arguments read+classify each file at most once;
@@ -599,3 +601,26 @@
   blocking findings; all Slice 12/13 items verified satisfied. Added 5
   follow-up steps to steps.md (Slice 14): visitor nesting, redundant arg-level
   dedup loop + parse-opts distinct, two test rulings to record, two doc nits.
+
+- Slice 14 (steps 14.1–14.5) implemented 2026-12-13:
+  - 14.1: extracted private `visit-file!` — the `:visit-file` hook is now
+    `when → visit-file!`, one flow-control level shallower.
+  - 14.2: kept the path-argument canonical-dedup loop (see 14.3) but replaced
+    its `volatile!` seen set with a plain loop accumulator — it is owned by
+    one synchronous loop, so mutability was redundant.
+  - 14.3: retained the dedup loop deliberately: the "overlapping explicit path
+    arguments are scanned once" test pins report-once; the arg-level loop makes
+    read-once cheap without depending on `seen-files` walk-order luck (e.g.
+    `[src/x src]` where `x` is visited directly before the dir walk).
+    `(distinct paths)` in `parse-opts` is retained as a cheap pre-filter; the
+    canonical-form dedup below subsumes its semantics, including spelling
+    variants it misses.
+  - 14.4: test-facet rulings — (a) the "scanned once" test pins report-once
+    only; read-once is verified by manual probe and is not pinnable through
+    `check-files`' contract without an interaction spy (testing-without-mocks
+    discourages it). (b) Fix-mode content assertions use plain `slurp`, fine
+    while all fixtures are ASCII; future non-ASCII fixtures must pass an
+    explicit charset.
+  - 14.5: doc nits fixed — Slice 13 entry date corrected to 2026-12-13; the
+    6.1 entry amended noting the "self-referential local-root dep" diagnosis
+    was superseded (root cause was an `:aliases` typo; step 2.4 complete).
