@@ -130,6 +130,22 @@
           (is (= [[(str dir-str "/bad.txt") :needs-append]]
                  (map (juxt :path :status) outcomes)))))))
 
+  (testing "defaults composition: two existing dirs, offender in only one"
+    ;; AC6 end-to-end: both default dirs exist but only one has an offender;
+    ;; the clean dir contributes nothing. Complements the previous case which
+    ;; tests a missing dir alongside an existing one.
+    (fs/with-temp-dir [dir {}]
+      (let [src   (str dir "/src")
+            test-d (str dir "/test")
+            _     (fs/create-dirs src)
+            _     (fs/create-dirs test-d)
+            _     (spit (str src "/bad.txt") "no newline")
+            result (trailing-newline/check-files
+                    {:fix false :paths [src test-d] :defaults? true})]
+        (is (false? (:no-paths? result)))
+        (is (= [[(str src "/bad.txt") :needs-append]]
+               (map (juxt :path :status) (:outcomes result)))))))
+
   (testing "clean scan with existing compliant files yields empty outcomes and no-paths? false"
     ;; Distinguishes filtered defaults from a compliant scan
     (fs/with-temp-dir [dir {}]
@@ -189,10 +205,10 @@
         ;; Both files repaired
         (is (= "text\n" content1))
         (is (= "text\n" content2))
-        ;; Exact sorted path→status vector; no error entries
-        (is (= [["fix1.txt" :needs-append]
-                ["fix2.txt" :needs-trim]]
-               (map (juxt #(fs/file-name (:path %)) :status) outcomes)))
+        ;; Exact sorted path→status vector with full paths; no error entries
+        (is (= [[(str dir-str "/fix1.txt") :needs-append]
+                [(str dir-str "/fix2.txt") :needs-trim]]
+               (map (juxt :path :status) outcomes)))
         ;; Post-fix rescan: a fix pass that left files re-offending fails here
         (is (empty? (:outcomes (trailing-newline/check-files
                                 {:fix true :paths [dir-str] :defaults? false})))))))
@@ -267,22 +283,3 @@
              [err        true  true  "fix mode fails on I/O errors"]
              [mixed      false true  "check mode fails when errors are present too"]]]
       (is (= expected (@#'trailing-newline/should-fail? outcomes fix?)) message))))
-
-(deftest defaults-composition-test
-  ;; AC6 composition end-to-end: with :defaults? true and default paths,
-  ;; only existing default dirs are scanned — a file under an existing
-  ;; default dir is reported; the missing one contributes nothing.
-  (fs/with-temp-dir [dir {}]
-    (let [src   (str dir "/src")
-          test-d (str dir "/test")
-          _     (fs/create-dirs src)
-          _     (fs/create-dirs test-d)
-          _     (spit (str src "/bad.txt") "no newline")
-          result (trailing-newline/check-files
-                  {:fix false :paths [src test-d] :defaults? true})
-          outcomes (:outcomes result)]
-      (is (false? (:no-paths? result)))
-      ;; Only the offender under the existing default dir is reported —
-      ;; nothing outside src/test is considered.
-      (is (= [[(str src "/bad.txt") :needs-append]]
-             (map (juxt :path :status) outcomes))))))

@@ -115,12 +115,11 @@
         {:path path :status status :error? false :message nil}))))
 
 (defn- canonical-key
-  "Canonicalised dedup key for a path; falls back to the lexically
-  normalised path when canonicalisation fails (normalisation never touches
-  the filesystem, so it succeeds far more often — two spellings of the same
-  file still dedup)."
+  "Canonicalised dedup key for a path, as a string. Falls back to lexical
+  normalisation on the rare failure (POSIX canonicalize practically never
+  throws; the fallback is defensive coding)."
   [p]
-  (try (fs/canonicalize p)
+  (try (str (fs/canonicalize p))
        (catch Exception _ (str (fs/normalize p)))))
 
 (defn- visit-file!
@@ -145,21 +144,22 @@
   atom. Files already recorded in seen-files (by canonical key) are skipped,
   so overlapping arguments read each file at most once. Returns nil."
   [path-arg outcomes seen-files fix?]
-  (if-not (fs/exists? path-arg)
-    ;; Explicit path missing → one error outcome with a fixed message
-    (vswap! outcomes conj {:path path-arg :status nil :error? true
-                           :message "no such file or directory"})
-    (try
-      (fs/walk-file-tree path-arg
-                         {:follow-links true
-                          :visit-file (fn [f _attrs]
-                                        (when (fs/regular-file? f)
-                                          (visit-file! f outcomes seen-files fix?))
-                                        :continue)})
-      (catch Exception e
-        ;; walker-internal failure only (outer catch)
-        (vswap! outcomes conj {:path path-arg :status nil :error? true
-                               :message (ex-message e)})))))
+  (let [path-str (str path-arg)]
+    (if-not (fs/exists? path-arg)
+      ;; Explicit path missing → one error outcome with a fixed message
+      (vswap! outcomes conj {:path path-str :status nil :error? true
+                             :message "no such file or directory"})
+      (try
+        (fs/walk-file-tree path-arg
+                           {:follow-links true
+                            :visit-file (fn [f _attrs]
+                                          (when (fs/regular-file? f)
+                                            (visit-file! f outcomes seen-files fix?))
+                                          :continue)})
+        (catch Exception e
+          ;; walker-internal failure only (outer catch)
+          (vswap! outcomes conj {:path path-str :status nil :error? true
+                                 :message (ex-message e)}))))))
 
 (defn check-files
   "Factored seam: walk paths, classify files, optionally fix, return outcome
