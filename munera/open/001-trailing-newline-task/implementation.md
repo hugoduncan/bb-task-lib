@@ -403,3 +403,11 @@
     ruling here rather than adding tests that would pin babashka.fs internal
     behaviour. Per-file catch remains untested glue as previously recorded (DS20).
   - Verification: suite green (5 tests, 58 assertions); lint and format clean.
+
+- Sixth implementation review (2026-12-12, three parallel facet reviews —
+  coverage, code quality, tests; commit range df0774b^..ac6e609): no
+  requirement/design deviations and no new code-quality findings. Added 3
+  follow-up steps to steps.md (Slice 8). Non-compliance note: the run was
+  instructed to use sub-agent facet reviews; two of three sub-agent runs
+  completed but their results were not retrievable before the session ended,
+  so those facets were covered by direct review instead.
