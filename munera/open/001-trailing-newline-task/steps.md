@@ -489,3 +489,35 @@
       local-root dep resolution quirk" — add a bracketed amendment "[superseded
       by the Slice 12 entry: root cause was an `:aliases` typo; step 2.4 now
       complete]" matching the file's existing amendment idiom.
+
+## Slice 15 — Thirteenth implementation-review follow-ups (2026-12-13)
+
+- [ ] **15.1** Remove verbatim comment duplication in `visit-file!`
+      (trailing_newline.clj ~lines 131–140): the docstring and the catch-body
+      comment both say read/(unexpected classify) failures become an error
+      outcome — same pattern cleaned up in 10.2/11.1/12.7. Keep one occurrence.
+
+- [ ] **15.2** Trim the redundant comment above `check-files`' return
+      ("Files are visited once across all arguments via the shared seen-files
+      set") — it restates the docstring and the dedup-loop comment; also
+      condense that loop's three-sentence comment to a short line.
+
+- [ ] **15.3** Rule on the "adjacent violators both reported" test in
+      `check-files-test`: it is strictly weaker than "check mode reports
+      violating files" (same status coverage, ordering, recursion; filename-only
+      projection) and its own comment concedes no additional obligation is
+      pinned. Delete the block or record why it is retained (8.1's ruling
+      relaxed path pinning but never addressed retaining this test).
+
+- [ ] **15.4** Annotate stale `:follow-links true` claims in plan.md Step 2.1
+      ("so symlinked directories are descended, not silently dropped — DS13")
+      and design-steps.md DS13 ("walker then treats it as a dir and descends"):
+      13.3 verified the descent effect is never achieved in this environment;
+      both files carry the disproven rationale unamended while plan.md claims
+      sole authority for walker mechanics. Add "[amended by 13.3]" markers or
+      pointers to implementation.md's corrected record.
+
+- [ ] **15.5** Nit: annotate stale test-runner coordinates in design-steps.md
+      DS8 (`com.cognitect/test-runner` sha `f7ef16dc…`) with a pointer to the
+      12.10 substitution; and fix the missing blank line before the
+      `## Slice 10` heading in steps.md.
