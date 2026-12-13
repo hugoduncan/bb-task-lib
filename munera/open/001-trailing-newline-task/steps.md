@@ -247,7 +247,7 @@
 
 ## Slice 8 — Sixth implementation-review follow-ups (2026-12-12)
 
-- [ ] **8.1** Coverage gap vs steps.md 7.4(c): the full-`:path` assertion
+- [x] **8.1** Coverage gap vs steps.md 7.4(c): the full-`:path` assertion
       exists only in "defaults mode reports offenders" (`check-files-test`).
       The other sorted-path assertions ("outcome paths are sorted
       alphabetically", "adjacent violators both reported", "check mode
@@ -257,14 +257,14 @@
       equality with `(map (str dir-str "/…") …)`), leaving any deliberate
       filename-only relaxation recorded as such in implementation.md.
 
-- [ ] **8.2** Minor duplication: "binary, empty, and ok files absent from
+- [x] **8.2** Minor duplication: "binary, empty, and ok files absent from
       outcomes" and "binary, empty, and ok files unchanged in fix mode" repeat
       the same three-file arrange block verbatim. Extract a small local helper
       (or one `testing` with two `is` groups sharing the fixture) so the
       fixture is defined once. Marginal — apply only if it improves local
       comprehension.
 
-- [ ] **8.3** Note for the record (no code change proposed): `check-files`
+- [x] **8.3** Note for the record (no code change proposed): `check-files`
       reads each file whole into a byte array, so a huge or non-text file under
       the default paths (`src/`, `test/`) is fully loaded before classification
       decides it may be binary. The design deliberately specifies whole-file

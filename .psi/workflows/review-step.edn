@@ -39,7 +39,9 @@ Then:\n\n1. add unchecked follow-up items to the task's steps.md for every new a
                      "testing-without-mocks"
                      "code-shaper"
                      "test-shaper"
-                     "implement-code"],
+                     "implement-code"
+                     "eview-code-implementation"
+                     "review-test-implementation"],
    :judge           {:type      :invoke
                      :operation "workflow/constant-routing"
                      :args      {:route "REPEAT"}},

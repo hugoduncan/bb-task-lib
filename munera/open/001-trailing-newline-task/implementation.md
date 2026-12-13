@@ -411,3 +411,26 @@
   instructed to use sub-agent facet reviews; two of three sub-agent runs
   completed but their results were not retrievable before the session ended,
   so those facets were covered by direct review instead.
+
+- Slice 8 (steps 8.1–8.3) implemented 2026-12-12:
+  - 8.1: "outcome paths are sorted alphabetically" now asserts full `:path`
+    values (`(str dir-str "/…")`) instead of `(fs/file-name …)` projections,
+    closing the wrong-directory-prefix gap for that case. The remaining
+    filename-only projections ("check mode reports violating files", fix-mode,
+    "adjacent violators both reported") are a deliberate relaxation: those
+    cases coexist with a same-dir full-path assertion in 8.1 and
+    "defaults mode reports offenders", so directory-prefix regressions are
+    still caught by the suite as a whole; per-case path pinning would only
+    duplicate incidental string-construction detail without new signal.
+  - 8.2: merged the two duplicated three-file fixture blocks into one
+    `testing` with two nested `testing` groups (check-mode absence / fix-mode
+    byte-identity) sharing a single arrange block; fixture defined once.
+  - 8.3: Performance ruling — accept whole-file byte reads as-is. The design
+    deliberately specifies whole-file reads (`corrected-bytes` operates on the
+    full byte array), and the default paths (`src/`, `test/`) bound file sizes
+    to project-scale source trees; the NUL probe only short-circuits *after*
+    the read, which is a conscious trade of memory for simplicity. No fix-mode
+    rewrite (streaming) is warranted at current scope; revisit only if defaults
+    ever cover large binary assets.
+  - Verification: suite green (5 tests, 58 assertions); clj-kondo and cljfmt
+    clean over src/test/bb.edn.

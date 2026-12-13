@@ -10,18 +10,21 @@ tools:
 skills:
   - work-independently
   - review-task-requirements
+  - minimal-requirements-challenge
 ---
 Review the Munera task selected by {{input}}. Use that selector to locate one task
 in this worktree. If the selection is missing or ambiguous, report a blocker.
 
 Do not commit.
 
-Read the selected task's current `requirements.md`.
+Read the selected task's current requirements.
 Do not read a design, plan, or implementation as a source of requirements.
 Use a sub-agent to resolve any references that you need.
 
 Apply the requirements review skill.  Use a sub-agent for each aspect of
 the requirements to be checked.
+
+Apply the minimal-requirements-challenge skill.
 
 For each choice that only a human can settle, including an ungranted
 policy exception, record or reuse an entry in `requirements-questions.md`.

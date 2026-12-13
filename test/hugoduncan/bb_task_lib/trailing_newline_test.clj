@@ -175,36 +175,29 @@
                 ["fix2.txt" :needs-trim]]
                (map (juxt #(fs/file-name (:path %)) :status) outcomes))))))
 
-  (testing "binary, empty, and ok files absent from outcomes"
-    ;; Only interesting entries appear
+  (testing "binary, empty, and ok files: absent from outcomes and unchanged in fix mode"
+    ;; One shared fixture for both obligations: only interesting entries
+    ;; appear in outcomes (check mode), and uninteresting files are never
+    ;; modified (fix mode).
     (fs/with-temp-dir [dir {}]
-      (let [dir-str (str dir)
-            _       (spit (str dir-str "/ok.txt") "good\n")
-            _       (spit (str dir-str "/empty.txt") "")
-            _       (fs/write-bytes (str dir-str "/binary.bin") (byte-array [65 0 66]))
-            result  (trailing-newline/check-files
-                     {:fix false :paths [dir-str] :defaults? false})]
-        ;; All uninteresting files → empty outcomes
-        (is (empty? (:outcomes result))))))
-
-  (testing "binary, empty, and ok files unchanged in fix mode"
-    ;; Never-modify obligation holds for uninteresting files in fix mode
-    (fs/with-temp-dir [dir {}]
-      (let [dir-str       (str dir)
-            _             (spit (str dir-str "/ok.txt") "good\n")
-            _             (spit (str dir-str "/empty.txt") "")
-            _             (fs/write-bytes (str dir-str "/binary.bin") (byte-array [65 0 66]))
-            result        (trailing-newline/check-files
-                           {:fix true :paths [dir-str] :defaults? false})
-            ok-content    (slurp (str dir-str "/ok.txt"))
-            empty-content (slurp (str dir-str "/empty.txt"))
-            binary-bytes  (fs/read-all-bytes (str dir-str "/binary.bin"))]
-        ;; Empty outcomes (no interesting files)
-        (is (empty? (:outcomes result)))
-        ;; Uninteresting files byte-identical after fix mode
-        (is (= "good\n" ok-content))
-        (is (= "" empty-content))
-        (is (= [65 0 66] (vec binary-bytes))))))
+      (let [dir-str    (str dir)
+            ok-file    (str dir-str "/ok.txt")
+            empty-file (str dir-str "/empty.txt")
+            bin-file   (str dir-str "/binary.bin")
+            _          (spit ok-file "good\n")
+            _          (spit empty-file "")
+            _          (fs/write-bytes bin-file (byte-array [65 0 66]))]
+        (testing "absent from outcomes in check mode"
+          (let [result (trailing-newline/check-files
+                        {:fix false :paths [dir-str] :defaults? false})]
+            (is (empty? (:outcomes result)))))
+        (testing "unchanged in fix mode"
+          (let [result (trailing-newline/check-files
+                        {:fix true :paths [dir-str] :defaults? false})]
+            (is (empty? (:outcomes result)))
+            (is (= "good\n" (slurp ok-file)))
+            (is (= "" (slurp empty-file)))
+            (is (= [65 0 66] (vec (fs/read-all-bytes bin-file)))))))))
 
   (testing "outcome paths are sorted alphabetically"
     ;; Deterministic ordering for reporting and tests
@@ -215,8 +208,12 @@
             _       (spit (str dir-str "/mmm.txt") "middle no newline")
             result  (trailing-newline/check-files
                      {:fix false :paths [dir-str] :defaults? false})
-            paths   (map #(fs/file-name (:path %)) (:outcomes result))]
-        (is (= ["aaa.txt" "mmm.txt" "zzz.txt"] paths)))))
+            paths   (map :path (:outcomes result))]
+        ;; Full paths asserted: a wrong directory prefix cannot pass here
+        (is (= [(str dir-str "/aaa.txt")
+                (str dir-str "/mmm.txt")
+                (str dir-str "/zzz.txt")]
+               paths)))))
 
   (testing "adjacent violators both reported"
     ;; Two neighbouring offender files both appear; note this does NOT induce a
