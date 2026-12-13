@@ -323,13 +323,13 @@
 
 ## Slice 11 — Ninth implementation-review follow-ups (2026-12-13)
 
-- [ ] **11.1** Complete step 10.2's dedup intent in
+- [x] **11.1** Complete step 10.2's dedup intent in
       `trailing_newline_test.clj`: "a nested file pins recursive walker
       descent" is still stated twice within the same `testing` block (block
       comment ~line 163 and assertion comment ~line 176) — 10.2 only
       paraphrased it. Delete one of the two sentences so the claim appears
       exactly once.
-- [ ] **11.2** Cosmetic: the `let` binding alignment in `classify-test`'s
+- [x] **11.2** Cosmetic: the `let` binding alignment in `classify-test`'s
       high-byte block (`trailing_newline_test.clj` ~lines 57–61) is ragged —
       `c3`/`a9`/`ok-high` are column-padded but `append-high`/`trim-high`
       overhang; align to the widest binding or move the two's-complement

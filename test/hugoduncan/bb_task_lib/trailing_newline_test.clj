@@ -54,11 +54,11 @@
     ;; using the UTF-8 encoding of "é" (bytes 0xC3 0xA9) so they remain valid
     ;; even while the defect is being fixed. -61 and -87 are the signed byte
     ;; forms of 0xC3 and 0xA9 (Clojure's `byte` rejects literals > 127).
-    (let [c3        (byte -61)   ;; 0xC3 in two's-complement
-          a9        (byte -87)   ;; 0xA9 in two's-complement
-          ok-high   (byte-array [(byte \a) c3 a9 (byte \newline)])
+    (let [c3          (byte -61)   ;; 0xC3 in two's-complement
+          a9          (byte -87)   ;; 0xA9 in two's-complement
+          ok-high     (byte-array [(byte \a) c3 a9 (byte \newline)])
           append-high (byte-array [(byte \a) c3 a9])
-          trim-high (byte-array [c3 a9 (byte \newline) (byte \newline)])]
+          trim-high   (byte-array [c3 a9 (byte \newline) (byte \newline)])]
       (is (= :ok (trailing-newline/classify ok-high)))
       (is (= :needs-append (trailing-newline/classify append-high)))
       (is (= :needs-trim (trailing-newline/classify trim-high))))))
@@ -173,7 +173,6 @@
         ;; Exact sorted path→status vector with full paths; also demonstrates
         ;; that non-error rows carry :error? false and :message nil (though
         ;; only for these two offender entries, not a general invariant proof).
-        ;; A nested file pins recursive walker descent.
         (is (= [[(str dir-str "/no-newline.txt") :needs-append false nil]
                 [(str dir-str "/sub/bad.txt")    :needs-trim   false nil]]
                (map (juxt :path :status :error? :message) outcomes))))))

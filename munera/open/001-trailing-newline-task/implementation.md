@@ -477,3 +477,11 @@
   orchestration instructions: the `sub-agent` workflow again failed to compile
   (template var "input" without a :path), so all three facets ran via the
   `reviewer` workflow instead.
+
+- addressed Slice 11 follow-ups (2026-12-13): 11.1 deleted the duplicated
+  "A nested file pins recursive walker descent" assertion comment so the claim
+  appears once per `testing` block; 11.2 aligned the high-byte `let` bindings
+  in `classify-test` to the widest binding name. Suite green (5 tests, 62
+  assertions); clj-kondo and cljfmt clean. Reviewed against
+  review-code-implementation / review-test-implementation: both changes are
+  comment/formatting only, no signal lost.
