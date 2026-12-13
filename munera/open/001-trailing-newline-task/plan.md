@@ -273,9 +273,8 @@ alias with only `:extra-paths`/`:extra-deps` executes nothing):
 
 ```edn
 :test {:extra-paths ["test"]
-       :extra-deps {com.cognitect/test-runner
-                    {:git/url "https://github.com/cognitect-labs/test-runner"
-                     :sha "f7ef16dc3b8332bc02ae094745e0ec8ee363c02d"}}
+       :extra-deps {io.github.cognitect-labs/test-runner
+                    {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
        :main-opts ["-m" "cognitect.test-runner"]}
 ```
 
@@ -315,7 +314,7 @@ fails (cognitect/test-runner property).
   manager or subclassing — adds machinery with no behavioural gain.
 - **T2 — Test invocation** (revised per DS8): no test task exists in this
   repo. Plan uses `clojure -M:test` after adding a `:test` alias to `deps.edn`
-  with `:extra-paths ["test"]`, the `com.cognitect/test-runner` dependency, and
+  with `:extra-paths ["test"]`, the cognitect test-runner dependency (`io.github.cognitect-labs/test-runner`, per Step 2.4's corrected coordinates), and
   `:main-opts ["-m" "cognitect.test-runner"]` (a bare extra-paths/extra-deps
   alias runs nothing — verified). An alternative would be a bb task, but a deps
   alias keeps test tooling out of the shipped task surface. Steps 1.3/2.2 use

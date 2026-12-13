@@ -63,7 +63,8 @@
       empty outcomes, `:no-paths?` false, exit 0 via the normal predicate**
       (DS17); explicit non-existent path → one `:error?` outcome treated as
       offending (DS7/D7); check-mode default reports violators (AC7); fix-mode
-      repaired-file outcomes signal failure per the DS6 predicate (D5);
+      repaired files produce exit-0 data — no `:error?` entries even though
+      they appear in outcomes (D5 as revised by C9);
       binary/empty **and `:ok`** files absent from outcomes in both modes
       (AC4/AC5 wiring, DS9c); scan continues past a bad file — flanked violators
       both appear (DS19; portable read-failure triggers untested per DS20);
@@ -80,41 +81,19 @@
       in `bb.edn` mirroring the `file-lengths` shape (R10/P1). Check: end-to-end
       smoke run of both modes on a scratch file (the plan's only manual fix-and-
       idempotence run — DS27); `bb clj-kondo` and `bb cljfmt` clean.
-- [ ] **2.4** Make the test suite runnable: add a runnable `:test` alias to
-      `deps.edn` with `:extra-paths ["test"]`, `com.cognitect/test-runner`
-      extra-dep, and `:main-opts ["-m" "cognitect.test-runner"]` (T2 revised by
-      DS8 — see plan Step 2.4 for the exact shape); add **`babashka/fs` to
-      project `:deps`** — single choice, not alias-vs-deps either/or (DS14).
-      Kept despite the working interim one-liner per DS26's recorded
-      justification (standard runner-backed suite command; tooling stays out of
-      the shipped task surface). Not a prerequisite for earlier steps' test gates
-      (interim invocation, DS14). Check: `clojure -M:test` runs the suite from a
-      single command, passes, and exits non-zero on failure.
 
-## Slice 4 — Second implementation-review follow-ups (2026-12-12)
-
-- [x] **4.1** Preserve the pre-repair status on write-failure outcomes: in
-      `process-file!`, a throw from `write-file-bytes` currently yields
-      `{:status nil :error? true}`, but DS10/step 2.1 pin "failed write keeps
-      the pre-repair status with `:error? true`". Catch read and write
-      separately (or thread the computed status into the error entry) so the
-      entry retains its `:needs-append`/`:needs-trim` status; one line, no
-      change to the exit predicate.
-- [x] **4.2** Simplify the I/O helpers in `trailing_newline.clj`: drop the
-      misleading `^java.io.File` hint on `process-file!` (the walker delivers
-      `java.nio.file.Path`) and remove the redundant `(java.io.File. (str f))`
-      wrapping in `read-file-bytes`/`write-file-bytes` — `clojure.java.io`
-      accepts the Path directly (or use `Files/readAllBytes`/`Files/write`).
-- [x] **4.3** Tests: repeat the "binary, empty and ok files absent from
-      outcomes" fixture with `:fix true`, asserting both empty outcomes and
-      byte-identical file contents — the only regression currently unguarded
-      in AC4/AC5 wiring (R4's never-modify obligation in fix mode). Also add
-      one `should-fail?` table row: check mode with an error entry alone →
-      true.
-- [x] **4.4** Cosmetic consistency: normalise the new `test` task's formatting
-      in `bb.edn` to the surrounding task entries' style; make `bytes-of`
-      charset-explicit (`(.getBytes s "UTF-8")`) and write the binary test
-      fixture with the same idiom as the other fixtures in the file.
+- [x] **2.4** Make the test suite runnable: add a runnable `:test` alias to
+      `deps.edn` with `:extra-paths ["test"]`, a cognitect test-runner extra-dep,
+      and `:main-opts ["-m" "cognitect.test-runner"]` (T2 revised by DS8 — see
+      plan Step 2.4; coordinates updated per 12.10: the committed alias uses
+      `io.github.cognitect-labs/test-runner {:git/tag "v0.5.1" :git/sha
+      "dfb30dd"}`); add **`babashka/fs` to project `:deps`** — single choice,
+      not alias-vs-deps either/or (DS14). Kept despite the working interim
+      one-liner per DS26's recorded justification (standard runner-backed suite
+      command; tooling stays out of the shipped task surface). Not a prerequisite
+      for earlier steps' test gates (interim invocation, DS14). Check:
+      `clojure -M:test` runs the suite from a single command, passes, and exits
+      non-zero on failure.
 
 ## Slice 3 — Implementation-review follow-ups (2026-12-12)
 
@@ -144,6 +123,32 @@
       boundary test; tighten the check/fix-mode outcome assertions from
       `some #(...)` to exact sorted path→status vectors for stronger failure
       signals.
+
+## Slice 4 — Second implementation-review follow-ups (2026-12-12)
+
+- [x] **4.1** Preserve the pre-repair status on write-failure outcomes: in
+      `process-file!`, a throw from `write-file-bytes` currently yields
+      `{:status nil :error? true}`, but DS10/step 2.1 pin "failed write keeps
+      the pre-repair status with `:error? true`". Catch read and write
+      separately (or thread the computed status into the error entry) so the
+      entry retains its `:needs-append`/`:needs-trim` status; one line, no
+      change to the exit predicate.
+- [x] **4.2** Simplify the I/O helpers in `trailing_newline.clj`: drop the
+      misleading `^java.io.File` hint on `process-file!` (the walker delivers
+      `java.nio.file.Path`) and remove the redundant `(java.io.File. (str f))`
+      wrapping in `read-file-bytes`/`write-file-bytes` — `clojure.java.io`
+      accepts the Path directly (or use `Files/readAllBytes`/`Files/write`).
+- [x] **4.3** Tests: repeat the "binary, empty and ok files absent from
+      outcomes" fixture with `:fix true`, asserting both empty outcomes and
+      byte-identical file contents — the only regression currently unguarded
+      in AC4/AC5 wiring (R4's never-modify obligation in fix mode). Also add
+      one `should-fail?` table row: check mode with an error entry alone →
+      true.
+- [x] **4.4** Cosmetic consistency: normalise the new `test` task's formatting
+      in `bb.edn` to the surrounding task entries' style; make `bytes-of`
+      charset-explicit (`(.getBytes s "UTF-8")`) and write the binary test
+      fixture with the same idiom as the other fixtures in the file.
+
 ## Slice 5 — Third implementation-review follow-ups (2026-12-12)
 
 - [x] **5.1** Amend step 2.1's stale exit-predicate wording in this file: it
@@ -176,10 +181,6 @@
 - [x] **5.7** Record in implementation.md that the `bb.edn` `test` task was
       added deliberately as the working substitute for step 2.4's
       `clojure -M:test`, so it doesn't read as orphan surface.
-
-- 5.7 satisfied by the Slice 5 entry above: the `bb.edn` `test` task is
-  recorded there as the deliberate working substitute for step 2.4's
-  blocked `clojure -M:test` alias (see the Step 2.4 notes).
 
 ## Slice 6 — Fourth implementation-review follow-ups (2026-12-12)
 
@@ -337,19 +338,19 @@
       touched anyway.
 ## Slice 12 — Tenth implementation-review follow-ups (2026-12-13)
 
-- [ ] **12.1** Fix a stale comment in `trailing_newline.clj`'s inner catch
+- [x] **12.1** Fix a stale comment in `trailing_newline.clj`'s inner catch
       (`:visit-file`, ~line 134): "read failures and walker-level errors still
       land here" contradicts step 6.2's resolution — walker-internal failures
       are handled by the outer catch only, so this is a leftover from the
       pre-6.2 throw/recatch structure. Trim to "read (and unexpected classify)
       failures for one file".
 
-- [ ] **12.2** `classify` docstring in `trailing_newline.clj` references the
+- [x] **12.2** `classify` docstring in `trailing_newline.clj` references the
       private var `` `binary-probe-size` ``, coupling user-facing docs to an
       implementation detail (introduced by 7.2's constant extraction). Say
       "a NUL byte within the first 8 KiB" instead.
 
-- [ ] **12.3** Decide and record handling of overlapping explicit path
+- [x] **12.3** Decide and record handling of overlapping explicit path
       arguments: `bb trailing-newline src src/foo.clj` scans the same file
       twice, producing duplicate outcome lines in check mode (fix-mode writes
       are idempotent, so cosmetic only). `parse-opts` already applies
@@ -357,7 +358,7 @@
       resolve paths to canonical form before walking or record an explicit
       accepted-edge-case ruling in implementation.md (7.4-style pattern).
 
-- [ ] **12.4** Verify/document symlink-loop behaviour of `:follow-links true`
+- [x] **12.4** Verify/document symlink-loop behaviour of `:follow-links true`
       in `walk-one-path!`: no cycle protection is configured, so a directory
       symlink loop inside the scanned tree could recurse unboundedly. Either
       confirm babashka.fs's own loop handling and record it as an
@@ -365,7 +366,7 @@
       `:follow-links` if symlink-dir descent is not required by any
       requirement.
 
-- [ ] **12.5** Test signal gap in `corrected-bytes-test`: the block "empty,
+- [x] **12.5** Test signal gap in `corrected-bytes-test`: the block "empty,
       binary and CRLF inputs are returned unchanged" (~line 63) contains no
       binary fixture — only `""` and `"a\r\n\r\n"` — so a regression where
       `corrected-bytes` attempted to trim a NUL-containing array would pass
@@ -373,46 +374,46 @@
       binary fixture per the classify-first contract, or rename the block to
       "empty and CRLF inputs are returned unchanged".
 
-- [ ] **12.6** Fix-mode integration test (~line 197, "fix mode repairs
+- [x] **12.6** Fix-mode integration test (~line 197, "fix mode repairs
       files…") lacks a post-fix rescan: idempotence is asserted only at the
       pure layer. Append `(is (empty? (:outcomes (trailing-newline/check-files
       {:fix true :paths [dir-str] :defaults? false}))))` after re-running over
       the just-repaired temp dir, so a fix pass that leaves files re-offending
       cannot pass.
 
-- [ ] **12.7** Cosmetic: the NUL-window tests' explanatory comment ("byte-array
+- [x] **12.7** Cosmetic: the NUL-window tests' explanatory comment ("byte-array
       zero-initialises … fill with a non-NUL byte first") is stated twice
       (~lines 26 and 35) — same verbatim-duplication pattern cleaned up in
       10.2/11.1. Keep it once; drop from the second test.
 
-- [ ] **12.8** Amend stale pre-C9 wording in steps.md 2.2: "fix-mode
+- [x] **12.8** Amend stale pre-C9 wording in steps.md 2.2: "fix-mode
       repaired-file outcomes signal failure per the DS6 predicate (D5)"
       contradicts step 2.1 as amended by 5.1, plan.md Step 2.2 ("exit-0 data"),
       and `should-fail?-test`. Amend to "fix-mode repaired files produce exit-0
       data — no `:error?` entries even though they appear in outcomes (D5 as
       revised by C9)".
 
-- [ ] **12.9** Delete the orphan prose under step 5.7 ("5.7 satisfied by the
+- [x] **12.9** Delete the orphan prose under step 5.7 ("5.7 satisfied by the
       Slice 5 entry above…"): it was a stopgap superseded by step 6.1, which
       explicitly records that the satisfaction-note approach left no artifact —
       so the line now contradicts 6.1's own record.
 
-- [ ] **12.10** Record the test-runner coordinate substitution: plan.md Step
+- [x] **12.10** Record the test-runner coordinate substitution: plan.md Step
       2.4 and steps.md 2.4 pin `com.cognitect/test-runner` (sha `f7ef16dc…`),
       but the committed `deps.edn` `:test` alias uses
       `io.github.cognitect-labs/test-runner {:git/tag "v0.5.1" :git/sha
       "dfb30dd"}`. Update plan/steps 2.4's coordinates or add an explicit
       implementation.md record before step 2.4 is attempted again.
 
-- [ ] **12.11** Fix a merged bullet in implementation.md (DS6–DS8 entry): the
+- [x] **12.11** Fix a merged bullet in implementation.md (DS6–DS8 entry): the
       second bullet runs into the first without a line break, swallowing the
       DS6/DS7/DS8 sub-bullets' rendering. Insert the missing newline before
       "- Plan-review follow-ups DS6–DS8".
 
-- [ ] **12.12** Cosmetic: reorder steps.md slices so they read 1, 2, 3, 4, …
+- [x] **12.12** Cosmetic: reorder steps.md slices so they read 1, 2, 3, 4, …
       (Slice 4 currently sits between Slices 2 and 3). No content change.
 
-- [ ] **12.13** Low priority: design.md stale wording — the memory-profile
+- [x] **12.13** Low priority: design.md stale wording — the memory-profile
       paragraph says files are read "whole (`slurp` into byte array)" but the
       implementation uses `fs/read-all-bytes` (per 8.3's ruling); the
       Reporting block's column-aligned example differs from the actual

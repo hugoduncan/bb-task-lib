@@ -35,8 +35,6 @@
   (testing "a NUL byte first appearing at index 8192 is not binary"
     ;; The probe window is indices 0-8191 inclusive
     (let [bs (byte-array 9000)]
-      ;; byte-array zero-initialises every byte, so a neutral fill is needed
-      ;; before probing the window boundary.
       (dotimes [i 9000] (aset-byte bs i (int \a)))
       (aset-byte bs 8999 (int \newline))
       (aset-byte bs 8192 0)
@@ -76,7 +74,7 @@
     ;; Trailing run equals the whole file; no negative-length slice
     (is (= "\n" (corrected-string "\n\n")))
     (is (= "\n" (corrected-string "\n"))))
-  (testing "empty, binary and CRLF inputs are returned unchanged"
+  (testing "empty and CRLF inputs are returned unchanged"
     (is (= "" (corrected-string "")))
     (is (= "a\r\n\r\n" (corrected-string "a\r\n\r\n"))))
   (testing "high-byte tails round-trip through corrected-bytes"
@@ -194,7 +192,10 @@
         ;; Exact sorted path→status vector; no error entries
         (is (= [["fix1.txt" :needs-append]
                 ["fix2.txt" :needs-trim]]
-               (map (juxt #(fs/file-name (:path %)) :status) outcomes))))))
+               (map (juxt #(fs/file-name (:path %)) :status) outcomes)))
+        ;; Post-fix rescan: a fix pass that left files re-offending fails here
+        (is (empty? (:outcomes (trailing-newline/check-files
+                                {:fix true :paths [dir-str] :defaults? false})))))))
 
   (testing "binary, empty, and ok files: absent from outcomes and unchanged in fix mode"
     ;; One shared fixture for both obligations: only interesting entries
@@ -235,6 +236,22 @@
                 (str dir-str "/mmm.txt")
                 (str dir-str "/zzz.txt")]
                paths)))))
+
+  (testing "overlapping explicit path arguments are scanned once"
+    ;; Canonical-form dedup: `dir` plus its subdir `dir/sub` reports each
+    ;; offending file once, not twice — sub/bad.txt is found by both the dir
+    ;; walk and the direct walk of dir/sub.
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str   (str dir)
+            _         (fs/create-dirs (str dir-str "/sub"))
+            _         (spit (str dir-str "/bad.txt") "text")
+            _         (spit (str dir-str "/sub/bad.txt") "text")
+            result    (trailing-newline/check-files
+                       {:fix false :paths [dir-str (str dir-str "/sub")] :defaults? false})
+            outcomes  (:outcomes result)]
+        (is (= [[(str dir-str "/bad.txt")     :needs-append]
+                [(str dir-str "/sub/bad.txt") :needs-append]]
+               (map (juxt :path :status) outcomes))))))
 
   (testing "adjacent violators both reported"
     ;; Two neighbouring offender files both appear; note this does NOT induce a

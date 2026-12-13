@@ -19,7 +19,7 @@
 (defn classify
   "Classify file bytes. Returns one of the keywords :empty, :binary,
   :needs-append, :needs-trim or :ok, with these rules in order: empty; NUL
-  byte in the first `binary-probe-size` bytes (git's heuristic); last byte not a newline;
+  byte within the first 8 KiB (git's heuristic); last byte not a newline;
   trailing run of newlines longer than one."
   [^bytes bs]
   (let [n (count bs)]
@@ -131,8 +131,8 @@
                                               (when-let [outcome (process-file! f fix?)]
                                                 (vswap! outcomes conj outcome))
                                               (catch Exception e
-                                                ;; read failures and walker-level
-                                                ;; errors still land here
+                                                ;; read (and unexpected
+                                                ;; classify) failures for one file
                                                 (vswap! outcomes conj
                                                         {:path file-path :status nil :error? true
                                                          :message (ex-message e)})))))
@@ -146,19 +146,50 @@
   "Factored seam: walk paths, classify files, optionally fix, return outcome
   data. Returns {:outcomes [...] :no-paths? bool}. Outcomes are sorted by :path
   and contain only interesting entries: offending/repaired files
-  and I/O-error entries."
+  and I/O-error entries. Explicit path arguments are de-duplicated after
+  canonicalisation, so overlapping arguments (e.g. `src` plus `src/foo.clj`)
+  scan each file at most once."
   [{:keys [fix paths defaults?] :as _opts}]
   ;; Filter default paths with fs/exists?; explicit paths are never filtered
   (let [effective-paths (if defaults?
                           (filterv #(fs/exists? %) paths)
                           paths)
+        ;; canonical-form dedup: keep the first spelling of each path, so
+        ;; overlapping arguments scan each file at most once. Paths that
+        ;; fail to canonicalise are always kept.
+        seen            (volatile! #{})
+        effective-paths (loop [[p & more] effective-paths kept []]
+                          (if p
+                            (let [k (try (fs/canonicalize p)
+                                         (catch Exception _ nil))]
+                              (recur more
+                                     (if (or (nil? k) (contains? @seen k))
+                                       kept
+                                       (do (vswap! seen conj k)
+                                           (conj kept p)))))
+                            (vec kept)))
         no-paths?       (and defaults? (empty? effective-paths))]
     (if no-paths?
       {:outcomes [] :no-paths? true}
       (let [outcomes (volatile! [])]
         (doseq [path-arg effective-paths]
           (walk-one-path! path-arg outcomes fix))
-        {:outcomes (sort-by :path @outcomes)
+        ;; Dedup by canonical outcome path: a file argument already covered
+        ;; by an earlier directory walk would otherwise repeat. Canonicalise
+        ;; failures fall back to the literal path as dedup key.
+        {:outcomes (->> @outcomes
+                        (map (fn [outcome]
+                               [(try (fs/canonicalize (:path outcome))
+                                     (catch Exception _ (:path outcome)))
+                                outcome]))
+                        (reduce (fn [acc [k outcome]]
+                                  (if (contains? (first acc) k)
+                                    acc
+                                    [(conj (first acc) k)
+                                     (conj (second acc) outcome)]))
+                                [#{} []])
+                        second
+                        (sort-by :path))
          :no-paths? false}))))
 
 (defn- report-outcome!

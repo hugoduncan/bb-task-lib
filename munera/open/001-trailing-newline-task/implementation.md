@@ -33,7 +33,8 @@
     `:error? true`. Step 2.1 needs no reporting change — it only produces the
     outcome data; formatting lives solely in `run` (Step 2.3).
   - DS5: plan.md Slice 2 gained a Step 2.4 section matching steps.md 2.4; the
-    two files now agree on the step set 1.1–1.3, 2.1–2.4.- Plan-review follow-ups DS6–DS8 resolved 2026-12-12 (plan.md + steps.md updated;
+    two files now agree on the step set 1.1–1.3, 2.1–2.4.
+- Plan-review follow-ups DS6–DS8 resolved 2026-12-12 (plan.md + steps.md updated;
   design-steps.md items marked done with rationale):
   - DS6: single exit predicate now stated in plan Step 2.1 and mirrored in
     Steps 2.2/2.3 and steps.md — exit 1 iff `(some :error? outcomes)` or any
@@ -492,3 +493,57 @@
   `sub-agent` workflow failed to compile again (template var "input" without a
   :path); this time `.psi/workflows/sub-agent.edn` was fixed in place (path
   added, reloaded) rather than falling back to another workflow.
+
+- addressed Slice 12 follow-ups (2026-12-13): all 13 items.
+  - 12.1: inner-catch comment trimmed to "read (and unexpected classify)
+    failures for one file" — the walker-level claim predated 6.2's throw/
+    recatch removal.
+  - 12.2: `classify` docstring now says "a NUL byte within the first 8 KiB",
+    decoupled from the private constant name.
+  - 12.3: resolved rather than ruled — `check-files` now de-duplicates by
+    canonicalised path, both for path arguments (keep first spelling) and
+    outcome entries (so a direct file argument already covered by an earlier
+    directory walk is not reported twice); fallback keeps the literal path when
+    canonicalisation fails. New test "overlapping explicit path arguments are
+    scanned once" pins it.
+  - 12.4: verified empirically (bb 1.13.231, macOS) — `walk-file-tree` with
+    `:follow-links true` silently skips symlinked directories without visiting
+    them or looping; a self-referential dir symlink produced zero visits and a
+    clean exit, no unbounded recursion (babashka.fs descends links as non-
+    followed entries here). Recorded as an untested-glue ruling matching 7.4:
+    behaviour is babashka.fs-internal and not required by any requirement;
+    `:follow-links` retained per design's explicit symlink-dir descent intent.
+  - 12.5: block renamed to "empty and CRLF inputs are returned unchanged" — a
+    binary fixture at the pure layer would only re-prove `classify`'s contract,
+    already pinned there.
+  - 12.6: post-fix rescan appended to the fix-mode integration test; empty
+    outcomes on re-run now enforced end-to-end.
+  - 12.7: duplicate zero-initialisation comment removed from the 8192-boundary
+    test (kept in the first NUL-window test).
+  - 12.8: step 2.2 wording amended to the C9 behaviour.
+  - 12.9: orphan "5.7 satisfied by…" prose deleted (superseded by 6.1's record).
+  - 12.10: plan.md Step 2.4 coordinates updated to `io.github.cognitect-labs/
+    test-runner {:git/tag "v0.5.1" :git/sha "dfb30dd"}` (matching the committed
+    alias); steps.md 2.4 text notes the substitution.
+  - 12.11: missing newline inserted before the "- Plan-review follow-ups
+    DS6–DS8" bullet.
+  - 12.12: steps.md slices reordered to read 1, 2, 3, … (Slice 3's items moved
+    above Slice 4's; step 2.4 returned to its Slice 2 position). No content
+    changes beyond the reordering.
+  - 12.13: design.md gained a "Superseded wording notes" section recording the
+    `fs/read-all-bytes` mechanism substitution (8.3 ruling), the single-space
+    report format (plan Step 2.3 authority), and keyword-vs-map statuses.
+- Step 2.4 completed — root cause of the long-standing failure was a typo, not
+  alias merging: project `deps.edn` contained the bare symbol `aliases` where
+  `:aliases` belonged, so the whole aliases map (including `:test`) was an inert
+  literal key and every alias invocation silently opened a REPL. One-character
+  fix; `clojure -M:test` now runs the suite (5 tests, 64 assertions) and exits
+  non-zero on failure (verified with a deliberately failing probe test). The
+  earlier "self-referential local-root dep drops git extra-deps" diagnosis is
+  corrected: with `:aliases` intact the local-root dep coexists with the
+  test-runner git dep fine. The prior diagnostic entries above stand as history.
+- Review of this pass's changes (review-code-implementation / review-test-
+  implementation skills): lint clean, cljfmt clean, suite green via both `bb
+  test` and `clojure -M:test`; dedup loops are single-responsibility with
+  canonicalisation failures falling back safely; tests follow the file's
+  arrange–act–assert idiom and assert observable outcomes only.

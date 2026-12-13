@@ -234,3 +234,19 @@ Step 2.1 (DS9c).
 - How the test suite is invoked in this repo (no existing test task or runner).
   This affects only the plan's verification step, not the design; assuming
   `clojure.test` run via bb/CLI is acceptable for now.
+
+## Superseded wording notes
+
+Recorded so stale passages above need not be re-derived against the code:
+
+- The memory-profile paragraph says files are read whole (`slurp` into byte
+  array); the implementation reads whole bytes via `babashka.fs/read-all-bytes`
+  (whole-file reads remain as designed; only the named mechanism differs — see
+  steps.md 8.3's performance ruling).
+- The Reporting block's column-aligned example differs from the actual output,
+  which uses single-space separators pinned in plan Step 2.3 and implemented in
+  `run`; plan Step 2.1's sole-authority declaration (DS11) covers reporting
+  formats as well as walker mechanics.
+- The Core abstraction sketch shows status maps (`{:ok}` etc.); the
+  implementation returns bare keywords (`:ok` etc.) — same supersession pattern
+  as the map-literal environment finding recorded in implementation.md.
