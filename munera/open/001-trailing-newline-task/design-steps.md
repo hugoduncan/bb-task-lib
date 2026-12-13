@@ -110,7 +110,9 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
       *Resolved 2026-12-12: chose `:main-opts ["-m" "cognitect.test-runner"]`
       with `:extra-deps {com.cognitect/test-runner {:git/sha
       "f7ef16dc3b8332bc02ae094745e0ec8ee363c02d"}}`, recording the exact
-      invocation in plan Step 2.4. Note: user-level `~/.clojure/deps.edn`
+      invocation in plan Step 2.4 [coordinates substituted per 12.10: the
+      committed alias uses `io.github.cognitect-labs/test-runner {:git/tag
+      "v0.5.1" :git/sha "dfb30dd"}`]. Note: user-level `~/.clojure/deps.edn`
       already defines a bare `:test` alias (`{:extra-paths ["test"]}`); a
       project-level alias of the same name wins via normal alias merging, but
       the project alias must declare `:main-opts`/`:extra-deps` itself. Also
@@ -267,7 +269,10 @@ an actionable finding not already captured in design.md / plan.md / steps.md.
         symlinked dir — the link arrives at `:visit-file` with
         `(fs/regular-file?) false`, so default behaviour silently drops it.
         Decision: pass **`:follow-links true`** (verified: walker then treats
-        it as a dir and descends), keeping file symlinks handled by the
+        it as a dir and descends) [amended by 13.3 — re-verified in this
+        environment the descent claim is wrong; the link entry itself reaches
+        the hook and is skipped; flag retained as harmless, see
+        implementation.md], keeping file symlinks handled by the
         regular-file filter/read-through semantics per design File discovery.
         Dangling symlinked dirs cannot reach `fs/exists?`-style handling of a
         *directory* target; an explicit-path dangling link is instead caught by

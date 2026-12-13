@@ -122,8 +122,7 @@
 
 (defn- visit-file!
   "Process one regular file: skip if already seen (by canonical key), else
-  classify/fix and conj any outcome. Read (and unexpected classify) failures
-  for this file become an error outcome."
+  classify/fix and conj any outcome."
   [f outcomes seen-files fix?]
   (let [file-path (str f)
         key       (canonical-key file-path)]
@@ -133,7 +132,7 @@
         (when-let [outcome (process-file! f fix?)]
           (vswap! outcomes conj outcome))
         (catch Exception e
-          ;; read (and unexpected classify) failures for this file
+          ;; read (and unexpected classify) failures become an error outcome
           (vswap! outcomes conj {:path file-path :status nil :error? true
                                  :message (ex-message e)}))))))
 
@@ -170,10 +169,8 @@
   (let [effective-paths (if defaults?
                           (filterv #(fs/exists? %) paths)
                           paths)
-        ;; canonical-form dedup: keep the first spelling of each path, so
-        ;; overlapping arguments read each file at most once. Paths that fail
-        ;; to canonicalise are always kept. The seen set is loop-local: this
-        ;; runs synchronously before any walking begins.
+        ;; canonical-form dedup: keep the first spelling of each path; paths
+        ;; that fail to canonicalise are always kept.
         effective-paths (loop [[p & more] effective-paths kept #{} acc []]
                           (if p
                             (let [k (canonical-key p)]
@@ -187,8 +184,6 @@
             seen-files (volatile! #{})]
         (doseq [path-arg effective-paths]
           (walk-one-path! path-arg outcomes seen-files fix))
-        ;; Files are visited once across all arguments via the shared
-        ;; seen-files set.
         {:outcomes (sort-by :path @outcomes)
          :no-paths? false}))))
 

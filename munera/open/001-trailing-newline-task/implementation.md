@@ -630,3 +630,25 @@
   no blocking findings; all prior slice items verified satisfied. Added 5
   follow-up steps to steps.md (Slice 15). Non-compliance: none — all three
   facets ran via the sub-agent workflow in sync mode as instructed.
+
+- addressed Slice 15 follow-ups (2026-12-13): all 5 items.
+  - 15.1: removed the duplicated read-failure-become-error-outcome claim from
+    `visit-file!` — kept in the catch-body comment, dropped from the docstring.
+  - 15.2: deleted the "Files are visited once across all arguments" comment
+    before the return and condensed the dedup-loop comment to two lines; both
+    claims live in the `check-files`/`walk-one-path!` docstrings already.
+  - 15.3: deleted the "adjacent violators both reported" test block — strictly
+    weaker than "check mode reports violating files" (same statuses, ordering
+    and recursion coverage; its own comment conceded no extra obligation).
+  - 15.4: annotated the disproven `:follow-links` rationale in plan.md Step 2.1
+    and design-steps.md DS13 with "[amended by 13.3 …]" markers pointing at
+    implementation.md's corrected record.
+  - 15.5: annotated design-steps.md DS8's stale `com.cognitect/test-runner`
+    coordinates with a pointer to the 12.10 substitution; inserted the missing
+    blank line before the Slice 10 heading in steps.md.
+  - Repair note: while removing the 15.3 test block, discovered (and fixed) two
+    pre-existing unbalanced parens in `trailing_newline_test.clj` (the fix-mode
+    rescan and check-mode assertion forms each lacked one closing paren from
+    earlier slice edits — HEAD did not parse). `cljfmt fix` then re-indented the
+    de-nested fix-mode block accordingly. Suite green via `bb test` (5 tests, 52
+    assertions); clj-kondo and cljfmt clean.

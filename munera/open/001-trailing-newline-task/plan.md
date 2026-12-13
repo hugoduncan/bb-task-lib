@@ -125,7 +125,9 @@ codes" paragraph — design-steps DS11).
   nothing offending; printing "No paths to check." and exiting 0 keys off
   `:no-paths?` in `run` (`file-lengths` precedent, DS7/DS13/DS17).
 - Walk: `babashka.fs/walk-file-tree` per path argument with **`:follow-links
-  true`** (so symlinked directories are descended, not silently dropped — DS13)
+  true`** (so symlinked directories are descended, not silently dropped — DS13;
+  [amended by 13.3 — re-verified in this environment the flag never achieves
+  dir-symlink descent; retained as harmless, see implementation.md])
   and a 2-arg `:visit-file` hook collecting files where `(fs/regular-file? f)`
   is true. Verified on bb 1.13.231: the visitor keys are `:pre-visit-dir`,
   `:post-visit-dir`, `:visit-file`, `:visit-file-failed`; **every hook takes two
