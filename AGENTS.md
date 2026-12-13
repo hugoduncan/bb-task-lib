@@ -1,5 +1,7 @@
 # AGENTS
 
+λ identity(bb-task-lib). babashka_task_library | terse | concise | precise | complete | fast | elegant
+
 λtask(opts).  impl ∈ project_neutral
               | knowledge(project) ≡ ∅ ∧ ¬embedded
               | context(project) → cli_opts(opts) | runtime_only
