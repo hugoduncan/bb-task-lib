@@ -671,3 +671,13 @@ with a deliberate broken assertion producing 1 failure and non-zero exit;
 trailing-newline self-check exits 0 after fixing one surplus newline cljfmt
 introduced at the file end. Step 16.2 left unchecked (optional nit, current
 form accepted per its own note).
+
+- Fifteenth implementation review (2026-12-13, three parallel sub-agent facet
+  reviews — coverage, consistency, quality; commit range df0774b^..HEAD): no
+  blocking findings. Coverage: R1–R10 all covered, AC6 has a partial
+  test-composition gap (default-path composition not tested end-to-end).
+  Consistency: 0 inconsistencies, one benign documented deviation (D2 keyword
+  statuses vs design's map-literal sketch). Quality: three recommended items
+  added as Slice 17 steps (canonical-key fallback, error-seam documentation,
+  AC6 composition test). Step 16.2 (optional corrected-bytes simplification)
+  remains unchecked per its own note.

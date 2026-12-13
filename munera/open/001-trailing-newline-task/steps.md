@@ -540,3 +540,25 @@
       `:needs-append`/`:needs-trim` branches are identical calls to
       `new-with-trailing-newline`; could collapse via an if on
       `(#{:needs-append :needs-trim} status)`. Current form is acceptable.
+
+## Slice 17 — Fifteenth implementation-review follow-ups (2026-12-13)
+
+- [ ] **17.1** Tighten `canonical-key` fallback so dedup does not weaken
+      silently when canonicalisation fails: the current fallback keys on the
+      literal string, so two spellings of an unnormalisable path (`./a/../f`
+      vs `f`) are processed twice; the comment "paths that fail to
+      canonicalise are always kept" misdescribes this. Prefer `(fs/abs-path
+      p)` as fallback (succeeds far more often than `canonicalize`), or
+      correct the comment to state the per-spelling keying honestly.
+- [ ] **17.2** Name the two-tier error-handling seam at each catch site:
+      `process-file!` catches write failures (keeping pre-repair status) while
+      read/classify failures propagate to `visit-file!`'s catch. Add a
+      one-line comment in `check-files`/`visit-file!` naming the split
+      ("process-file! owns write errors; visit-file! owns discovery/read
+      errors") so the boundary is locally comprehensible without restructuring.
+- [ ] **17.3** Close the AC6 test-composition gap: with no path arguments, only
+      files under `src/` and `test/` are considered — the default-path value is
+      pinned at the `parse-opts` level and missing-dir filtering is tested, but
+      the composition "no args ⇒ only src/ + test/ scanned" is not exercised
+      end-to-end through `check-files` with an actual fixture. Add one case
+      (or record an explicit untested-glue ruling per DS20-style rationale).
