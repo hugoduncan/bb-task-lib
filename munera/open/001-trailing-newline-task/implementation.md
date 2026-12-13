@@ -703,3 +703,12 @@ Also applied optional 16.2: collapsed `corrected-bytes`' case into an if on
 
 Suite green via `bb test` (6 tests, 65 assertions); clj-kondo and cljfmt
 clean; `bb trailing-newline` self-check exits 0.
+
+- Sixteenth implementation review (2026-12-13, three parallel sub-agent facet
+  reviews — source code, tests, coverage/artifacts; commit range df0774b^..HEAD):
+  no blocking findings. Coverage R1–R10 verified complete and consistent with
+  code; Slice 17 claims confirmed against landed code (including the
+  `abs-path`→`normalize` deviation); suite green (`bb test`, 6 tests, 65
+  assertions); clj-kondo/cljfmt clean. Added 4 follow-up steps to steps.md
+  (Slice 18). Non-compliance: none — all three facets ran via sub-agent
+  workflows in sync mode as instructed.

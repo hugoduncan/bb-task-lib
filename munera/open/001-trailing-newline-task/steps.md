@@ -562,3 +562,37 @@
       the composition "no args ⇒ only src/ + test/ scanned" is not exercised
       end-to-end through `check-files` with an actual fixture. Add one case
       (or record an explicit untested-glue ruling per DS20-style rationale).
+
+## Slice 18 — Sixteenth implementation-review follow-ups (2026-12-13)
+
+- [ ] **18.1** Stringify the missing-path outcome's `:path` in
+      `walk-one-path!` (`trailing_newline.clj` ~lines 141/162): the error
+      entry stores the raw `path-arg` while every other outcome stores
+      `(str f)`. Safe from the CLI (all strings), but a programmatic caller
+      passing `java.nio.file.Path` args mixes types into `sort-by :path`
+      (Path vs String → IllegalArgumentException). Wrap both
+      outcome-construction sites in `(str path-arg)`, or document that path
+      arguments must be strings.
+
+- [ ] **18.2** Tidy `canonical-key`'s type story (`trailing_newline.clj`
+      ~lines 127–131): the catch fallback is effectively dead on POSIX —
+      `fs/canonicalize` does not throw for nonexistent paths (verified with
+      this bb) — and the two branches return different types (`java.nio.file.Path`
+      vs `String`). Either drop the try/catch and return `(str (fs/canonicalize
+      p))`, or keep it as explicit defensive coding with a comment stating that
+      canonicalise-on-POSIX practically never throws.
+
+- [ ] **18.3** Assert full paths in the fix-mode test (~lines 193–195):
+      `trailing_newline_test.clj`'s "fix mode repairs files…" block projects
+      paths through `(fs/file-name …)` while every other check-files test pins
+      full paths precisely to catch wrong-directory-prefix regressions. This is
+      the sole remaining filename-only assertion; pin `(str dir-str "/fix1.txt")`
+      directly.
+
+- [ ] **18.4** Merge `defaults-composition-test` (~lines 271–288) into
+      `check-files-test`: it largely duplicates "defaults mode reports offenders
+      under an existing default dir" (same fixture shape, only difference is
+      both dirs exist vs. one missing) and breaks the file's otherwise strict
+      `<function>-test` naming convention. Fold it in as one extra case rather
+      than a standalone deftest. Marginal — apply only if it improves local
+      comprehension.
