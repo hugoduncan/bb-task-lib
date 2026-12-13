@@ -308,3 +308,15 @@
       `status` must be the result of `classify` on those same bytes (all
       in-repo callers already pair them correctly; document only, no validation
       code).
+## Slice 10 — Eighth implementation-review follow-ups (2026-12-13)
+
+- [ ] **10.1** Rename the high-byte fixture bindings `e-hi`/`e-lo` in
+      `classify-test` to clearer hex-named values (e.g. `c3`/`a9`) and unify the
+      "é"/"e-acute" naming across the surrounding comments, which currently mix
+      both names for the same UTF-8 pair 0xC3 0xA9.
+
+- [ ] **10.2** Deduplicate the verbatim repeated comment "A nested file pins
+      recursive walker descent" in `check-files-test`'s "check mode reports
+      violating files" block, and soften the assertion comment's claim that the
+      pinned `false nil` rows prove the ":message non-nil exactly when
+      :error? true" invariant — they demonstrate only the two offender rows.

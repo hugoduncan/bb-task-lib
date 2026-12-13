@@ -458,3 +458,9 @@
   that `status` must come from `classify` on the same bytes. Review: clj-kondo,
   cljfmt clean; suite green (5 tests, 62 assertions) via the interim bb
   invocation (step 2.4 alias still pending).
+
+- Eighth implementation review (2026-12-13, three parallel facet reviews —
+  coverage, code quality, tests; commit range df0774b^..0c7e8d5): all facets
+  passed. Added 2 follow-up steps to steps.md (Slice 10). Non-compliance with
+  orchestration instructions: the two initial async delegate runs never became
+  retrievable via list-runs, so all three facets were re-run in sync mode.
