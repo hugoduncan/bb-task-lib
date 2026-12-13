@@ -452,3 +452,40 @@
       cognitect/test-runner" — the committed dep is
       `io.github.cognitect-labs/test-runner` (the 12.10 substitution). Update
       the doc string for consistency.
+
+## Slice 14 — Twelfth implementation-review follow-ups (2026-12-13)
+
+- [ ] **14.1** Flatten `walk-one-path!`'s visitor nesting: the `:visit-file`
+      body is now `when → let → when-not → try/catch` (four flow-control
+      levels wrapping one computation, lines to ~99 chars). Extract a private
+      `visit-file! [f outcomes seen-files fix?]`; the hook becomes
+      `(fn [f _attrs] (when (fs/regular-file? f) (visit-file! f outcomes
+      seen-files fix?)) :continue)`. Same behaviour, one level shallower.
+- [ ] **14.2** Remove redundant mutable state in `check-files`: the
+      path-argument dedup's `seen` volatile is owned exclusively by one
+      synchronous `loop`; thread it as a plain loop accumulator (volatile only
+      where shared across boundaries). Optional per 14.3 — if the arg-level
+      dedup is deleted instead, this dissolves.
+- [ ] **14.3** Delete the path-argument canonical-dedup loop in `check-files`
+      (or pin it): a mutation probe shows deleting it leaves the suite green,
+      and per-file `seen-files` already subsumes its observable behaviour for
+      `[dir dir]`, `[dir dir/x]`, etc. This is the "pick one, not both"
+      situation step 13.2 itself invoked about outcome-vs-file dedup — no
+      clean public-API test can pin it, which argues for deletion; if kept,
+      record why in implementation.md. Relatedly: `(distinct paths)` in
+      `parse-opts` is now subsumed by canonical-form dedup — drop it or add a
+      one-line retention note.
+- [ ] **14.4** Record two test-facet rulings in implementation.md (no code/
+      test change): (a) 13.1's "scanned once" test pins *report-once* only —
+      read-once is verified by manual probe and is not pinnable through
+      `check-files`' contract without an interaction spy (testing-without-mocks
+      discourages it); (b) fix-mode content assertions use plain `slurp`, fine
+      while all fixtures are ASCII — future non-ASCII fixtures must pass an
+      explicit charset.
+- [ ] **14.5** Doc nits in implementation.md: (a) the "addressed Slice 13
+      follow-ups" entry is dated "(2026-12-12)" — should be 2026-12-13 (slice
+      header, steps heading and commit 4a13355 all say Dec 13); (b) the 6.1
+      entry still says "step 2.4 remains unchecked due to the self-referential
+      local-root dep resolution quirk" — add a bracketed amendment "[superseded
+      by the Slice 12 entry: root cause was an `:aliases` typo; step 2.4 now
+      complete]" matching the file's existing amendment idiom.

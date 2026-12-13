@@ -594,3 +594,8 @@
     bounds; no test changes needed (no new behaviour beyond 13.1's existing
     pinning). Suite green via `clojure -M:test` (5 tests, 64 assertions);
     `bb trailing-newline --fix` exits 0.
+- Twelfth implementation review (2026-12-13, three parallel sub-agent facet
+  reviews — source code, tests, artifacts; commit range df0774b..4a13355): no
+  blocking findings; all Slice 12/13 items verified satisfied. Added 5
+  follow-up steps to steps.md (Slice 14): visitor nesting, redundant arg-level
+  dedup loop + parse-opts distinct, two test rulings to record, two doc nits.
