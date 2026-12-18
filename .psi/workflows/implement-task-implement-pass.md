@@ -7,7 +7,6 @@ tools:
   - edit
   - write
   - edit-clj
-  - delegate
 skills:
   - work-independently
   - clojure-coding-standards
@@ -17,27 +16,23 @@ skills:
   - test-shaper
 advertise: false
 ---
-Implement the specific Munera task described by {{input}}.
-Work independently.
-Also apply `clojure-coding-standards`, `implement-code` and `testing-without-mocks` as relevant.
-Use sub-agents when useful to reduce context consumption.
+Implement the specific Munera task described by {{input}}. Work independently. Also apply `clojure-coding-standards`, `implement-code` and `testing-without-mocks` as relevant.
+
+Use the actor-step context to identify the specific task and, when present, the associated `munera_task_path`, `worktree_path`, PR metadata, and other handoff data. Focus only on that task.
 
 Required procedure:
-- Identify the next concrete implementation slice for the task based on `steps.md`.
-  Focus on only the identified slice.
-  Use the task requirements, design, and plan to clarify the identified slice.
-- Execute the identified slice .
-- Keep design, plan, and steps synchronized with what you learned and changed.
-- Use a sub-agent to add the unit tests for the slice.
-- Add or refine acceptance tests unblocked by the slice, as required by the slice design,
+- Execute the next concrete implementation slice for the task based on `steps.md`.
+  Use the task requirements, design, and plan to clarify the step.
+-  Keep design, plan, and steps synchronized with what you learned and changed.
+- Add unit tests.
+- Add or refine acceptance tests unblocked by the task, as required by the task design,
   where needed to meet acceptance criteria.
   Testing depth must be consistent with project maturity.
 - Run relevant verification for the affected area.
-- Use sub-agents to review the changes made, passing a list of changes to each:
-   -  Review new/changed code with the review-code-implementation skill.
-   -  Review new/changed tests with the review-test-implementation skill.
+- Review the changes made.
+  Review new/changed code with the review-code-implementation skill.
+  Review new/changed tests with the review-test-implementation skill.
   Fix any issues identified.
-- ensure linting and formatting checks pass
 
 - Mark completed checklist items done in `steps.md`; add new implementation follow-up items when discovered.
 - update implementation.md as needed.

@@ -11,7 +11,7 @@ advertise: false
           :thinking-level :high
           :contributions [{:type :template
                            :text "{{input}}"
-                           :vars {"input" {:from :workflow-input}}}]}]}
+                           :vars {"input" {:from :workflow-input :path [:input]}}}]}]}
 
 You are the intent-creation phase of a GitHub issue workflow.
 

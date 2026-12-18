@@ -6,7 +6,6 @@ tools:
   - bash
   - edit
   - write
-  - delegate
 skills:
   - work-independently
   - design-task
@@ -19,7 +18,7 @@ Required procedure:
 1. Read the task requirements to understand the intent, scope, approach, and acceptance criteria.
 2. Create or update the task design
 3. Review the task design
-5. Commit the task design
+4. Commit the task design
 8. Summarize what was created or updated, and any open questions.
 
 Output a terse, precise summary including:
