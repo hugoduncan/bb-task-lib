@@ -238,3 +238,7 @@ TS-1 excluded (re-raises closed TTR-2), CS-A1 excluded (reverses accepted
 design decision — needs human), CS-M1 and `!`/test-d naming excluded
 (Mechanical never authorises). Verification: `bb test` 127 assertions green;
 `bb cljfmt check`, `bb clj-kondo` clean. No obstacles.
+
+## Outcome (2026-12-18)
+
+Completed: shared `default-paths/resolve-paths` helper adopted by cljfmt, clj-kondo, file-lengths and trailing-newline; `(run {:default-paths [...]})` from bb.edn; `--src`/`--test` removed; explicit paths never filtered. Implementation review complete. Accepted gaps: no testing via `run` (System/exit); file-lengths silent pass on a missing explicit path.
