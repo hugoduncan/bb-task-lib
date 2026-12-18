@@ -33,7 +33,8 @@ and exits 0 — a CI gate passes having checked nothing.
   otherwise behaves as today (same default paths, messages, exit codes).
 - **Project-neutral** (AGENTS.md): defaults are sensible and overridable,
   never required.
-- Helper lives in `src/hugoduncan/bb_task_lib/` as a pure function namespace.
+- Helper lives in `src/hugoduncan/bb_task_lib/`; it does not print or exit,
+  and its only side effect is checking whether paths exist.
 - Small change: one intent (default-path resolution); argument parsing in
   general is out of scope.
 
@@ -63,9 +64,11 @@ and exits 0 — a CI gate passes having checked nothing.
   _(user, 2026-12-18; requirements-questions.md)_
 - **R5** — No task filters explicit paths: `cljfmt`, `clj-kondo` and
   `file-lengths` stop dropping missing explicit paths and pass them to the
-  underlying tool/walk, which reports the error. Intentional user-visible
+  underlying tool/walk, which decides the outcome. Intentional user-visible
   change, making all four tasks consistent with `trailing-newline`.
-  _(user, 2026-12-18; requirements-questions.md)_
+  For `file-lengths`, the existing `find` handling is kept: a missing
+  explicit path yields no output and exit 0 (still a silent pass; out of
+  scope). _(user, 2026-12-18; requirements-questions.md)_
 - **R6** — Each task keeps its own "No paths to …" wording.
   _(user, 2026-12-18)_
 - **R7** — `cljfmt`, `clj-kondo`, `file-lengths` and `trailing-newline` all
@@ -100,7 +103,8 @@ Per task — each of `cljfmt`, `clj-kondo`, `file-lengths`,
 
 Out of scope: a general shared CLI parser; changing default values; the
 vale task itself (task 002); the exit behaviour of each tool when given a
-missing path (whatever the tool does).
+missing path (whatever the tool does), including `file-lengths`' silent
+pass via `find`.
 
 ## Notes
 
