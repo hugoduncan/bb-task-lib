@@ -62,10 +62,10 @@
 - [x] **TS-1** deduplicate seam-test blocks and trim redundant helper-test
       blocks: added shared `seam-test-utils/resolve-paths-contract-test!`
       invoked once per task with each task's `@#'ns/fn` seam; AC4 repo-root
-      assertion shape preserved verbatim; removed three redundant
-      default_paths_test blocks: AC1 restatements removed ("explicit empty seq
-      falls through", "mixed defaults"); "order preserved" kept (distinct
-      obligation). Verified: `bb test` green with equal behavioural coverage.
+      assertion shape preserved verbatim; default_paths_test: AC1
+      restatement "explicit empty seq falls through" removed; "mixed
+      defaults" kept (default order preserved with several survivors) and
+      "order preserved" kept (distinct obligations). Verified: `bb test` green with equal behavioural coverage.
 - [x] **TS-2** make AC3 helper test deterministic: missing names now built
       as non-existent siblings inside a `fs/with-temp-dir`. Verified:
       `bb test` green; assertion unchanged in substance.

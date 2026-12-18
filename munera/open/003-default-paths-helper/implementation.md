@@ -185,11 +185,11 @@ Total test coverage: 10 tests, 135 assertions, 0 failures, 0 errors.
   `test/.../seam_test_utils.clj` (`resolve-paths-contract-test!`), invoked
   once per task with each task's `@#'ns/fn` seam; user-ratified AC4 repo-root
   assertion shape preserved verbatim (including its comment); cljfmt/clj-kondo
-  keep their local AC7 and parse-opts tests. Three redundant default_paths
-  blocks: removed "explicit empty seq falls through" (AC1 restatement) and
-  "mixed defaults - some exist, some missing" (AC1 restatement with extra
-  missing paths); kept "order preserved for explicit paths" and "vector
-  explicit paths are returned as vector" as distinct obligations. Verified:
+  keep their local AC7 and parse-opts tests. default_paths blocks: removed
+  "explicit empty seq falls through" (AC1 restatement); kept "mixed defaults
+  - some exist, some missing" (distinct obligation: filtering preserves
+  default order with several survivors), "order preserved for explicit
+  paths" and "vector explicit paths are returned as vector". Verified:
   `bb test` green (11 tests / 127 assertions, less code, same contract).
 - Fixed [TS-2] (Advisory): AC3 test now builds `"nonexistent1"/"nonexistent2"`
   as non-existent siblings inside a `fs/with-temp-dir`, removing the only
