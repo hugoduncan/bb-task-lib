@@ -4,7 +4,7 @@
 
 Two mechanisms, both small:
 
-1. **One pure helper function** in a new namespace
+1. **One helper function** in a new namespace
    `hugoduncan.bb-task-lib.default-paths`: resolves effective paths from
    explicit (positional) paths and default paths. It is the single owner of
    the "explicit override, defaults filtered by existence" convention (R1).
