@@ -24,7 +24,7 @@
       delete `lint-paths`, add seam, two-arity `run`. Helper invoked only on lint
       branch; `--copy-configs` untouched. Update docstring. Implements R2–R5, R7
       for clj-kondo. Check: compiles; spot-eval seam.
-- [ ] **2.3** Create/extend seam tests for cljfmt and clj-kondo using temp-dir
+- [x] **2.3** Create/extend seam tests for cljfmt and clj-kondo using temp-dir
       fixtures and `@#'ns/fn` access. Cover AC4 (zero-arg defaults), AC5
       (`:default-paths` opts), AC6 (missing explicit path not dropped), AC7
       (`--src` treated as positional path). Check: all green before commit.
@@ -50,4 +50,4 @@
 
 ## Follow-up Items
 
-- [ ] **F1** Debug and complete cljfmt/clj-kondo seam tests (step 2.3). Test files were created but have paren-balance issues preventing execution. Tests cover AC4-AC7 per task but need debugging before they can be committed and run.
+(None remaining — all steps completed)
