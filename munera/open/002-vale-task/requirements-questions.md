@@ -1,0 +1,2 @@
+- [x] REQUIREMENTS_QUESTION: When the configured command cannot be started at all (e.g. `vale` is not on PATH with the default `["vale"]`), there is no Vale exit code for R3 to propagate, R4 covers only Vale failing at runtime, and Scope excludes only installing Vale and missing Vale inside a wrapper (E12). Should the task (a) print a clear "Vale could not be run / not found" message and exit non-zero, or (b) leave the launch error unhandled (babashka's exception and exit)?
+  Answer: (a) — print a clear error message and exit non-zero. _(user, 2026-12-18)_
