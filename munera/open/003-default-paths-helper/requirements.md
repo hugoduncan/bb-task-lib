@@ -57,7 +57,10 @@ and exits 0 — a CI gate passes having checked nothing.
 - **R4** — `--src` / `--test` are removed from `cljfmt` and `clj-kondo`;
   users pass `src` / `test` as literal positional paths instead
   (`bb cljfmt check src`). Intentional user-visible change; docstrings
-  updated. _(user, 2026-12-18)_
+  updated. A removed `--src` / `--test` gets no special handling: like any
+  other unrecognised argument it is passed through as a positional path
+  (unfiltered, per R5), and the outcome is left to the tool.
+  _(user, 2026-12-18; requirements-questions.md)_
 - **R5** — No task filters explicit paths: `cljfmt`, `clj-kondo` and
   `file-lengths` stop dropping missing explicit paths and pass them to the
   underlying tool/walk, which reports the error. Intentional user-visible
@@ -90,7 +93,8 @@ Per task — each of `cljfmt`, `clj-kondo`, `file-lengths`,
   to the tool/walk, not dropped, and the run does not report
   "No paths to …".
 - **AC7** — (`cljfmt`, `clj-kondo` only) `--src` / `--test` are not
-  recognised as options; `bb cljfmt check src` operates on `src` only.
+  recognised as options; `bb cljfmt check src` operates on `src` only;
+  `bb cljfmt check --src` passes `--src` to the tool as a positional path.
 
 ## Scope
 
