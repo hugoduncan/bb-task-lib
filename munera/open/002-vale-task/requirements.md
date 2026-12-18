@@ -3,67 +3,77 @@
 ## Purpose
 
 Provide a project-neutral `vale` bb task that checks prose with
-[Vale](https://vale.sh) and fails when Vale reports errors, so any project
-using the library gets a prose-lint gate alongside `clj-kondo`, `cljfmt`, etc.
+[Vale](https://vale.sh), so any project using the library gets a prose-lint
+gate alongside `clj-kondo`, `cljfmt`, etc. The task is a thin wrapper: Vale
+and its `.vale.ini` own file selection, filtering, alert levels and output.
 
 ## Source
 
 Derived from the `vale` task in
 `~/projects/hugoduncan/arch-book/arch-book-master/bb.edn`
-(implementation `dev/book/vale.clj`). That version:
-
-- runs `bundle exec vale <paths>` (bundler supplies asciidoctor for AsciiDoc);
-- ensures gems are installed first (`book.build/ensure-gems`);
-- checks one chapter by slug, or all `book/**.adoc` except `notes.adoc`;
-- relies on Vale reading `.vale.ini`;
-- throws (non-zero exit) when Vale exits non-zero.
-
+(implementation `dev/book/vale.clj`), which runs `bundle exec vale` on one
+chapter or all `book/**.adoc` except `notes.adoc`, and fails on Vale errors.
 The book-specific parts (chapter slugs, `book/` dir, `notes.adoc` exclusion,
-bundler/gems) are project knowledge and must not be embedded here.
+bundler/gems) are project knowledge and are not embedded here.
 
 ## Constraints
 
 - **Task shape**: registered in `bb.edn` as `vale` with `:doc`, `:requires`,
   `:task`, matching existing tasks.
 - **Project-neutral** (AGENTS.md): code in `src/hugoduncan/bb_task_lib/vale.clj`
-  with a `run` entry; project context comes only from CLI opts.
-- **Defaults sensible, not required**: runs with no args in a typical project.
-- Vale configuration stays in the project's `.vale.ini`; the task does not
-  duplicate Vale's own config.
+  with a `run` entry; project context comes only from args/opts.
+- **Vale is authoritative**: the task does not duplicate Vale config or
+  behaviour (globs, extensions, alert levels, output formats).
 
 ## Requirements
 
-- **R1** — Runs `vale` on the given paths; exits non-zero when Vale exits
-  non-zero, zero otherwise.
-- **R2** — Positional path args select files/dirs to check; with none, a
-  sensible default is used (see A1).
-- **R3** — Opt-in exclusion of files by glob/name (generalises the book's
-  `notes.adoc` exclusion), e.g. `--exclude PATTERN` (repeatable).
-- **R4** — Opt-in command prefix so Vale can run under a wrapper, e.g.
-  `--bundle` (→ `bundle exec vale`) or a general `--cmd` (see A2).
-- **R5** — Missing `vale` executable yields a clear error and non-zero exit.
-- **R6** — `--help` prints usage.
+- **R1** — `bb vale` with no args runs `vale .`; Vale's config (or its
+  built-in defaults when no `.vale.ini` exists) decides which files are
+  checked. _(E1 a, E2, E3)_
+- **R2** — Command-line args (paths and flags, including unknown ones such as
+  `--glob`, `--minAlertLevel`, `--output`) are passed through to Vale
+  unchanged and in order. File exclusion and type filtering are done with
+  Vale's own options. _(E4–E6, E13, E14, E15)_
+- **R3** — The task exits with Vale's exit code. _(E10)_
+- **R4** — When Vale fails at runtime (e.g. bad config, missing style)
+  rather than reporting prose errors, the task prints a message saying that
+  Vale itself failed, distinct from "prose errors found". Which Vale exit
+  codes mean what is to be confirmed against Vale's docs during design.
+  _(E11)_
+- **R5** — `run` accepts an opts map so a project can define its own bb task
+  wrapping Vale (e.g. `bundle exec vale` for AsciiDoc via asciidoctor); the
+  library provides no wrapper flag. The command is given as a vector of
+  strings (no shell-string parsing). _(E7, E9 moot)_
 
 ## Acceptance criteria
 
-- **AC1** — Vale clean on given paths → exit 0.
-- **AC2** — Vale reports an error → exit non-zero.
-- **AC3** — Excluded files are not passed to Vale.
-- **AC4** — Wrapper option produces the expected command line.
-- **AC5** — `vale` absent from PATH → clear message, non-zero exit.
-- **AC6** — Registered in `bb.edn`; `bb vale --help` works.
-
-## Open ambiguities
-
-- **A1** — Default target: let Vale resolve via `.vale.ini` / current dir
-  (`vale .`), or glob default dirs (e.g. `doc/`, `README.md`)?
-- **A2** — Wrapper: dedicated `--bundle` flag vs generic command override?
-  Should the task run `bundle install` (book's `ensure-gems`) or leave that
-  to the project?
-- **A3** — Pass-through of extra Vale flags (e.g. `--minAlertLevel`)?
+- **AC1** — No args → the command run is `vale .`.
+- **AC2** — `bb vale doc/ --minAlertLevel=error --glob='!*notes.adoc'` →
+  Vale receives exactly those args, in order.
+- **AC3** — Vale exits 0 / 1 / other → the task exits with the same code.
+- **AC4** — Vale runtime failure → message distinguishes it from prose
+  errors.
+- **AC5** — `(run {:command ["bundle" "exec" "vale"]})` (or equivalent opts
+  key) runs `bundle exec vale <args>`.
+- **AC6** — Registered in `bb.edn`; `bb tasks` lists `vale` with a doc line.
 
 ## Scope
 
 In scope: task namespace, `bb.edn` registration, tests of command
-construction / file selection / exit handling.
-Out of scope: installing Vale, shipping Vale styles or `.vale.ini`.
+construction, arg pass-through and exit handling.
+
+Out of scope: installing Vale; `bundle install` / gem setup (E8); detecting a
+missing Vale inside a wrapper (E12); file-type filtering (E15); shipping Vale
+styles or `.vale.ini`.
+
+## Resolved decisions (user, 2026-12-18)
+
+E1 a · E2 run with Vale defaults · E3 defer to Vale config · E4–E6 pass
+options to Vale · E7 c · E8 out of scope · E9 moot given E7 c (command is a
+vector) · E10 Vale's exit code · E11 report runtime failure distinctly ·
+E12 out of scope · E13 a · E14 whatever Vale supports · E15 out of scope.
+
+## Open
+
+- Should `--help` show the task's own usage, or pass through to `vale --help`?
+- Name of the opts key for the command (e.g. `:command`).
