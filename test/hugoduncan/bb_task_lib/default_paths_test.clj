@@ -52,8 +52,8 @@
             test-path (str dir-str "/test")
             _         (fs/create-dirs src-path)
             _         (fs/create-dirs test-path)
-            result    (default-paths/resolve-paths [] 
-                                                   [src-path 
+            result    (default-paths/resolve-paths []
+                                                   [src-path
                                                     (str dir-str "/missing1")
                                                     test-path
                                                     (str dir-str "/missing2")])]

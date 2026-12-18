@@ -14,13 +14,13 @@
 
 ## Slice 2 — cljfmt + clj-kondo integration
 
-- [ ] **2.1** Rewire `cljfmt.clj`: remove `--src`/`--test` from `parse-opts`
+- [x] **2.1** Rewire `cljfmt.clj`: remove `--src`/`--test` from `parse-opts`
       and `:src?`/`:test?` keys; delete `format-paths`; add private
       `effective-paths` seam calling `resolve-paths`; change `run` to two arities
       using the seam; update docstring. Preserves "No paths to format." message
       (R6); passes explicit paths unfiltered (R5). Implements R2–R5, R7 for
       cljfmt. Check: compiles; spot-eval seam.
-- [ ] **2.2** Rewire `clj_kondo.clj`: same shape as 2.1 — remove `--src`/`--test`,
+- [x] **2.2** Rewire `clj_kondo.clj`: same shape as 2.1 — remove `--src`/`--test`,
       delete `lint-paths`, add seam, two-arity `run`. Helper invoked only on lint
       branch; `--copy-configs` untouched. Update docstring. Implements R2–R5, R7
       for clj-kondo. Check: compiles; spot-eval seam.
@@ -31,18 +31,18 @@
 
 ## Slice 3 — file-lengths + trailing-newline integration
 
-- [ ] **3.1** Rewire `file_lengths.clj`: simplify `parse-opts` to return explicit
+- [x] **3.1** Rewire `file_lengths.clj`: simplify `parse-opts` to return explicit
       paths only; add `effective-paths` seam; change `run` to two arities; replace
       inline `filterv` with helper call. Preserves existing no-paths message (R6);
       explicit paths reach `find` unfiltered (R5). Implements R2–R3, R5, R7 for
       file-lengths. Check: compiles; spot-eval seam.
-- [ ] **3.2** Rewire `trailing_newline.clj`: simplify `parse-opts` (remove
+- [x] **3.2** Rewire `trailing_newline.clj`: simplify `parse-opts` (remove
       default path injection and `:defaults?` key); update `check-files` to accept
       pre-resolved paths (no inline filter loop, no `:defaults?` branch); add
       `effective-paths` seam; change `run` to two arities. Preserves existing
       no-paths message (R6). Dedup by canonical key stays in walk. Implements
       R2–R3, R5, R7 for trailing-newline. Check: compiles; spot-eval seam.
-- [ ] **3.3** Update existing `trailing_newline_test.clj`: fix tests asserting
+- [x] **3.3** Update existing `trailing_newline_test.clj`: fix tests asserting
       `:defaults? true` from `parse-opts` and tests passing `:defaults?` to
       `check-files`. Add seam tests for file-lengths and trailing-newline covering
       AC4 (zero-arg defaults), AC5 (`:default-paths` opts), AC6 (missing explicit

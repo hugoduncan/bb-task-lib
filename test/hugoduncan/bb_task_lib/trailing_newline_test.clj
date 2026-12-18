@@ -89,29 +89,29 @@
         (is (= once twice) (str "idempotence of " (pr-str s)))))))
 
 (deftest parse-opts-test
-  ;; Parses CLI arguments into fix mode, path list, and defaults flag
-  (testing "no arguments default to check mode over src/ and test/"
-    (is (= {:fix false :paths ["src" "test"] :defaults? true}
+  ;; Parses CLI arguments into fix mode and explicit path list
+  (testing "no arguments default to check mode with no explicit paths"
+    (is (= {:fix false :paths []}
            (@#'trailing-newline/parse-opts []))))
-  (testing "--fix alone keeps the default paths"
-    (is (= {:fix true :paths ["src" "test"] :defaults? true}
+  (testing "--fix alone keeps no explicit paths"
+    (is (= {:fix true :paths []}
            (@#'trailing-newline/parse-opts ["--fix"]))))
   (testing "explicit paths replace the defaults"
-    (is (= {:fix true :paths ["src" "a/b.clj"] :defaults? false}
+    (is (= {:fix true :paths ["src" "a/b.clj"]}
            (@#'trailing-newline/parse-opts ["--fix" "src" "a/b.clj"]))))
   (testing "unknown dash flags are treated as literal paths"
-    (is (= {:fix false :paths ["-x"] :defaults? false}
+    (is (= {:fix false :paths ["-x"]}
            (@#'trailing-newline/parse-opts ["-x"]))))
   (testing "duplicate explicit paths collapse keeping first-given order"
-    (is (= {:fix false :paths ["a/b.clj" "src"] :defaults? false}
+    (is (= {:fix false :paths ["a/b.clj" "src"]}
            (@#'trailing-newline/parse-opts ["a/b.clj" "src" "a/b.clj"])))))
 
 (deftest check-files-test
   ;; Integration tests for the factored seam: walk files, classify, optionally fix
   (testing "all default paths missing yields no-paths? true and empty outcomes"
-    ;; Defaults requested but all filtered away by fs/exists?
+    ;; Pre-resolved with no-paths? true (helper would have filtered these away)
     (let [result (trailing-newline/check-files
-                  {:fix false :paths ["nonexistent1" "nonexistent2"] :defaults? true})]
+                  {:fix false :paths [] :no-paths? true})]
       (is (true? (:no-paths? result)))
       (is (empty? (:outcomes result)))))
 
@@ -123,7 +123,7 @@
       (let [dir-str (str dir)]
         (spit (str dir-str "/bad.txt") "text")
         (let [result   (trailing-newline/check-files
-                        {:fix false :paths [dir-str "nonexistent-dir"] :defaults? true})
+                        {:fix false :paths [dir-str] :no-paths? false})
               outcomes (:outcomes result)]
           (is (false? (:no-paths? result)))
           ;; Full path assertion: ensures directory prefix is correct, not just filename
@@ -141,7 +141,7 @@
             _     (fs/create-dirs test-d)
             _     (spit (str src "/bad.txt") "no newline")
             result (trailing-newline/check-files
-                    {:fix false :paths [src test-d] :defaults? true})]
+                    {:fix false :paths [src test-d] :no-paths? false})]
         (is (false? (:no-paths? result)))
         (is (= [[(str src "/bad.txt") :needs-append]]
                (map (juxt :path :status) (:outcomes result)))))))
@@ -152,7 +152,7 @@
       (let [dir-str (str dir)
             _       (spit (str dir-str "/good.txt") "content\n")
             result  (trailing-newline/check-files
-                     {:fix false :paths [dir-str] :defaults? false})]
+                     {:fix false :paths [dir-str] :no-paths? false})]
         (is (false? (:no-paths? result)))
         (is (empty? (:outcomes result))))))
 
@@ -163,7 +163,7 @@
     (fs/with-temp-dir [dir {}]
       (let [missing-path (str dir "/does-not-exist")
             result       (trailing-newline/check-files
-                          {:fix false :paths [missing-path] :defaults? false})]
+                          {:fix false :paths [missing-path] :no-paths? false})]
         (is (false? (:no-paths? result)))
         (is (= 1 (count (:outcomes result))))
         (let [outcome (first (:outcomes result))]
@@ -182,7 +182,7 @@
             _         (fs/create-dirs (str dir-str "/sub"))
             _         (spit (str dir-str "/sub/bad.txt") "nested no newline\n\n")
             result    (trailing-newline/check-files
-                       {:fix false :paths [dir-str] :defaults? false})
+                       {:fix false :paths [dir-str] :no-paths? false})
             outcomes  (:outcomes result)]
         ;; Exact sorted path→status vector with full paths; the :error? false
         ;; and :message nil rows shown here are pinned for these two offender
@@ -198,7 +198,7 @@
             _             (spit (str dir-str "/fix1.txt") "text")
             _             (spit (str dir-str "/fix2.txt") "text\n\n")
             result        (trailing-newline/check-files
-                           {:fix true :paths [dir-str] :defaults? false})
+                           {:fix true :paths [dir-str] :no-paths? false})
             outcomes      (:outcomes result)
             content1      (slurp (str dir-str "/fix1.txt"))
             content2      (slurp (str dir-str "/fix2.txt"))]
@@ -211,7 +211,7 @@
                (map (juxt :path :status) outcomes)))
         ;; Post-fix rescan: a fix pass that left files re-offending fails here
         (is (empty? (:outcomes (trailing-newline/check-files
-                                {:fix true :paths [dir-str] :defaults? false})))))))
+                                {:fix true :paths [dir-str] :no-paths? false})))))))
 
   (testing "binary, empty, and ok files: absent from outcomes and unchanged in fix mode"
     ;; One shared fixture for both obligations: only interesting entries
@@ -227,11 +227,11 @@
             _          (fs/write-bytes bin-file (byte-array [65 0 66]))]
         (testing "absent from outcomes in check mode"
           (let [result (trailing-newline/check-files
-                        {:fix false :paths [dir-str] :defaults? false})]
+                        {:fix false :paths [dir-str] :no-paths? false})]
             (is (empty? (:outcomes result)))))
         (testing "unchanged in fix mode"
           (let [result (trailing-newline/check-files
-                        {:fix true :paths [dir-str] :defaults? false})]
+                        {:fix true :paths [dir-str] :no-paths? false})]
             (is (empty? (:outcomes result)))
             (is (= "good\n" (slurp ok-file)))
             (is (= "" (slurp empty-file)))
@@ -245,7 +245,7 @@
             _       (spit (str dir-str "/aaa.txt") "also no newline")
             _       (spit (str dir-str "/mmm.txt") "middle no newline")
             result  (trailing-newline/check-files
-                     {:fix false :paths [dir-str] :defaults? false})
+                     {:fix false :paths [dir-str] :no-paths? false})
             paths   (map :path (:outcomes result))]
         ;; Full paths asserted: a wrong directory prefix cannot pass here
         (is (= [(str dir-str "/aaa.txt")
@@ -263,7 +263,7 @@
             _         (spit (str dir-str "/bad.txt") "text")
             _         (spit (str dir-str "/sub/bad.txt") "text")
             result    (trailing-newline/check-files
-                       {:fix false :paths [dir-str (str dir-str "/sub")] :defaults? false})
+                       {:fix false :paths [dir-str (str dir-str "/sub")] :no-paths? false})
             outcomes  (:outcomes result)]
         (is (= [[(str dir-str "/bad.txt")     :needs-append]
                 [(str dir-str "/sub/bad.txt") :needs-append]]

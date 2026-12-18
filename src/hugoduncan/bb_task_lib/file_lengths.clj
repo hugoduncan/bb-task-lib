@@ -8,10 +8,14 @@
   --min-lines N   Only show files with at least N lines in the output.
   --fail-above N  Exit 1 if any file exceeds N lines (violators printed to stderr).
 
-  Both options are independent and may be combined."
+  Both options are independent and may be combined.
+
+  Project configuration via bb.edn:
+    Pass {:default-paths [\"src\" \"dev\" \"test\"]} to run to replace defaults."
   (:require [babashka.fs      :as fs]
             [babashka.process :as proc]
-            [clojure.string   :as str]))
+            [clojure.string   :as str]
+            [hugoduncan.bb-task-lib.default-paths :as default-paths]))
 
 (defn- parse-opts [args]
   (loop [args       args
@@ -34,7 +38,7 @@
         (recur (next args) min-lines fail-above (conj paths arg)))
       {:min-lines  min-lines
        :fail-above fail-above
-       :paths      (if (seq paths) paths ["src" "test"])})))
+       :paths      paths})))
 
 (defn- file-rows [paths]
   (let [result (apply proc/sh "find"
@@ -46,20 +50,30 @@
                      {:lines (parse-long n) :path path}))))
          (sort-by (juxt (comp - :lines) :path)))))
 
-(defn run []
-  (let [{:keys [min-lines fail-above paths]} (parse-opts *command-line-args*)
-        existing (filterv #(fs/exists? %) paths)]
-    (when (empty? existing)
-      (println "No paths to check.")
-      (System/exit 0))
-    (let [rows     (file-rows existing)
-          shown    (cond->> rows min-lines (filter #(>= (:lines %) min-lines)))
-          failing  (when fail-above (filterv #(> (:lines %) fail-above) rows))]
-      (doseq [{:keys [lines path]} shown]
-        (println (format "%6d  %s" lines path)))
-      (when (seq failing)
-        (binding [*out* *err*]
-          (println (str "Files exceeding " fail-above " lines:"))
-          (doseq [{:keys [lines path]} failing]
-            (println (format "  %s (%d lines)" path lines))))
-        (System/exit 1)))))
+(defn- effective-paths
+  "Test seam: resolve paths from parsed opts and run opts."
+  [parsed-opts {:keys [default-paths]}]
+  (default-paths/resolve-paths (:paths parsed-opts)
+                               (or default-paths ["src" "test"])))
+
+(defn run
+  ([] (run {}))
+  ([{:keys [default-paths] :as _opts}]
+   (let [{:keys [min-lines fail-above] :as parsed-opts}
+         (parse-opts *command-line-args*)
+         {:keys [paths no-paths?]}
+         (effective-paths parsed-opts {:default-paths default-paths})]
+     (when no-paths?
+       (println "No paths to check.")
+       (System/exit 0))
+     (let [rows     (file-rows paths)
+           shown    (cond->> rows min-lines (filter #(>= (:lines %) min-lines)))
+           failing  (when fail-above (filterv #(> (:lines %) fail-above) rows))]
+       (doseq [{:keys [lines path]} shown]
+         (println (format "%6d  %s" lines path)))
+       (when (seq failing)
+         (binding [*out* *err*]
+           (println (str "Files exceeding " fail-above " lines:"))
+           (doseq [{:keys [lines path]} failing]
+             (println (format "  %s (%d lines)" path lines))))
+         (System/exit 1))))))
