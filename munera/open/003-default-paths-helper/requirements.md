@@ -22,8 +22,8 @@ In `cljfmt`, `clj-kondo`, `trailing-newline` (and `file-lengths`, to verify):
 
 ## Constraints
 
-- **Behaviour-preserving**: with no new config, every existing task behaves
-  exactly as today (same paths, same filtering, messages, exit codes).
+- **Behaviour-preserving** except R4: with no new config, every existing
+  task behaves as today (same paths, filtering, messages, exit codes).
 - **Project-neutral** (AGENTS.md): defaults are sensible and overridable,
   never required.
 - Helper lives in `src/hugoduncan/bb_task_lib/` as a pure function namespace.
@@ -45,8 +45,12 @@ In `cljfmt`, `clj-kondo`, `trailing-newline` (and `file-lengths`, to verify):
   ```
 - **R3** — Positional paths on the command line still override
   `:default-paths`.
-- **R4** — `--src` / `--test` in `cljfmt` and `clj-kondo` keep working
-  (behaviour with custom `:default-paths` to be settled — see Open).
+- **R4** — `--src` / `--test` are removed from `cljfmt` and `clj-kondo`;
+  users pass `src` / `test` as literal positional paths instead
+  (`bb cljfmt check src`). Intentional, user-visible CLI change: docstrings
+  updated accordingly. _(user, 2026-12-18)_
+- **R6** — Each task keeps its own "No paths to …" wording.
+  _(user, 2026-12-18)_
 - **R5** — All existing path-taking tasks use the helper; the duplicated
   logic is removed.
 
@@ -58,7 +62,9 @@ In `cljfmt`, `clj-kondo`, `trailing-newline` (and `file-lengths`, to verify):
 - **AC3** — Helper: no explicit paths, all defaults missing → reports
   nothing left.
 - **AC4** — Each migrated task with zero-arg `run`: unchanged behaviour
-  (existing tests pass).
+  (existing tests pass), apart from R4.
+- **AC6** — `--src` / `--test` no longer recognised by `cljfmt` /
+  `clj-kondo`; `bb cljfmt check src` operates on `src` only.
 - **AC5** — A task run with `{:default-paths ["dev"]}` and no positional
   paths operates on `dev` only; with a positional path, on that path only.
 
@@ -67,10 +73,13 @@ In `cljfmt`, `clj-kondo`, `trailing-newline` (and `file-lengths`, to verify):
 Out of scope: a general shared CLI parser; changing default values; the
 vale task itself (task 002).
 
+## Notes
+
+- `file-lengths` uses the same defaults (`["src" "test"]`, positional
+  override) but does not filter missing default paths today; adopting the
+  helper adds that filtering — a minor behaviour change, accepted as
+  consistency.
+
 ## Open
 
-- How `--src` / `--test` interact with custom `:default-paths` (ignore,
-  error, or keep meaning literal `src`/`test`).
-- Does `file-lengths` follow the same convention (verify)? `gordian` and
-  `ref-report` appear not to take paths — confirm and exclude.
-- Should the "No paths to …" message wording stay per-task?
+- Confirm `gordian` and `ref-report` take no paths, and exclude them.
