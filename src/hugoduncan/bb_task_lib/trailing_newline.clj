@@ -180,17 +180,17 @@
   [{:keys [fix paths no-paths?] :as _opts}]
   ;; Canonical-form dedup: keep the first spelling of each path
   ;; (canonical-key's normalise fallback rarely fails).
-  (let [effective-paths (loop [[p & more] paths kept #{} acc []]
-                          (if p
-                            (let [k (canonical-key p)]
-                              (recur more (conj kept k)
-                                     (if (contains? kept k) acc (conj acc p))))
-                            (vec acc)))]
+  (let [unique-paths (loop [[p & more] paths kept #{} acc []]
+                       (if p
+                         (let [k (canonical-key p)]
+                           (recur more (conj kept k)
+                                  (if (contains? kept k) acc (conj acc p))))
+                         (vec acc)))]
     (if no-paths?
       {:outcomes [] :no-paths? true}
       (let [outcomes   (volatile! [])
             seen-files (volatile! #{})]
-        (doseq [path-arg effective-paths]
+        (doseq [path-arg unique-paths]
           (walk-one-path! path-arg outcomes seen-files fix))
         {:outcomes (sort-by :path @outcomes)
          :no-paths? false}))))

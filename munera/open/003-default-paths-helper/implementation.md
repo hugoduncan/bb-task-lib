@@ -150,3 +150,23 @@ All acceptance criteria covered:
 - **AC7** (cljfmt/clj-kondo only): cljfmt_test, clj_kondo_test ✅
 
 Total test coverage: 10 tests, 135 assertions, 0 failures, 0 errors.
+
+## Implementation review fixes (2026-12-18)
+
+- Decision (user): the merged AC4 finding (TTR-1/TS-1/CS-1 vs F2) is
+  ratified as **Material**.
+- Decision (user): no testing via `run` (`System/exit`). The AC4
+  "only src" / "neither exists" sub-cases and the R6 "No paths to …"
+  wording are accepted as uncovered at task level; the helper's AC3 test
+  covers `:no-paths?`.
+- Fixed (Material): the four AC4 seam tests asserted `some?` against dead
+  temp-dir fixtures; they now assert `(= ["src" "test"] (:paths result))` and
+  `:no-paths? false` from the repo root. Verified by narrowing cljfmt's
+  fallback to `["src"]`: the cljfmt test fails.
+- Fixed (Advisory): deleted stale `status-summary.md` (F1); `mementum/state.md`
+  updated for `--src`/`--test` removal and `:default-paths` (F3); README
+  section on path-taking tasks (docs-1).
+- Fixed (Mechanical): removed unused `babashka.fs` requires from cljfmt,
+  clj-kondo, file-lengths; renamed `check-files`' local `effective-paths` to
+  `unique-paths` (shadowing).
+

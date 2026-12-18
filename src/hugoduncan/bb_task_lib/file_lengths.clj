@@ -12,8 +12,7 @@
 
   Project configuration via bb.edn:
     Pass {:default-paths [\"src\" \"dev\" \"test\"]} to run to replace defaults."
-  (:require [babashka.fs      :as fs]
-            [babashka.process :as proc]
+  (:require [babashka.process :as proc]
             [clojure.string   :as str]
             [hugoduncan.bb-task-lib.default-paths :as default-paths]))
 

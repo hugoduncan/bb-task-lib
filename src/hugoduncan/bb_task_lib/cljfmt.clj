@@ -19,8 +19,7 @@
 
   Project configuration via bb.edn:
     Pass {:default-paths [\"src\" \"dev\" \"test\"]} to run to replace defaults."
-  (:require [babashka.fs      :as fs]
-            [babashka.process :as proc]
+  (:require [babashka.process :as proc]
             [hugoduncan.bb-task-lib.default-paths :as default-paths]))
 
 (def ^:private subcommands #{"check" "fix"})

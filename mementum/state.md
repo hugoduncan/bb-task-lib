@@ -31,18 +31,19 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
 
 
 - `:clj-kondo` — `src/hugoduncan/bb_task_lib/clj_kondo.clj`
-  - Default: lints `src/` + `test/` with `--repro`
-  - `--src` / `--test` flags restrict scope; `--src-paths` / `--test-paths` override dirs
-  - Positional args → lint exactly those paths
+  - Default: lints existing `src/` + `test/` with `--repro`; `(run {:default-paths [...]})` in bb.edn replaces defaults
+  - Positional args → lint exactly those paths, unfiltered (missing paths reach clj-kondo)
+  - `--src` / `--test` removed (task 003); a literal `--src` is just a positional path
   - `--parallel`, `--fail-level` forwarded to clj-kondo
   - `--copy-configs [--classpath CP]` → init mode (`--skip-lint`); derives CP via `clojure -Spath` if not given
   - Exit code propagated from clj-kondo
 
 - `:cljfmt` — `src/hugoduncan/bb_task_lib/cljfmt.clj`
   - Default subcommand: `check` (non-destructive); `fix` requires explicit intent
-  - Default paths: `src/` + `test/`, filtered with `fs/exists?`
-  - `--src` / `--test` restrict to one default set; positional args override entirely
-  - No `--src-paths`/`--test-paths` — positional args cover that case (simpler API)
+  - Default paths: `src/` + `test/`, filtered with `fs/exists?`; `(run {:default-paths [...]})` replaces them
+  - Positional args override defaults entirely and are never filtered
+  - `--src` / `--test` removed (task 003); a literal `--src` is just a positional path
   - `--parallel`, `--config FILE` forwarded to cljfmt
   - First non-flag arg consumed as subcommand if it is `check` or `fix`; otherwise treated as a path
   - Exit code propagated from cljfmt
+- Default-path convention: `hugoduncan.bb-task-lib.default-paths/resolve-paths` (task 003) — explicit paths unchanged, defaults existence-filtered; used by cljfmt, clj-kondo, file-lengths, trailing-newline via `(run opts)` `:default-paths`

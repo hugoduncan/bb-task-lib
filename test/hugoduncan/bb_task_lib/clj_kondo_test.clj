@@ -5,17 +5,11 @@
 
 (deftest effective-paths-test
   ;; Seam tests covering AC4-AC7 for clj-kondo path resolution
-  (testing "AC4 - zero-arg defaults with both src and test existing"
-    (fs/with-temp-dir [dir {}]
-      (let [src-path (str dir "/src")
-            test-path (str dir "/test")
-            _ (fs/create-dirs src-path)
-            _ (fs/create-dirs test-path)
-            parsed {:paths []}
-            result (@#'clj-kondo/effective-paths parsed {})]
-        ;; When defaults exist, they are used (filtered by existence)
-        (is (false? (:no-paths? result)))
-        (is (some? (:paths result))))))
+  (testing "AC4 - zero-arg run falls back to built-in [\"src\" \"test\"]"
+    ;; Run from the repo root, where both src and test exist.
+    (let [result (@#'clj-kondo/effective-paths {:paths []} {})]
+      (is (= ["src" "test"] (:paths result)))
+      (is (false? (:no-paths? result)))))
 
   (testing "AC5 - custom default-paths via opts"
     (fs/with-temp-dir [dir {}]
