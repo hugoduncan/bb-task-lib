@@ -6,9 +6,7 @@
 (deftest effective-paths-test
   ;; Seam tests covering AC4-AC6 for file-lengths path resolution, via the
   ;; shared contract check pinned to this task's seam.
-  (seam-test-utils/resolve-paths-contract-test!
-   'file-lengths
-   @#'file-lengths/effective-paths))
+  (seam-test-utils/resolve-paths-contract-test! @#'file-lengths/effective-paths))
 
 (deftest parse-opts-test
   (testing "parse-opts correctly handles options"

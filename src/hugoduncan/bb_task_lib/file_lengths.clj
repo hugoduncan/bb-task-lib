@@ -57,11 +57,11 @@
 
 (defn run
   ([] (run {}))
-  ([{:keys [default-paths] :as _opts}]
+  ([opts]
    (let [{:keys [min-lines fail-above] :as parsed-opts}
          (parse-opts *command-line-args*)
          {:keys [paths no-paths?]}
-         (effective-paths parsed-opts {:default-paths default-paths})]
+         (effective-paths parsed-opts opts)]
      (when no-paths?
        (println "No paths to check.")
        (System/exit 0))

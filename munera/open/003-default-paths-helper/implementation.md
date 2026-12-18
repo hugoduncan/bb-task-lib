@@ -209,3 +209,21 @@ Total test coverage: 10 tests, 135 assertions, 0 failures, 0 errors.
   root"); equivalent checks (`bb test`, `bb cljfmt check`, `bb clj-kondo`)
   were run instead.
 
+## Third implementation review (2026-12-18)
+
+- RTI-001 (Advisory, AC4 "neither exists" per-task coverage) closed by the
+  existing user decision: no testing via `run` (`System/exit`). Decision now
+  also recorded in design.md "Test seam" and in the
+  `resolve-paths-contract-test!` docstring so later reviews see it.
+- Fixed (Mechanical, task-test-review-M1 / test-shaper-M1 / code-shaper-2):
+  dropped unused `_ns-sym` param from `resolve-paths-contract-test!`;
+  callers pass only the seam fn.
+- Fixed (Mechanical, code-shaper-1): each `run` passes its opts map straight
+  to `effective-paths` instead of destructuring and rebuilding it
+  (trailing-newline names it `run-opts` to avoid shadowing parsed `opts`).
+- Fixed (Mechanical, code-shaper-3): trailing-newline `parse-opts` no longer
+  applies `(vec (distinct paths))`; dedup is owned by `check-files`. The
+  parse-level dedup test was replaced by a `check-files` test that duplicate
+  path args are scanned once.
+- Verified: `bb test` 11 tests / 127 assertions green; cljfmt, clj-kondo,
+  trailing-newline clean.

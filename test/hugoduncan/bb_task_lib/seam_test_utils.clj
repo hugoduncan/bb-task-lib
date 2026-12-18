@@ -6,7 +6,15 @@
   (:require [babashka.fs :as fs]
             [clojure.test :refer [testing is]]))
 
-(defn resolve-paths-contract-test! [_ns-sym effective-paths]
+(defn resolve-paths-contract-test!
+  "Assert the AC4-AC6 path-resolution contract against one task's
+  `effective-paths` seam fn.
+
+  Deliberately not covered (user decision 2026-12-18): the AC4 \"only src\"
+  and \"neither exists\" sub-cases and the R6 \"No paths to ...\" message,
+  which are reachable only through `run`, which calls `System/exit`. The
+  helper's AC3 test covers `:no-paths?`."
+  [effective-paths]
   (testing "AC4 - zero-arg run falls back to built-in [\"src\" \"test\"]"
     ;; Run from the repo root, where both src and test exist.
     (let [result (effective-paths {:paths []} {})]

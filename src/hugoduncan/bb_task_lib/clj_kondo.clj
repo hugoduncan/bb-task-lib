@@ -70,7 +70,7 @@
 
 (defn run
   ([] (run {}))
-  ([{:keys [default-paths] :as _opts}]
+  ([opts]
    (let [{:keys [parallel? fail-level copy-configs? classpath] :as parsed-opts}
          (parse-opts *command-line-args*)]
      (if copy-configs?
@@ -80,7 +80,7 @@
                    "--lint" cp]]
          (System/exit (:exit (apply proc/shell {:continue true} argv))))
        (let [{:keys [paths no-paths?]}
-             (effective-paths parsed-opts {:default-paths default-paths})]
+             (effective-paths parsed-opts opts)]
          (when no-paths?
            (println "No paths to lint.")
            (System/exit 0))

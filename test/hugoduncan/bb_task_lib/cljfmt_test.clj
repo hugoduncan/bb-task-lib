@@ -7,9 +7,7 @@
 (deftest effective-paths-test
   ;; Seam tests covering AC4-AC7 for cljfmt path resolution: AC4-AC6 via the
   ;; shared contract check pinned to this task's seam; AC7 stays local.
-  (seam-test-utils/resolve-paths-contract-test!
-   'cljfmt
-   @#'cljfmt/effective-paths)
+  (seam-test-utils/resolve-paths-contract-test! @#'cljfmt/effective-paths)
 
   (testing "AC7 - --src is treated as positional path"
     (let [parsed (@#'cljfmt/parse-opts ["check" "--src"])

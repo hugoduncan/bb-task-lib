@@ -58,11 +58,11 @@
 
 (defn run
   ([] (run {}))
-  ([{:keys [default-paths] :as _opts}]
+  ([opts]
    (let [{:keys [cmd parallel? config] :as parsed-opts}
          (parse-opts *command-line-args*)
          {:keys [paths no-paths?]}
-         (effective-paths parsed-opts {:default-paths default-paths})]
+         (effective-paths parsed-opts opts)]
      (when no-paths?
        (println "No paths to format.")
        (System/exit 0))

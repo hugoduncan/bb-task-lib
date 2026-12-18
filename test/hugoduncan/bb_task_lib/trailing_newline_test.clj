@@ -102,10 +102,7 @@
            (@#'trailing-newline/parse-opts ["--fix" "src" "a/b.clj"]))))
   (testing "unknown dash flags are treated as literal paths"
     (is (= {:fix false :paths ["-x"]}
-           (@#'trailing-newline/parse-opts ["-x"]))))
-  (testing "duplicate explicit paths collapse keeping first-given order"
-    (is (= {:fix false :paths ["a/b.clj" "src"]}
-           (@#'trailing-newline/parse-opts ["a/b.clj" "src" "a/b.clj"])))))
+           (@#'trailing-newline/parse-opts ["-x"])))))
 
 (deftest check-files-test
   ;; Integration tests for the factored seam: walk files, classify, optionally fix
@@ -243,6 +240,16 @@
                 (str dir-str "/zzz.txt")]
                paths)))))
 
+  (testing "duplicate explicit path arguments are scanned once"
+    ;; Dedup lives in check-files (canonical form), not in parse-opts.
+    (fs/with-temp-dir [dir {}]
+      (let [dir-str  (str dir)
+            _        (spit (str dir-str "/bad.txt") "text")
+            outcomes (:outcomes (trailing-newline/check-files
+                                 {:fix false :paths [dir-str dir-str]}))]
+        (is (= [[(str dir-str "/bad.txt") :needs-append]]
+               (map (juxt :path :status) outcomes))))))
+
   (testing "overlapping explicit path arguments are scanned once"
     ;; Canonical-form dedup: `dir` plus its subdir `dir/sub` reports each
     ;; offending file once, not twice — sub/bad.txt is found by both the dir
@@ -277,6 +284,4 @@
 (deftest effective-paths-test
   ;; Seam tests covering AC4-AC6 for trailing-newline path resolution, via the shared
   ;; contract check pinned to this task's seam.
-  (seam-test-utils/resolve-paths-contract-test!
-   'trailing-newline
-   @#'trailing-newline/effective-paths))
+  (seam-test-utils/resolve-paths-contract-test! @#'trailing-newline/effective-paths))

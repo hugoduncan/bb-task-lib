@@ -155,6 +155,14 @@ paths list (AC7). The helper itself is unit-tested for AC1–AC3.
 Why a per-task seam rather than testing `run`: `run` calls `System/exit`;
 the seam is the smallest boundary where all of R2–R5, R7 compose observably.
 
+**Accepted coverage gap (user decision, 2026-12-18; final).** Nothing is
+tested through `run`, because it calls `System/exit`. The AC4 "only src" and
+"neither exists" sub-cases and each task's R6 "No paths to …" message and
+exit 0 are therefore not covered at task level; the helper's AC3 test covers
+`:no-paths?`. This is settled: reviews must not re-raise it as a finding
+(it was raised as TTR-2/TS-2, TTR-1 and RTI-001 and closed by this decision
+each time).
+
 ## Invariants that must remain true
 
 - Explicit paths are never filtered anywhere (R5); only defaults pass through

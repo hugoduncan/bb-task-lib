@@ -74,9 +74,8 @@
       (cond
         (= arg "--fix") (recur (next args) true paths)
         :else           (recur (next args) fix? (conj paths arg)))
-      (let [explicit (vec (distinct paths))]
-        {:fix   fix?
-         :paths explicit}))))
+      {:fix   fix?
+       :paths paths})))
 
 ;;; ---------------------------------------------------------------------------
 ;;; I/O layer: walker mechanics, read/classify/act, factored seam
@@ -218,9 +217,9 @@
   and exits via should-fail?. Check mode: exits 1 if any offending files.
   Fix mode: exits non-zero only on I/O errors; successful repairs exit 0."
   ([] (run {}))
-  ([{:keys [default-paths] :as _opts}]
+  ([run-opts]
    (let [opts     (parse-opts *command-line-args*)
-         resolved (effective-paths opts {:default-paths default-paths})]
+         resolved (effective-paths opts run-opts)]
      (if (:no-paths? resolved)
        (do
          (println "No paths to check.")
