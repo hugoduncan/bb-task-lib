@@ -80,6 +80,8 @@ vale task itself (task 002).
   helper adds that filtering — a minor behaviour change, accepted as
   consistency.
 
-## Open
-
-- Confirm `gordian` and `ref-report` take no paths, and exclude them.
+- `gordian` is excluded: it passes all args straight to gordian (`proc/exec`),
+  which does its own path auto-discovery; no default-path logic.
+- `ref-report` is excluded: it takes no path args (reads a clojure-lsp dump).
+  It does hard-code `/src/` and `/test/` URI classification — a separate
+  project-neutrality concern, out of scope here (candidate task).
