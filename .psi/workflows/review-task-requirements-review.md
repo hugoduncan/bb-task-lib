@@ -7,6 +7,7 @@ tools:
   - bash
   - edit
   - write
+  - delegate
 skills:
   - work-independently
   - review-task-requirements

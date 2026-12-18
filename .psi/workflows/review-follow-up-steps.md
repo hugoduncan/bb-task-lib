@@ -27,6 +27,7 @@ actionable, follow-up items in steps.md. Work independently.
   - use the review-code-implementation skill on code changes.
   - use the review-test-implementation skill on test changes..
   - Fix any issues identified.
+- ensure linting and formatting checks pass
 
 Use sun-agents to control your context growth.
 

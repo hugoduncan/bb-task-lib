@@ -37,6 +37,7 @@ Required procedure:
    -  Review new/changed code with the review-code-implementation skill.
    -  Review new/changed tests with the review-test-implementation skill.
   Fix any issues identified.
+- ensure linting and formatting checks pass
 
 - Mark completed checklist items done in `steps.md`; add new implementation follow-up items when discovered.
 - update implementation.md as needed.
