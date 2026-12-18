@@ -23,20 +23,16 @@
       (is (false? (:no-paths? result)))))
 
   (testing "AC3 - all defaults missing yields no-paths?"
-    ;; No explicit paths, all defaults missing → {:paths [] :no-paths? true}
-    (let [result (default-paths/resolve-paths [] ["nonexistent1" "nonexistent2"])]
-      (is (= [] (:paths result)))
-      (is (true? (:no-paths? result)))))
-
-  (testing "explicit empty seq falls through to defaults"
-    ;; Empty explicit paths treated as absent, use defaults
+    ;; No explicit paths, all defaults missing → {:paths [] :no-paths? true}.
+    ;; Non-existent names are built as siblings inside a temp dir so the
+    ;; outcome never depends on the working directory.
     (fs/with-temp-dir [dir {}]
-      (let [dir-str   (str dir)
-            src-path  (str dir-str "/src")
-            _         (fs/create-dirs src-path)
-            result    (default-paths/resolve-paths [] [src-path])]
-        (is (= [src-path] (:paths result)))
-        (is (false? (:no-paths? result))))))
+      (let [dir-str      (str dir)
+            missing-1    (str dir-str "/nonexistent1")
+            missing-2    (str dir-str "/nonexistent2")
+            result       (default-paths/resolve-paths [] [missing-1 missing-2])]
+        (is (= [] (:paths result)))
+        (is (true? (:no-paths? result))))))
 
   (testing "order preserved for explicit paths"
     ;; Explicit path order is preserved, not sorted or normalized

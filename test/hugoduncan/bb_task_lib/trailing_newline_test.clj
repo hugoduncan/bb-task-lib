@@ -1,6 +1,7 @@
 (ns hugoduncan.bb-task-lib.trailing-newline-test
   (:require [clojure.test :refer [deftest is testing]]
             [babashka.fs :as fs]
+            [hugoduncan.bb-task-lib.seam-test-utils :as seam-test-utils]
             [hugoduncan.bb-task-lib.trailing-newline
              :as trailing-newline]))
 
@@ -108,13 +109,6 @@
 
 (deftest check-files-test
   ;; Integration tests for the factored seam: walk files, classify, optionally fix
-  (testing "all default paths missing yields no-paths? true and empty outcomes"
-    ;; Pre-resolved with no-paths? true (helper would have filtered these away)
-    (let [result (trailing-newline/check-files
-                  {:fix false :paths [] :no-paths? true})]
-      (is (true? (:no-paths? result)))
-      (is (empty? (:outcomes result)))))
-
   (testing "defaults mode reports offenders under an existing default dir"
     ;; Offender under a surviving default dir appears; missing dirs are
     ;; filtered and never reported. Arrange-act-assert shape: create the
@@ -123,9 +117,8 @@
       (let [dir-str (str dir)]
         (spit (str dir-str "/bad.txt") "text")
         (let [result   (trailing-newline/check-files
-                        {:fix false :paths [dir-str] :no-paths? false})
+                        {:fix false :paths [dir-str]})
               outcomes (:outcomes result)]
-          (is (false? (:no-paths? result)))
           ;; Full path assertion: ensures directory prefix is correct, not just filename
           (is (= [[(str dir-str "/bad.txt") :needs-append]]
                  (map (juxt :path :status) outcomes)))))))
@@ -141,19 +134,17 @@
             _     (fs/create-dirs test-d)
             _     (spit (str src "/bad.txt") "no newline")
             result (trailing-newline/check-files
-                    {:fix false :paths [src test-d] :no-paths? false})]
-        (is (false? (:no-paths? result)))
+                    {:fix false :paths [src test-d]})]
         (is (= [[(str src "/bad.txt") :needs-append]]
                (map (juxt :path :status) (:outcomes result)))))))
 
-  (testing "clean scan with existing compliant files yields empty outcomes and no-paths? false"
+  (testing "clean scan with existing compliant files yields empty outcomes"
     ;; Distinguishes filtered defaults from a compliant scan
     (fs/with-temp-dir [dir {}]
       (let [dir-str (str dir)
             _       (spit (str dir-str "/good.txt") "content\n")
             result  (trailing-newline/check-files
-                     {:fix false :paths [dir-str] :no-paths? false})]
-        (is (false? (:no-paths? result)))
+                     {:fix false :paths [dir-str]})]
         (is (empty? (:outcomes result))))))
 
   (testing "explicit non-existent path produces error outcome with fixed message"
@@ -163,8 +154,7 @@
     (fs/with-temp-dir [dir {}]
       (let [missing-path (str dir "/does-not-exist")
             result       (trailing-newline/check-files
-                          {:fix false :paths [missing-path] :no-paths? false})]
-        (is (false? (:no-paths? result)))
+                          {:fix false :paths [missing-path]})]
         (is (= 1 (count (:outcomes result))))
         (let [outcome (first (:outcomes result))]
           (is (true? (:error? outcome)))
@@ -182,7 +172,7 @@
             _         (fs/create-dirs (str dir-str "/sub"))
             _         (spit (str dir-str "/sub/bad.txt") "nested no newline\n\n")
             result    (trailing-newline/check-files
-                       {:fix false :paths [dir-str] :no-paths? false})
+                       {:fix false :paths [dir-str]})
             outcomes  (:outcomes result)]
         ;; Exact sorted path→status vector with full paths; the :error? false
         ;; and :message nil rows shown here are pinned for these two offender
@@ -198,7 +188,7 @@
             _             (spit (str dir-str "/fix1.txt") "text")
             _             (spit (str dir-str "/fix2.txt") "text\n\n")
             result        (trailing-newline/check-files
-                           {:fix true :paths [dir-str] :no-paths? false})
+                           {:fix true :paths [dir-str]})
             outcomes      (:outcomes result)
             content1      (slurp (str dir-str "/fix1.txt"))
             content2      (slurp (str dir-str "/fix2.txt"))]
@@ -211,7 +201,7 @@
                (map (juxt :path :status) outcomes)))
         ;; Post-fix rescan: a fix pass that left files re-offending fails here
         (is (empty? (:outcomes (trailing-newline/check-files
-                                {:fix true :paths [dir-str] :no-paths? false})))))))
+                                {:fix true :paths [dir-str]})))))))
 
   (testing "binary, empty, and ok files: absent from outcomes and unchanged in fix mode"
     ;; One shared fixture for both obligations: only interesting entries
@@ -227,11 +217,11 @@
             _          (fs/write-bytes bin-file (byte-array [65 0 66]))]
         (testing "absent from outcomes in check mode"
           (let [result (trailing-newline/check-files
-                        {:fix false :paths [dir-str] :no-paths? false})]
+                        {:fix false :paths [dir-str]})]
             (is (empty? (:outcomes result)))))
         (testing "unchanged in fix mode"
           (let [result (trailing-newline/check-files
-                        {:fix true :paths [dir-str] :no-paths? false})]
+                        {:fix true :paths [dir-str]})]
             (is (empty? (:outcomes result)))
             (is (= "good\n" (slurp ok-file)))
             (is (= "" (slurp empty-file)))
@@ -245,7 +235,7 @@
             _       (spit (str dir-str "/aaa.txt") "also no newline")
             _       (spit (str dir-str "/mmm.txt") "middle no newline")
             result  (trailing-newline/check-files
-                     {:fix false :paths [dir-str] :no-paths? false})
+                     {:fix false :paths [dir-str]})
             paths   (map :path (:outcomes result))]
         ;; Full paths asserted: a wrong directory prefix cannot pass here
         (is (= [(str dir-str "/aaa.txt")
@@ -263,7 +253,7 @@
             _         (spit (str dir-str "/bad.txt") "text")
             _         (spit (str dir-str "/sub/bad.txt") "text")
             result    (trailing-newline/check-files
-                       {:fix false :paths [dir-str (str dir-str "/sub")] :no-paths? false})
+                       {:fix false :paths [dir-str (str dir-str "/sub")]})
             outcomes  (:outcomes result)]
         (is (= [[(str dir-str "/bad.txt")     :needs-append]
                 [(str dir-str "/sub/bad.txt") :needs-append]]
@@ -285,42 +275,8 @@
       (is (= expected (@#'trailing-newline/should-fail? outcomes fix?)) message))))
 
 (deftest effective-paths-test
-  ;; Seam tests covering AC4-AC6 for trailing-newline path resolution
-  (testing "AC4 - zero-arg run falls back to built-in [\"src\" \"test\"]"
-    ;; Run from the repo root, where both src and test exist.
-    (let [result (@#'trailing-newline/effective-paths {:paths []} {})]
-      (is (= ["src" "test"] (:paths result)))
-      (is (false? (:no-paths? result)))))
-
-  (testing "AC5 - custom default-paths via opts"
-    (fs/with-temp-dir [dir {}]
-      (let [dev-path (str dir "/dev")
-            _ (fs/create-dirs dev-path)
-            parsed {:paths []}
-            run-opts {:default-paths [dev-path]}
-            result (@#'trailing-newline/effective-paths parsed run-opts)]
-        ;; Custom defaults are used when provided
-        (is (= [dev-path] (:paths result)))
-        (is (false? (:no-paths? result))))))
-
-  (testing "AC5 - custom default-paths overridden by positional"
-    (fs/with-temp-dir [dir {}]
-      (let [lib-path (str dir "/lib")
-            dev-path (str dir "/dev")
-            _ (fs/create-dirs lib-path)
-            _ (fs/create-dirs dev-path)
-            parsed {:paths [lib-path]}
-            run-opts {:default-paths [dev-path]}
-            result (@#'trailing-newline/effective-paths parsed run-opts)]
-        ;; Positional paths override defaults entirely
-        (is (= [lib-path] (:paths result)))
-        (is (false? (:no-paths? result))))))
-
-  (testing "AC6 - missing explicit path is not dropped"
-    (fs/with-temp-dir [dir {}]
-      (let [missing-path (str dir "/does-not-exist")
-            parsed {:paths [missing-path]}
-            result (@#'trailing-newline/effective-paths parsed {})]
-        ;; Explicit paths are never filtered, even if missing
-        (is (= [missing-path] (:paths result)))
-        (is (false? (:no-paths? result)))))))
+  ;; Seam tests covering AC4-AC6 for trailing-newline path resolution, via the shared
+  ;; contract check pinned to this task's seam.
+  (seam-test-utils/resolve-paths-contract-test!
+   'trailing-newline
+   @#'trailing-newline/effective-paths))

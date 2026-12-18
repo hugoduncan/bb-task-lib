@@ -51,3 +51,21 @@
 ## Follow-up Items
 
 (None remaining — all steps completed)
+
+## Review-correction batch (2026-12-18, merged advisory assessment)
+
+- [x] **M1 + CS-1** `check-files` no-paths ownership and dead computation:
+      moved `unique-paths` inside the walk path, dropped `:no-paths?` from
+      `check-files` input/output, `run` branches on `(:no-paths? resolved)`;
+      docstring updated; no-paths check-files test removed (covered at seam /
+      helper AC3). Verified: `bb test`, `bb cljfmt check`, `bb clj-kondo` clean.
+- [x] **TS-1** deduplicate seam-test blocks and trim redundant helper-test
+      blocks: added shared `seam-test-utils/resolve-paths-contract-test!`
+      invoked once per task with each task's `@#'ns/fn` seam; AC4 repo-root
+      assertion shape preserved verbatim; removed three redundant
+      default_paths_test blocks: AC1 restatements removed ("explicit empty seq
+      falls through", "mixed defaults"); "order preserved" kept (distinct
+      obligation). Verified: `bb test` green with equal behavioural coverage.
+- [x] **TS-2** make AC3 helper test deterministic: missing names now built
+      as non-existent siblings inside a `fs/with-temp-dir`. Verified:
+      `bb test` green; assertion unchanged in substance.

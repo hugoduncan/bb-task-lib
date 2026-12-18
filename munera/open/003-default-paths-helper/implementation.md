@@ -170,3 +170,42 @@ Total test coverage: 10 tests, 135 assertions, 0 failures, 0 errors.
   clj-kondo, file-lengths; renamed `check-files`' local `effective-paths` to
   `unique-paths` (shadowing).
 
+
+## Merged review batch corrections (2026-12-18)
+
+- Fixed [M1 + CS-1] (Advisory): `check-files` no longer accepts/echoes
+  `:no-paths?`; `unique-paths` computation only occurs on the walk path;
+  `run` branches on `(:no-paths? resolved)` directly, matching the design
+  sketch. Docstring updated; the no-paths `check-files` test case was removed
+  (the no-paths decision now has single ownership in `effective-paths`,
+  covered by helper AC3 and the seam contract check). Behaviour preserved:
+  same message + exit 0 path. Files: `src/.../trailing_newline.clj`,
+  `test/.../trailing_newline_test.clj`.
+- Fixed [TS-1] (Advisory): AC4/AC5/AC6 seam blocks deduplicated into
+  `test/.../seam_test_utils.clj` (`resolve-paths-contract-test!`), invoked
+  once per task with each task's `@#'ns/fn` seam; user-ratified AC4 repo-root
+  assertion shape preserved verbatim (including its comment); cljfmt/clj-kondo
+  keep their local AC7 and parse-opts tests. Three redundant default_paths
+  blocks: removed "explicit empty seq falls through" (AC1 restatement) and
+  "mixed defaults - some exist, some missing" (AC1 restatement with extra
+  missing paths); kept "order preserved for explicit paths" and "vector
+  explicit paths are returned as vector" as distinct obligations. Verified:
+  `bb test` green (11 tests / 127 assertions, less code, same contract).
+- Fixed [TS-2] (Advisory): AC3 test now builds `"nonexistent1"/"nonexistent2"`
+  as non-existent siblings inside a `fs/with-temp-dir`, removing the only
+  cwd-dependent filesystem outcome in the file. Assertion unchanged in
+  substance. File: `test/.../default_paths_test.clj`.
+- Excluded: M1 merged into item 1; CS-2 (Mechanical, cosmetic only); TTR-1
+  (settled by recorded user decision 2026-12-18 re: AC4 sub-cases / R6
+  wording — re-opening would be a new human decision); TTR-2 (fix would
+  un-pin AC4's `["src" "test"]` literal and the cwd precondition comment is
+  already present in each AC4 test).
+- Verification: `bb test` 0 failures/0 errors; `bb cljfmt check` clean;
+  `bb clj-kondo` 0 errors/0 warnings; `bb trailing-newline` exit 0 (after
+  adding final newlines to newly created test files, committed in same
+  batch); `git diff --stat` reviewed — only the seven authorised files.
+- Obstacle: `poly test :dev` cannot run here — no polylith workspace is
+  configured for this repo ("command can only be executed from the workspace
+  root"); equivalent checks (`bb test`, `bb cljfmt check`, `bb clj-kondo`)
+  were run instead.
+

@@ -172,12 +172,13 @@
 
 (defn check-files
   "Factored seam: walk paths, classify files, optionally fix, return outcome
-  data. Returns {:outcomes [...] :no-paths? bool}. Outcomes are sorted by :path
-  and contain only interesting entries: offending/repaired files
-  and I/O-error entries. Overlapping path arguments (e.g. `src` plus
+  data. Returns {:outcomes [...]}. Assumes `effective-paths` has already
+  resolved the no-paths case; callers branch on that before calling. Outcomes
+  are sorted by :path and contain only interesting entries: offending/repaired
+  files and I/O-error entries. Overlapping path arguments (e.g. `src` plus
   `src/foo.clj`) read each file at most once: files are tracked by canonical
   form as they are visited."
-  [{:keys [fix paths no-paths?] :as _opts}]
+  [{:keys [fix paths]}]
   ;; Canonical-form dedup: keep the first spelling of each path
   ;; (canonical-key's normalise fallback rarely fails).
   (let [unique-paths (loop [[p & more] paths kept #{} acc []]
@@ -185,15 +186,12 @@
                          (let [k (canonical-key p)]
                            (recur more (conj kept k)
                                   (if (contains? kept k) acc (conj acc p))))
-                         (vec acc)))]
-    (if no-paths?
-      {:outcomes [] :no-paths? true}
-      (let [outcomes   (volatile! [])
-            seen-files (volatile! #{})]
-        (doseq [path-arg unique-paths]
-          (walk-one-path! path-arg outcomes seen-files fix))
-        {:outcomes (sort-by :path @outcomes)
-         :no-paths? false}))))
+                         (vec acc)))
+        outcomes     (volatile! [])
+        seen-files   (volatile! #{})]
+    (doseq [path-arg unique-paths]
+      (walk-one-path! path-arg outcomes seen-files fix))
+    {:outcomes (sort-by :path @outcomes)}))
 
 (defn- report-outcome!
   "Report a single outcome to stderr."
@@ -222,15 +220,13 @@
   ([] (run {}))
   ([{:keys [default-paths] :as _opts}]
    (let [opts     (parse-opts *command-line-args*)
-         resolved (effective-paths opts {:default-paths default-paths})
-         result   (check-files (assoc opts
-                                      :paths (:paths resolved)
-                                      :no-paths? (:no-paths? resolved)))]
-     (if (:no-paths? result)
+         resolved (effective-paths opts {:default-paths default-paths})]
+     (if (:no-paths? resolved)
        (do
          (println "No paths to check.")
          (System/exit 0))
-       (let [outcomes (:outcomes result)
+       (let [outcomes (:outcomes (check-files (assoc opts
+                                                     :paths (:paths resolved))))
              fix?     (:fix opts)]
          ;; Report each outcome, then exit
          (run! report-outcome! outcomes)
