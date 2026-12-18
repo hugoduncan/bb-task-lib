@@ -73,7 +73,12 @@ options to Vale · E7 c · E8 out of scope · E9 moot given E7 c (command is a
 vector) · E10 Vale's exit code · E11 report runtime failure distinctly ·
 E12 out of scope · E13 a · E14 whatever Vale supports · E15 out of scope.
 
+## Resolved (user, 2026-12-18, cont.)
+
+- `--help` passes through to `vale --help`.
+- Command opts key is `:command`.
+
 ## Open
 
-- Should `--help` show the task's own usage, or pass through to `vale --help`?
-- Name of the opts key for the command (e.g. `:command`).
+- Task value: as specified this is close to an alias for `vale`; decide
+  whether to add value (see conversation) or drop the task.
