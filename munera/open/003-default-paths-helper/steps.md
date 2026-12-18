@@ -47,3 +47,7 @@
       `check-files`. Add seam tests for file-lengths and trailing-newline covering
       AC4 (zero-arg defaults), AC5 (`:default-paths` opts), AC6 (missing explicit
       path not dropped). Check: all green before commit.
+
+## Follow-up Items
+
+- [ ] **F1** Debug and complete cljfmt/clj-kondo seam tests (step 2.3). Test files were created but have paren-balance issues preventing execution. Tests cover AC4-AC7 per task but need debugging before they can be committed and run.
