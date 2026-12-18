@@ -17,7 +17,7 @@ Path-taking tasks: `cljfmt`, `clj-kondo`, `file-lengths`, `trailing-newline`.
   (`cljfmt`/`clj-kondo` can narrow these with `--src` / `--test`).
 - Existence filtering differs:
   - `cljfmt` (`cljfmt.clj` `run`), `clj-kondo` (`clj_kondo.clj:92`) and
-    `file-lengths` (`file_lengths.clj:50`) apply `fs/exists?` to **all**
+    `file-lengths` (`file_lengths.clj:51`) apply `fs/exists?` to **all**
     paths, default and explicit; a missing explicit path is dropped silently.
   - `trailing-newline` filters only default paths; explicit paths are
     passed on unfiltered.
@@ -54,6 +54,9 @@ and exits 0 — a CI gate passes having checked nothing.
   cljfmt {:requires ([hugoduncan.bb-task-lib.cljfmt :as cljfmt])
           :task (cljfmt/run {:default-paths ["src" "dev" "test"]})}
   ```
+  Project context channels (AGENTS.md `λtask`): the consumer's `bb.edn`
+  supplies defaults via the `run` opts map; the command line supplies
+  explicit path args. _(user, 2026-12-18; requirements-questions.md)_
 - **R3** — Positional paths on the command line override `:default-paths`.
 - **R4** — `--src` / `--test` are removed from `cljfmt` and `clj-kondo`;
   users pass `src` / `test` as literal positional paths instead
