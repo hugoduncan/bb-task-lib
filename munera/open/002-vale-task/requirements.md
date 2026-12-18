@@ -80,5 +80,9 @@ E12 out of scope · E13 a · E14 whatever Vale supports · E15 out of scope.
 
 ## Open
 
+- Depends on task 003 (default-paths helper): vale's default paths
+  (e.g. `["."]`) become overridable via `(vale/run {:default-paths [...]})`
+  in the consumer's `bb.edn`, alongside `:command`.
+
 - Task value: as specified this is close to an alias for `vale`; decide
   whether to add value (see conversation) or drop the task.
