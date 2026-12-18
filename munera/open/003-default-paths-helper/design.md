@@ -117,22 +117,29 @@ All four tasks follow one shape in `run`:
   cljfmt as a positional path (AC7).
 - **clj-kondo** — same removal of `--src`/`--test`, `:src?/:test?` and
   `lint-paths`. The helper is invoked only on the lint branch; the
-  `--copy-configs` branch ignores paths entirely, as today. Docstring
+  `--copy-configs` branch ignores paths entirely, as today. That is not a
+  gap: `--copy-configs` uses no paths, so `:default-paths` correctly has no
+  effect on it; no extra docs or tests _(user, 2026-12-18)_. Docstring
   updated (R4).
 - **file-lengths** — `parse-opts` stops choosing defaults inline (`paths`
   becomes explicit-only); `run` calls the helper with `["src" "test"]` or
   `:default-paths`. Existing paths reach `find` unfiltered (R5); the `find`
   handling is otherwise untouched — a missing explicit path yields no output
   and exit 0, kept per the requirements question.
-- **trailing-newline** — adopt the helper in place of its inline filter loop
-  inside `check-files`. The task's own `:defaults?`/dedup logic stays (it is
-  walk mechanics, not default-path resolution); `run {:default-paths ...}`
-  threads into those defaults. Its "No paths to check." message is
-  unchanged (R6).
+- **trailing-newline** — same shape as the other tasks: `parse-opts`
+  returns explicit paths only (no built-in defaults, no `:defaults?` key);
+  `run` resolves paths via `effective-paths` (helper call with
+  `:default-paths` or `["src" "test"]`), and `check-files` receives the
+  already-resolved `{:paths :no-paths?}`, dropping its `:defaults?` branch
+  and inline filter loop. The explicit-path dedup by canonical key stays in
+  the walk (walk mechanics, not default resolution). Existing tests pinning
+  `:paths ["src" "test"] :defaults? true` from `parse-opts`, and
+  `check-files` tests passing `:defaults?`, are updated in the same change
+  _(user, 2026-12-18)_. Its "No paths to check." message is unchanged (R6).
 
 ### Test seam
 
-Each task gets one pure function covering the join of parsed CLI data and
+Each task gets one function covering the join of parsed CLI data and
 `run` opts — effectively today's parsing plus one helper call:
 
 ```clojure
@@ -162,7 +169,7 @@ the seam is the smallest boundary where all of R2–R5, R7 compose observably.
 
 ## Requirements coverage
 
-- **R1** → `resolve-paths`, pure, data-returning; explicit unchanged,
+- **R1** → `resolve-paths`, data-returning, no printing/exiting (only side effect: existence checks); explicit unchanged,
   defaults existence-filtered. AC1–AC3 map to its three branches.
 - **R2** → `(run opts)` with `:default-paths` replacing built-in defaults;
   zero-arg keeps `["src" "test"]`.
