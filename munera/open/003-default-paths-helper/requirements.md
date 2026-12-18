@@ -8,22 +8,29 @@ helper, and let a consuming project's `bb.edn` set a task's default paths
 when it registers the task. Prerequisite for task 002 (vale), whose sensible
 defaults are prose paths, not `src`/`test`.
 
-## Current behaviour (duplicated)
+## Current behaviour (duplicated, inconsistent)
 
-In `cljfmt`, `clj-kondo`, `trailing-newline` (and `file-lengths`, to verify):
+Path-taking tasks: `cljfmt`, `clj-kondo`, `file-lengths`, `trailing-newline`.
 
-- positional path args override defaults;
-- with no positional paths, defaults are `["src" "test"]`
-  (`cljfmt`/`clj-kondo`: narrowed by `--src` / `--test`);
-- non-existent *default* paths are silently dropped; explicit paths never are;
-- no remaining paths → print "No paths to …" and exit 0.
+- Positional path args override defaults.
+- With no positional paths, defaults are `["src" "test"]`
+  (`cljfmt`/`clj-kondo` can narrow these with `--src` / `--test`).
+- Existence filtering differs:
+  - `cljfmt` (`cljfmt.clj` `run`), `clj-kondo` (`clj_kondo.clj:92`) and
+    `file-lengths` (`file_lengths.clj:50`) apply `fs/exists?` to **all**
+    paths, default and explicit; a missing explicit path is dropped silently.
+  - `trailing-newline` filters only default paths; explicit paths are
+    passed on unfiltered.
+- No remaining paths → print a task-specific "No paths to …" and exit 0.
+- `run` takes no arguments in every task.
 
-`run` takes no arguments in every task.
+Consequence today: `bb cljfmt check scr` (typo) prints "No paths to format."
+and exits 0 — a CI gate passes having checked nothing.
 
 ## Constraints
 
-- **Behaviour-preserving** except R4: with no new config, every existing
-  task behaves as today (same paths, filtering, messages, exit codes).
+- **Behaviour-preserving except R4 and R5**: with no new config, every task
+  otherwise behaves as today (same default paths, messages, exit codes).
 - **Project-neutral** (AGENTS.md): defaults are sensible and overridable,
   never required.
 - Helper lives in `src/hugoduncan/bb_task_lib/` as a pure function namespace.
@@ -32,56 +39,69 @@ In `cljfmt`, `clj-kondo`, `trailing-newline` (and `file-lengths`, to verify):
 
 ## Requirements
 
-- **R1** — A helper resolves effective paths from: explicit (positional)
-  paths, a task's default paths, and an existence filter applied only to
-  defaults. Returns data (paths, and whether nothing is left), not exits.
-- **R2** — Each path-taking task's `run` accepts an optional opts map with
-  `:default-paths`; when given, it replaces the task's built-in defaults.
-  Zero-arg `run` keeps today's defaults. Example consumer `bb.edn`:
+- **R1** — A helper resolves effective paths from explicit (positional)
+  paths and a task's default paths. Explicit paths, when present, are
+  returned unchanged; otherwise defaults are returned filtered by
+  existence. It returns data (the paths, and whether none remain); it does
+  not print or exit.
+- **R2** — The `run` of each of `cljfmt`, `clj-kondo`, `file-lengths` and
+  `trailing-newline` accepts an optional opts map with `:default-paths`;
+  when given, it replaces the task's built-in defaults. Zero-arg `run`
+  keeps `["src" "test"]`. Example consumer `bb.edn`:
 
   ```clojure
   cljfmt {:requires ([hugoduncan.bb-task-lib.cljfmt :as cljfmt])
           :task (cljfmt/run {:default-paths ["src" "dev" "test"]})}
   ```
-- **R3** — Positional paths on the command line still override
-  `:default-paths`.
+- **R3** — Positional paths on the command line override `:default-paths`.
 - **R4** — `--src` / `--test` are removed from `cljfmt` and `clj-kondo`;
   users pass `src` / `test` as literal positional paths instead
-  (`bb cljfmt check src`). Intentional, user-visible CLI change: docstrings
-  updated accordingly. _(user, 2026-12-18)_
+  (`bb cljfmt check src`). Intentional user-visible change; docstrings
+  updated. _(user, 2026-12-18)_
+- **R5** — No task filters explicit paths: `cljfmt`, `clj-kondo` and
+  `file-lengths` stop dropping missing explicit paths and pass them to the
+  underlying tool/walk, which reports the error. Intentional user-visible
+  change, making all four tasks consistent with `trailing-newline`.
+  _(user, 2026-12-18; requirements-questions.md)_
 - **R6** — Each task keeps its own "No paths to …" wording.
   _(user, 2026-12-18)_
-- **R5** — All existing path-taking tasks use the helper; the duplicated
-  logic is removed.
+- **R7** — `cljfmt`, `clj-kondo`, `file-lengths` and `trailing-newline` all
+  use the helper; their duplicated default-path logic is removed.
 
 ## Acceptance criteria
 
-- **AC1** — Helper: no explicit paths, defaults `["src" "missing"]` →
-  `["src"]`.
-- **AC2** — Helper: explicit `["missing"]` → `["missing"]` (not filtered).
-- **AC3** — Helper: no explicit paths, all defaults missing → reports
-  nothing left.
-- **AC4** — Each migrated task with zero-arg `run`: unchanged behaviour
-  (existing tests pass), apart from R4.
-- **AC6** — `--src` / `--test` no longer recognised by `cljfmt` /
-  `clj-kondo`; `bb cljfmt check src` operates on `src` only.
-- **AC5** — A task run with `{:default-paths ["dev"]}` and no positional
-  paths operates on `dev` only; with a positional path, on that path only.
+Helper (unit-tested):
+
+- **AC1** — No explicit paths, defaults `["src" "missing"]` (only `src`
+  exists) → `["src"]`.
+- **AC2** — Explicit `["missing"]` → `["missing"]` (not filtered).
+- **AC3** — No explicit paths, all defaults missing → reports none remain.
+
+Per task — each of `cljfmt`, `clj-kondo`, `file-lengths`,
+`trailing-newline`, verified by a test of that task's path resolution
+(the seam between arg parsing and tool invocation):
+
+- **AC4** — Zero-arg `run`, no positional paths, project with `src` and
+  `test` → operates on `["src" "test"]`; with only `src` → `["src"]`;
+  with neither → that task's "No paths to …" message and exit 0.
+- **AC5** — `run {:default-paths ["dev"]}`, no positional paths →
+  operates on `dev` only; with positional `lib` → operates on `lib` only.
+- **AC6** — Positional path `missing` (nonexistent) → `missing` is passed
+  to the tool/walk, not dropped, and the run does not report
+  "No paths to …".
+- **AC7** — (`cljfmt`, `clj-kondo` only) `--src` / `--test` are not
+  recognised as options; `bb cljfmt check src` operates on `src` only.
 
 ## Scope
 
 Out of scope: a general shared CLI parser; changing default values; the
-vale task itself (task 002).
+vale task itself (task 002); the exit behaviour of each tool when given a
+missing path (whatever the tool does).
 
 ## Notes
 
-- `file-lengths` uses the same defaults (`["src" "test"]`, positional
-  override) but does not filter missing default paths today; adopting the
-  helper adds that filtering — a minor behaviour change, accepted as
-  consistency.
-
-- `gordian` is excluded: it passes all args straight to gordian (`proc/exec`),
-  which does its own path auto-discovery; no default-path logic.
-- `ref-report` is excluded: it takes no path args (reads a clojure-lsp dump).
-  It does hard-code `/src/` and `/test/` URI classification — a separate
-  project-neutrality concern, out of scope here (candidate task).
+- `gordian` is excluded: it passes all args straight to gordian
+  (`proc/exec`), which does its own path auto-discovery.
+- `ref-report` is excluded: it takes no path args (reads a clojure-lsp
+  dump). It hard-codes `/src/` and `/test/` URI classification — a
+  separate project-neutrality concern, out of scope (candidate task).
