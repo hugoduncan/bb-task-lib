@@ -1,0 +1,49 @@
+# Steps — Task 003: Extract a shared default-paths helper
+
+## Slice 1 — Helper namespace + unit tests
+
+- [x] **1.1** Create `src/hugoduncan/bb_task_lib/default_paths.clj` with
+      `resolve-paths` exactly as specified in design "Helper: interface and
+      semantics". Namespace alias `default-paths`. Check: compiles under bb.
+      Implements R1.
+- [x] **1.2** Create `test/hugoduncan/bb_task_lib/default_paths_test.clj` with
+      temp-dir fixtures covering AC1 (defaults filtered by existence), AC2
+      (explicit paths returned unchanged), AC3 (all defaults missing → no-paths).
+      Also test: empty explicit seq falls through; order preserved. Check: all
+      green via bb test invocation before commit.
+
+## Slice 2 — cljfmt + clj-kondo integration
+
+- [ ] **2.1** Rewire `cljfmt.clj`: remove `--src`/`--test` from `parse-opts`
+      and `:src?`/`:test?` keys; delete `format-paths`; add private
+      `effective-paths` seam calling `resolve-paths`; change `run` to two arities
+      using the seam; update docstring. Preserves "No paths to format." message
+      (R6); passes explicit paths unfiltered (R5). Implements R2–R5, R7 for
+      cljfmt. Check: compiles; spot-eval seam.
+- [ ] **2.2** Rewire `clj_kondo.clj`: same shape as 2.1 — remove `--src`/`--test`,
+      delete `lint-paths`, add seam, two-arity `run`. Helper invoked only on lint
+      branch; `--copy-configs` untouched. Update docstring. Implements R2–R5, R7
+      for clj-kondo. Check: compiles; spot-eval seam.
+- [ ] **2.3** Create/extend seam tests for cljfmt and clj-kondo using temp-dir
+      fixtures and `@#'ns/fn` access. Cover AC4 (zero-arg defaults), AC5
+      (`:default-paths` opts), AC6 (missing explicit path not dropped), AC7
+      (`--src` treated as positional path). Check: all green before commit.
+
+## Slice 3 — file-lengths + trailing-newline integration
+
+- [ ] **3.1** Rewire `file_lengths.clj`: simplify `parse-opts` to return explicit
+      paths only; add `effective-paths` seam; change `run` to two arities; replace
+      inline `filterv` with helper call. Preserves existing no-paths message (R6);
+      explicit paths reach `find` unfiltered (R5). Implements R2–R3, R5, R7 for
+      file-lengths. Check: compiles; spot-eval seam.
+- [ ] **3.2** Rewire `trailing_newline.clj`: simplify `parse-opts` (remove
+      default path injection and `:defaults?` key); update `check-files` to accept
+      pre-resolved paths (no inline filter loop, no `:defaults?` branch); add
+      `effective-paths` seam; change `run` to two arities. Preserves existing
+      no-paths message (R6). Dedup by canonical key stays in walk. Implements
+      R2–R3, R5, R7 for trailing-newline. Check: compiles; spot-eval seam.
+- [ ] **3.3** Update existing `trailing_newline_test.clj`: fix tests asserting
+      `:defaults? true` from `parse-opts` and tests passing `:defaults?` to
+      `check-files`. Add seam tests for file-lengths and trailing-newline covering
+      AC4 (zero-arg defaults), AC5 (`:default-paths` opts), AC6 (missing explicit
+      path not dropped). Check: all green before commit.
