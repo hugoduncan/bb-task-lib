@@ -69,3 +69,14 @@
 - [x] **TS-2** make AC3 helper test deterministic: missing names now built
       as non-existent siblings inside a `fs/with-temp-dir`. Verified:
       `bb test` green; assertion unchanged in substance.
+
+## Assessment-correction batch (2026-12-18)
+
+- [x] **TS-2** Reworded stale `testing` descriptions and adjacent comments in
+      `trailing_newline_test.clj`: removed "defaults mode"/"defaults
+      composition"/"missing dirs are filtered" vocabulary that contradicted the
+      R5 invariant; now describe explicit-path scanning of existing
+      directories, consistent with `check-files`' docstring. No assertion,
+      fixture or production-code change. Verified: `bb test` green (127
+      assertions), `bb cljfmt check` and `bb clj-kondo` clean; read-back
+      comments match the docstring.

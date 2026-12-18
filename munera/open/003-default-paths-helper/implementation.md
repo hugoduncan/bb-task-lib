@@ -227,3 +227,14 @@ Total test coverage: 10 tests, 135 assertions, 0 failures, 0 errors.
   path args are scanned once.
 - Verified: `bb test` 11 tests / 127 assertions green; cljfmt, clj-kondo,
   trailing-newline clean.
+
+## Assessment-correction batch (2026-12-18)
+
+TS-2: only the authorised fix. Reworded two `testing` descriptions and
+adjacent comments in `trailing_newline_test.clj` to describe explicit-path
+scanning of existing dirs; no defaults/filtering vocabulary remains, matching
+`check-files`' docstring (assumes `effective-paths` resolved no-paths case).
+TS-1 excluded (re-raises closed TTR-2), CS-A1 excluded (reverses accepted
+design decision — needs human), CS-M1 and `!`/test-d naming excluded
+(Mechanical never authorises). Verification: `bb test` 127 assertions green;
+`bb cljfmt check`, `bb clj-kondo` clean. No obstacles.

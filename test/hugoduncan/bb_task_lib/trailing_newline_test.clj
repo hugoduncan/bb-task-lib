@@ -106,10 +106,10 @@
 
 (deftest check-files-test
   ;; Integration tests for the factored seam: walk files, classify, optionally fix
-  (testing "defaults mode reports offenders under an existing default dir"
-    ;; Offender under a surviving default dir appears; missing dirs are
-    ;; filtered and never reported. Arrange-act-assert shape: create the
-    ;; offender up front, then run check once.
+  (testing "explicit paths report offenders in an existing directory"
+    ;; check-files assumes effective-paths has already resolved the no-paths
+    ;; case; here we pass one explicit existing dir. Arrange-act-assert shape:
+    ;; create the offender up front, then run check once.
     (fs/with-temp-dir [dir {}]
       (let [dir-str (str dir)]
         (spit (str dir-str "/bad.txt") "text")
@@ -120,10 +120,9 @@
           (is (= [[(str dir-str "/bad.txt") :needs-append]]
                  (map (juxt :path :status) outcomes)))))))
 
-  (testing "defaults composition: two existing dirs, offender in only one"
-    ;; AC6 end-to-end: both default dirs exist but only one has an offender;
-    ;; the clean dir contributes nothing. Complements the previous case which
-    ;; tests a missing dir alongside an existing one.
+  (testing "multiple explicit dirs: two existing dirs, offender in only one"
+    ;; End-to-end with explicit paths: both given dirs exist but only one has
+    ;; an offender; the clean dir contributes nothing.
     (fs/with-temp-dir [dir {}]
       (let [src   (str dir "/src")
             test-d (str dir "/test")
