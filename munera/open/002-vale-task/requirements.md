@@ -3,13 +3,13 @@
 ## Purpose
 
 Provide a project-neutral `vale` bb task that checks prose with
-[Vale](https://vale.sh) over a project's configured paths. The value is a
-zero-argument check command: a project fixes its prose paths (and Vale
-command) once in `bb.edn`, so a human or an LLM can check prose by running
-just `bb vale`, without knowing which paths or arguments to pass;
-command-line arguments override the defaults. Path selection is the
-task's only feature; Vale and its `.vale.ini` own file
-selection within those paths, alert levels and output.
+[Vale](https://vale.sh) on a project's configured paths. The value is a
+zero-argument check command: a project fixes its prose paths (and optionally
+the Vale command) once in `bb.edn`, so a human or an LLM can check prose by
+running just `bb vale`. A positional path supplied on the command line
+overrides the configured defaults for that invocation. Path selection is the
+task's only feature; Vale's `.vale.ini` owns file matching within the supplied
+paths, alert levels and output.
 
 ## Source
 
@@ -26,18 +26,22 @@ bundler/gems) are project knowledge and are not embedded here.
   `:task`, matching existing tasks.
 - **Project-neutral** (AGENTS.md): code in `src/hugoduncan/bb_task_lib/vale.clj`
   with a `run` entry; project context comes from the `run` opts map in the
-  consumer's `bb.edn` (defaults) and command-line arguments (overrides).
-- **Vale is authoritative**: the task does not model Vale's arguments or
-  duplicate its config or behaviour (globs, extensions, alert levels,
-  output formats). Anything beyond paths belongs in `.vale.ini`, or in a
-  direct `vale` invocation.
+  consumer's `bb.edn` (defaults) and positional command-line paths (overrides).
+- **Vale is authoritative for linting**: the task does not model Vale's
+  options or duplicate its config or lint behaviour (globs, extensions,
+  alert levels, output formats). Persistent options belong in `.vale.ini`;
+  use a direct `vale` invocation for option-only commands.
+- **Paths, not arbitrary arguments**: the task's supported command line is
+  zero arguments or one or more positional paths. Option-like arguments are
+  invalid at this boundary, rather than being forwarded with ambiguous
+  default-path behavior.
 
 ## Requirements
 
 - **R1** — `bb vale` runs the Vale command on the resolved paths. Paths
   are resolved with the shared helper
   `hugoduncan.bb-task-lib.default-paths/resolve-paths` (task 003):
-  command-line arguments, when given, override the defaults and are passed
+  positional paths, when given, override the defaults and are passed
   unchanged and unfiltered to the command; otherwise the task's default
   paths (built-in `["."]`) are filtered by existence, and if none remain
   the task prints "No paths to check." and exits 0 without running Vale.
@@ -45,29 +49,29 @@ bundler/gems) are project knowledge and are not embedded here.
   valid `.vale.ini` is a consumer prerequisite; the task does not detect
   or compensate for its absence. Without one, Vale exits 2 (Vale 3.29.0:
   `E100 [.vale.ini not found]`), which R4 handles without task-specific
-  handling. _(E2, E3; task 003 R1, R3, R5, R6)_
-- **R2** — No Vale option modelling: every command-line argument is
-  forwarded verbatim to the configured command. The task recognises no
-  flags of its own and does not reject, escape, interpret, classify or
-  support Vale options. It does not promise that option-like arguments
-  reach Vale as literal paths: Vale interprets its own CLI, so an argument
-  such as `--minAlertLevel=error` or `--help` is handled by Vale. Any
-  command-line arguments override the defaults. The task provides no
-  Vale-option support of its own; persistent configuration belongs in
-  `.vale.ini`.
-  _(user, 2026-12-18; supersedes E4–E6, E13, E14 and treating `--help`
-  as a literal path)_
+  handling. The explicit `.` default is required: Vale 3.29.0 invoked with
+  no path arguments prints help instead of checking the current directory.
+  _(E2, E3; task 003 R1, R3, R5, R6; 2026-12-18 challenge)_
+- **R2** — Arguments beginning with `-` are rejected before path resolution
+  or command execution, with `Invalid argument: <argument>` plus one
+  trailing newline to stderr and exit 2. No command is run. The task provides
+  no Vale-option support of its own; persistent configuration belongs in
+  `.vale.ini`, and option-only or mixed-option invocations use direct Vale.
+  This supersedes the previous verbatim-forwarding decision: forwarding an
+  option without a path made bare Vale print help and exit 0, defeating the
+  task's zero-argument check contract. _(2026-12-18 challenge)_
 - **R3** — The task exits with the command's exit code. _(E10)_
-- **R4** — Vale exit code 2 means Vale itself failed at runtime (e.g. bad
-  config, missing style), as opposed to 1 (prose alerts at error level).
-  On exit code 2 the task writes exactly
+- **R4** — When the command is Vale, or a transparent `:command` wrapper
+  that propagates Vale's exit status and stderr (e.g. `bundle exec vale`),
+  Vale exit code 2 means Vale itself failed at runtime (e.g. bad config,
+  missing style), as opposed to 1 (prose alerts at error level). On exit
+  code 2 the task writes exactly
   `Vale failed to run (exit 2); this is not a prose error.` plus one
   trailing newline to stderr and exits 2. For other exit codes the task
-  adds no message. The same rule applies to a wrapper
-  `:command` (e.g. `bundle exec vale`), relying on the wrapper passing
-  Vale's exit code through; the wrapper's own failures are not detected
-  (E12). Verified locally: Vale 3.29.0 exits 2 on a config naming a
-  missing style. _(E11)_
+  adds no message. The wrapper's own failures are not detected (E12), so
+  arbitrary wrappers are not given this diagnostic guarantee. Verified
+  locally: Vale 3.29.0 exits 2 on a config naming a missing style. _(E11,
+  narrowed 2026-12-18)_
 - **R4a** — When the command cannot be started at all (e.g. its program
   is not on PATH), the task writes exactly
   `Could not run <command>: <reason>` plus one trailing newline to stderr,
@@ -98,17 +102,19 @@ bundler/gems) are project knowledge and are not embedded here.
 - **AC3** — `bb vale doc/ notes.md` → `vale doc/ notes.md`; defaults not
   appended, even with `:default-paths` set. Argument `missing`
   (nonexistent) → passed to Vale, not dropped, no "No paths to check.".
-  Option-like arguments are forwarded verbatim, with interpretation left
-  to Vale.
-- **AC4** — Command exits 0 / 1 / 2 / 3 → the task exits with the same code.
-- **AC5** — Command exits 2 → stderr is exactly
+- **AC3b** — `bb vale --minAlertLevel=error`, `bb vale doc/ --help`, and
+  `bb vale -x` each write `Invalid argument: <argument>` plus one trailing
+  newline to stderr, exit 2, and do not run the command or resolve paths.
+  With several invalid arguments, only the first is reported.
+- **AC4** — For Vale or a transparent wrapper, command exits 0 / 1 / 2 / 3
+  → the task exits with the same code.
+- **AC5** — For Vale or a transparent wrapper, exit 2 → stderr is exactly
   `Vale failed to run (exit 2); this is not a prose error.` with one
   trailing newline; exits 0, 1, 3 → the task adds no message.
-- **AC5b** — The R4 rule applied to exit code 2 (the code Vale returns
-  when no `.vale.ini` is found): a command result of exit 2 → stderr is
-  exactly `Vale failed to run (exit 2); this is not a prose error.` with
-  a trailing newline, and the task exits 2, with no missing-config
-  special handling. _(E2; user, 2026-12-18)_
+- **AC5b** — Vale 3.29.0 with no `.vale.ini`, invoked with the required `.`
+  path, exits 2. The task adds exactly R4's message, exits 2, and performs
+  no missing-config detection or special handling. _(E2; user, 2026-12-18;
+  validated 2026-12-18)_
 - **AC5a** — Controlled launch failure for command
   `["no-such-vale-xyz"]` and error message `<reason>` → stderr is exactly
   `Could not run no-such-vale-xyz: <reason>` with one trailing newline,
@@ -120,14 +126,15 @@ bundler/gems) are project knowledge and are not embedded here.
 ## Scope
 
 In scope: task namespace, `bb.edn` registration, tests of command
-construction, path resolution (defaults and command-line overrides) and
-exit handling.
+construction, rejection of option-like arguments, path resolution (defaults
+and positional-path overrides) and exit handling. Include a small integration
+check against Vale 3.29.0 for the bare-invocation behavior that motivated R1
+and R2; unit tests continue to use fake runners and need no installed Vale.
 
-Out of scope: task-specific Vale-option handling; installing Vale (R4a only
-reports it missing);
-`bundle install` / gem setup (E8); detecting a missing Vale inside a
-wrapper (E12); file-type filtering (E15); shipping Vale styles or
-`.vale.ini`.
+Out of scope: Vale-option forwarding or support; installing Vale (R4a only
+reports it missing); `bundle install` / gem setup (E8); detecting a missing
+Vale inside a wrapper (E12); file-type filtering (E15); shipping Vale styles
+or `.vale.ini`; treating `.vale.ini` as a source of default path arguments.
 
 ## Dependency
 
@@ -153,8 +160,15 @@ scope · E15 out of scope · command opts key is `:command`.
 E1 a kept in path form: a single file or directory is checked by passing
 it as a command-line path.
 
-Superseded by "no Vale option modelling" (user, 2026-12-18): E4–E6, E13,
-E14 (task-specific pass-through of Vale options), and treating `--help` as
-a literal path. Command-line arguments are forwarded verbatim and Vale
-owns their interpretation. Task value settled: the zero-argument configured
-check is the value; the task is kept.
+Superseded by R2 (2026-12-18 challenge): the earlier option-forwarding and
+"no Vale option modelling" decisions, including E4–E6, E13, E14, the related
+pass-through acceptance wording, and treating `--help` as a literal path.
+The zero-argument configured check and
+positional-path overrides are kept; arbitrary CLI arguments are not.
+
+Challenge findings (2026-12-18): Vale 3.29.0 ignores top-level `Paths` as a
+non-core option; it prints help when invoked without path arguments; and an
+options-only invocation can therefore exit 0 without checking prose. These
+are design counterexamples, not additional questions to iterate on. The
+narrowed contract preserves the task's value while removing that ambiguous
+behavior.
