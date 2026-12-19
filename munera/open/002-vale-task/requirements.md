@@ -41,9 +41,11 @@ bundler/gems) are project knowledge and are not embedded here.
   unchanged and unfiltered; otherwise the task's default paths (built-in
   `["."]`) are filtered by existence, and if none remain the task prints
   "No paths to check." and exits 0 without running Vale.
-  Vale's config (or its built-in defaults when no `.vale.ini` exists)
-  decides which files under those paths are checked. _(E2, E3; task 003
-  R1, R3, R5, R6)_
+  Vale's config decides which files under those paths are checked. A
+  valid `.vale.ini` is a consumer prerequisite; the task does not detect
+  or compensate for its absence. Without one, Vale exits 2 (Vale 3.29.0:
+  `E100 [.vale.ini not found]`), which R4 handles without task-specific
+  handling. _(E2, E3; task 003 R1, R3, R5, R6)_
 - **R2** — No Vale option modelling: every command-line argument is
   treated as a path. The task recognises no flags of its own and does not
   interpret, classify or support Vale options; as in task 003 (R4), an
@@ -95,6 +97,11 @@ bundler/gems) are project knowledge and are not embedded here.
 - **AC5** — Command exits 2 → stderr contains
   `Vale failed to run (exit 2); this is not a prose error.`; exits 0, 1, 3
   → that message is absent.
+- **AC5b** — The R4 rule applied to exit code 2 (the code Vale returns
+  when no `.vale.ini` is found): a command result of exit 2 → stderr is
+  exactly `Vale failed to run (exit 2); this is not a prose error.` with
+  a trailing newline, and the task exits 2, with no missing-config
+  special handling. _(E2; user, 2026-12-18)_
 - **AC5a** — `(run {:command ["no-such-vale-xyz"]})` → stderr starts with
   `Could not run no-such-vale-xyz:`, exit 1, no stack trace.
 - **AC6** — `(run {:command ["bundle" "exec" "vale"]})` runs
@@ -123,10 +130,11 @@ command-line paths), not through `run` (`System/exit`).
 
 ## Resolved decisions (user, 2026-12-18)
 
-E2 run with Vale defaults · E3 defer to Vale config · E7 c · E8 out of
-scope · E9 moot (command is a vector) · E10 Vale's exit code · E11 report
-runtime failure distinctly · E12 out of scope · E15 out of scope ·
-command opts key is `:command`.
+E2 run with Vale defaults; a valid `.vale.ini` is a consumer prerequisite,
+and its absence receives no task-specific handling beyond R4 · E3 defer to
+Vale config · E7 c · E8 out of scope · E9 moot (command is a vector) · E10
+Vale's exit code · E11 report runtime failure distinctly · E12 out of
+scope · E15 out of scope · command opts key is `:command`.
 
 E1 a kept in path form: a single file or directory is checked by passing
 it as a command-line path.
