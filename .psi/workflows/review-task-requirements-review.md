@@ -37,6 +37,20 @@ exception is not a granted exception. If the outcome needs an exception or other
 choice the records do not settle, state the question and cite the conflict. Do
 not propose a correction that assumes the answer or hides the conflict.
 
+Before detailed findings, check that the task is fit for review. Each
+deliverable must have a reader or an observable effect in this task. A
+governing record must not leave open a point that a requirement decides. The
+task must have one concern. A failure of this check is a human choice (reduce
+the task, or decide the open point in its record), not a correctable finding.
+
+Ask each question at its source. When a requirement depends on an open
+question or an Unknown of a governing record, ask that open question and state
+that its answer belongs in that record. Do not ask for a task-local reading,
+exception or refinement, and do not ask a narrower question that avoids the
+open one. When a requirement conflicts with one record, check the other
+governing records for the same conflict before saving, and ask one question
+that names them all.
+
 For each explicit reference to an entry in the task's `project-requirements.md`,
 read that entry and verify it against the cited governing decision. A missing
 entry remains a finding even if the requirement itself now conforms. Identify
@@ -62,8 +76,36 @@ exception, record or reuse an entry in `requirements-questions.md`. Read the
 entire verified file before deciding whether an entry already asks for the same
 human decision. Follow advancing pagination as for `requirements.md`; omitted
 text or a failed read blocks the save. Reuse the existing entry even if its
-wording differs. Preserve existing text, answers and checkboxes. Append each
-new entry in this form, with its answer blank:
+wording differs. Preserve existing text, answers and checkboxes.
+
+Check convergence before you append a question. Consider the entries after the
+last entry whose question starts with `CONVERGENCE:`, or all entries when none
+exists. The review is not converging when one of these holds:
+
+- a new question concerns an earlier answer, or a task decision that an
+  earlier answer created;
+- a new question asks about the same conflict as an earlier question, for
+  another clause or another record;
+- six or more of those entries are already answered.
+
+Then do not append the new questions as separate entries. Append one entry
+whose question starts with `CONVERGENCE:` and gives, in this order:
+
+1. the earlier and the new questions, in groups by the record or the answer
+   that each one concerns;
+2. for each group, the smallest set of upstream questions that settles it, and
+   the record that owns each;
+3. each deliverable that has no reader in this task;
+4. the word count of `requirements.md` at each of its last four commits
+   (read-only `git log` and `git show`);
+5. the new questions, verbatim;
+6. the options: decide the upstream questions in their records; reduce or
+   split the task; or continue, and answer the new questions in this entry.
+
+More review rounds do not settle a review that is not converging. Only the
+human chooses the option.
+
+Append each new entry in this form, with its answer blank:
 
 ```text
 - [ ] REQUIREMENTS_QUESTION: <question>
@@ -79,7 +121,10 @@ Report every outstanding human choice as blocking feedback, whether saved or
 not. Never present it as a correctable finding.
 
 For each correctable finding, identify the affected requirement, cite the record
-(path and relevant decision or answer), and explain what it settles. Report any
+(path and relevant decision or answer), and explain what it settles. Report
+correctable findings also when human choices are outstanding: the workflow
+corrects them before it stops. For each one, state whether it depends on an
+outstanding choice. Report any
 blocker or outstanding choice before the status line. End with exactly one of the
 following lines, at column zero, with one ASCII space after the colon and no
 other whitespace or text on that line:
