@@ -8,6 +8,14 @@
   [{:keys [paths]} {:keys [default-paths] :or {default-paths ["."]}}]
   (default-paths/resolve-paths paths default-paths))
 
+(defn- start-check
+  "Start the command, keeping launch exceptions separate from child results."
+  [start-process request]
+  (try
+    {:child (start-process request)}
+    (catch Exception error
+      {:launch-error error})))
+
 (defn- run-task
   "Validate arguments and return the status of the prose check."
   [args opts start-process]
@@ -20,5 +28,11 @@
         (do (println "No paths to check.")
             0)
         (let [command (get opts :command ["vale"])
-              child (start-process {:cmd (into command paths) :inherit true})]
-          (:exit @child))))))
+              request {:cmd (into command paths) :inherit true}
+              {:keys [child launch-error]} (start-check start-process request)]
+          (if launch-error
+            (binding [*out* *err*]
+              (println (str "Could not run " (str/join " " command) ": "
+                            (ex-message launch-error)))
+              1)
+            (:exit @child)))))))

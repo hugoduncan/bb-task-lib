@@ -28,7 +28,7 @@
 
 (defn- task-result
   "Capture task output and the launch requests reaching the process boundary."
-  [args opts child-exit]
+  [args opts start-process]
   (let [out (java.io.StringWriter.)
         err (java.io.StringWriter.)
         launches (atom [])
@@ -36,7 +36,7 @@
                (@#'vale/run-task args opts
                                  (fn [request]
                                    (swap! launches conj request)
-                                   (delay {:exit child-exit}))))]
+                                   (start-process request))))]
     {:out (str out) :err (str err) :exit exit :launches @launches}))
 
 (deftest invalid-arguments-test
@@ -50,7 +50,7 @@
                             [["--"] "--"]]]
       (is (= {:out "" :err (str "Invalid argument: " invalid "\n")
               :exit 2 :launches []}
-             (task-result args {:default-paths unreadable-defaults} 0))
+             (task-result args {:default-paths unreadable-defaults} nil))
           (pr-str args)))))
 
 (deftest no-paths-test
@@ -58,7 +58,7 @@
   (fs/with-temp-dir [root {}]
     (doseq [defaults [[(str (fs/path root "missing"))] []]]
       (is (= {:out "No paths to check.\n" :err "" :exit 0 :launches []}
-             (task-result [] {:default-paths defaults} 3))
+             (task-result [] {:default-paths defaults} nil))
           (pr-str defaults)))))
 
 (deftest launch-test
@@ -80,4 +80,31 @@
         (testing scenario
           (is (= {:out "" :err "" :exit exit
                   :launches [{:cmd argv :inherit true}]}
-                 (task-result args opts exit))))))))
+                 (task-result args opts (fn [_] (delay {:exit exit}))))))))))
+
+(deftest launch-failure-test
+  ;; A failed start produces exactly one diagnostic and is never retried.
+  (let [command ["bundle" "exec" "vale"]
+        result (task-result ["my notes.md"] {:command command}
+                            (fn [_] (throw (ex-info "denied" {}))))]
+    (is (= {:out "" :err "Could not run bundle exec vale: denied\n"
+            :exit 1 :launches [{:cmd (conj command "my notes.md") :inherit true}]}
+           result))))
+
+(deftest non-launch-exceptions-test
+  ;; Resolution and waiting failures are not launch failures.
+  (doseq [phase ["resolution" "wait"]]
+    (testing phase
+      (let [failure (ex-info (str phase " failed") {})
+            fail (fn [_] (throw failure))
+            [args opts start-process]
+            (case phase
+              "resolution" [[] {:default-paths (eduction (map fail) ["."])} nil]
+              "wait" [["doc"] {} (fn [_] (delay (fail nil)))])
+            err (java.io.StringWriter.)
+            caught (binding [*err* err]
+                     (try
+                       (@#'vale/run-task args opts start-process)
+                       (catch Exception error error)))]
+        (is (identical? failure caught))
+        (is (= "" (str err)))))))

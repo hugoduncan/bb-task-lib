@@ -20,7 +20,7 @@ after each step. Use [design.md](design.md) for exact outputs and statuses.
   streams and statuses, independent overrides, one `:cmd`/`:inherit` map
   and unchanged child status. Test private functions, not `run`. Confirm the
   path seam no longer triggers an unused-private-var warning. (R1–R3, R5)
-- [ ] **2.2** Limit error handling to the starter call. Test a `denied`
+- [x] **2.2** Limit error handling to the starter call. Test a `denied`
   launch of `bundle exec vale` for the exact diagnostic without paths or
   trace, no retry and exit 1. Distinguish child exits from launch failure;
   verify resolver and wait exceptions propagate. (R3, R4)

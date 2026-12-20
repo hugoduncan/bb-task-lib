@@ -48,4 +48,5 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
   - Exit code propagated from cljfmt
 - Default-path convention: `hugoduncan.bb-task-lib.default-paths/resolve-paths` (task 003) — explicit paths unchanged, defaults existence-filtered; used by cljfmt, clj-kondo, file-lengths, trailing-newline via `(run opts)` `:default-paths`
 
-- Task 002 (Vale): step 2.1 complete in munera/open/002-vale-task; next is 2.2 (isolate launch failures). Start via `babashka.process/process` with `:cmd` and `:inherit` in one map; handle only launch errors, preserving child output/status including exit 2.
+- Task 002 (Vale): step 2.2 complete in munera/open/002-vale-task; next is
+  3.1 (wire and register `vale`). Keep child waiting outside the launch handler.

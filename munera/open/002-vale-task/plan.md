@@ -53,7 +53,9 @@ exceptions only at the starter call. For `bundle exec vale` and an appended
 path, throw `denied` from the starter. Assert one attempt, status 1, empty
 stdout and exactly `Could not run bundle exec vale: denied\n` on stderr.
 Contrast a child returning 1 or 2 and a result throwing on dereference. Check
-that neither wait nor path-resolution exceptions become launch diagnostics.
+that wait and path-resolution exceptions propagate unchanged, with no
+launch diagnostic. The successful-start tests from 2.1 already cover
+child exits 1 and 2 with empty task streams.
 
 ## 3. Expose and verify `bb vale` (R1–R3, R5, R6)
 

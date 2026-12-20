@@ -45,8 +45,9 @@ newline; the other stream stays empty.
    write `No paths to check.` to stdout and return 0 without launching.
 3. **Start once (R3, R4).** Append the nonempty path vector to the command
    vector. Pass the resulting argv as `:cmd` with `:inherit true` to
-   `babashka.process/process`. Do not join or tokenize arguments. Catch
-   launch exceptions only around the starter call. On failure, write
+   `babashka.process/process`. Do not join or tokenize arguments. A private start helper catches
+   exceptions only around the starter call and returns either the child or
+   the launch exception. On failure, write
    `Could not run <command>: <reason>` to stderr and return 1, without a
    trace or retry. Join only the original command elements with single
    spaces for display; use the exception message verbatim as the reason.
