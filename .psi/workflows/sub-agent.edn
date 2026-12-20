@@ -4,6 +4,6 @@
    :contributions
    [{:type :template,
      :text "{{input}}",
-     :vars {"input" {:from :workflow-input, :path [:input]}}}]}],
+     :vars {"input" {:from :workflow-input :path [:input]}}}]}],
  :name "sub-agent",
  :description "Use the workflow input directly as the sub-agent prompt"}

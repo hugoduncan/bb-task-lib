@@ -2,9 +2,12 @@
 
 λ identity(bb-task-lib). babashka_task_library | terse | concise | precise | complete | fast | elegant
 
+λ verification. `bb test` is the authoritative full suite for implementation and review.
+  Skip `poly test :dev`: this standalone Babashka library is not a Polylith workspace.
+
 λtask(opts).  impl ∈ project_neutral
               | knowledge(project) ≡ ∅ ∧ ¬embedded
-              | context(project) → cli_opts(opts) | runtime_only
+              | context(project) → cli_opts(opts ∧ args) | runtime_only
               | opts: {--paths [...] | --max N | --config ... | --name ...}
               | default(opts) → sensible ∧ ¬required
               | ∀ project: task(opts(project)) → correct

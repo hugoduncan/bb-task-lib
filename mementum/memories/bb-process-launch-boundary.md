@@ -1,0 +1,3 @@
+🔁 In pass-through tasks, distinguish failure to start a program from failure reported by the program. Build the argv vector before the launch handler. Catch launch exceptions only around `(babashka.process/process {:cmd argv :inherit true})`. Dereference the child outside that handler and return its `:exit` unchanged. Even a wrapper reporting a missing tool is a child outcome, not a launch failure.
+
+Test the distinction with a starter throwing `java.io.IOException` (an `ex-info` fixture alone can hide an overly narrow catch), a child returning nonzero, and a child throwing on dereference. Only the first should trigger a launch diagnostic.

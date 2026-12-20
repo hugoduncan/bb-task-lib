@@ -3,8 +3,12 @@
 
   Usage: bb trailing-newline [--fix] [path ...]
 
-  Paths default to src/ and test/ if none are given."
-  (:require [babashka.fs :as fs]))
+  Paths default to src/ and test/ if none are given.
+
+  Project configuration via bb.edn:
+    Pass {:default-paths [\"src\" \"dev\" \"test\"]} to run to replace defaults."
+  (:require [babashka.fs :as fs]
+            [hugoduncan.bb-task-lib.default-paths :as default-paths]))
 
 (def ^:private binary-probe-size 8192)
 
@@ -70,10 +74,8 @@
       (cond
         (= arg "--fix") (recur (next args) true paths)
         :else           (recur (next args) fix? (conj paths arg)))
-      (let [explicit (vec (distinct paths))]
-        {:fix       fix?
-         :paths     (if (seq explicit) explicit ["src" "test"])
-         :defaults? (empty? explicit)}))))
+      {:fix   fix?
+       :paths paths})))
 
 ;;; ---------------------------------------------------------------------------
 ;;; I/O layer: walker mechanics, read/classify/act, factored seam
@@ -161,35 +163,34 @@
           (vswap! outcomes conj {:path path-str :status nil :error? true
                                  :message (ex-message e)}))))))
 
+(defn- effective-paths
+  "Test seam: resolve paths from parsed opts and run opts."
+  [parsed-opts {:keys [default-paths]}]
+  (default-paths/resolve-paths (:paths parsed-opts)
+                               (or default-paths ["src" "test"])))
+
 (defn check-files
   "Factored seam: walk paths, classify files, optionally fix, return outcome
-  data. Returns {:outcomes [...] :no-paths? bool}. Outcomes are sorted by :path
-  and contain only interesting entries: offending/repaired files
-  and I/O-error entries. Overlapping path arguments (e.g. `src` plus
+  data. Returns {:outcomes [...]}. Assumes `effective-paths` has already
+  resolved the no-paths case; callers branch on that before calling. Outcomes
+  are sorted by :path and contain only interesting entries: offending/repaired
+  files and I/O-error entries. Overlapping path arguments (e.g. `src` plus
   `src/foo.clj`) read each file at most once: files are tracked by canonical
   form as they are visited."
-  [{:keys [fix paths defaults?] :as _opts}]
-  ;; Filter default paths with fs/exists?; explicit paths are never filtered
-  (let [effective-paths (if defaults?
-                          (filterv #(fs/exists? %) paths)
-                          paths)
-        ;; canonical-form dedup: keep the first spelling of each path
-        ;; (canonical-key's normalise fallback rarely fails).
-        effective-paths (loop [[p & more] effective-paths kept #{} acc []]
-                          (if p
-                            (let [k (canonical-key p)]
-                              (recur more (conj kept k)
-                                     (if (contains? kept k) acc (conj acc p))))
-                            (vec acc)))
-        no-paths?       (and defaults? (empty? effective-paths))]
-    (if no-paths?
-      {:outcomes [] :no-paths? true}
-      (let [outcomes   (volatile! [])
-            seen-files (volatile! #{})]
-        (doseq [path-arg effective-paths]
-          (walk-one-path! path-arg outcomes seen-files fix))
-        {:outcomes (sort-by :path @outcomes)
-         :no-paths? false}))))
+  [{:keys [fix paths]}]
+  ;; Canonical-form dedup: keep the first spelling of each path
+  ;; (canonical-key's normalise fallback rarely fails).
+  (let [unique-paths (loop [[p & more] paths kept #{} acc []]
+                       (if p
+                         (let [k (canonical-key p)]
+                           (recur more (conj kept k)
+                                  (if (contains? kept k) acc (conj acc p))))
+                         (vec acc)))
+        outcomes     (volatile! [])
+        seen-files   (volatile! #{})]
+    (doseq [path-arg unique-paths]
+      (walk-one-path! path-arg outcomes seen-files fix))
+    {:outcomes (sort-by :path @outcomes)}))
 
 (defn- report-outcome!
   "Report a single outcome to stderr."
@@ -215,15 +216,17 @@
   "Entry point for bb task. Parses args, checks/fixes files, reports results,
   and exits via should-fail?. Check mode: exits 1 if any offending files.
   Fix mode: exits non-zero only on I/O errors; successful repairs exit 0."
-  []
-  (let [opts   (parse-opts *command-line-args*)
-        result (check-files opts)]
-    (if (:no-paths? result)
-      (do
-        (println "No paths to check.")
-        (System/exit 0))
-      (let [outcomes (:outcomes result)
-            fix?     (:fix opts)]
-        ;; Report each outcome, then exit
-        (run! report-outcome! outcomes)
-        (System/exit (if (should-fail? outcomes fix?) 1 0))))))
+  ([] (run {}))
+  ([run-opts]
+   (let [opts     (parse-opts *command-line-args*)
+         resolved (effective-paths opts run-opts)]
+     (if (:no-paths? resolved)
+       (do
+         (println "No paths to check.")
+         (System/exit 0))
+       (let [outcomes (:outcomes (check-files (assoc opts
+                                                     :paths (:paths resolved))))
+             fix?     (:fix opts)]
+         ;; Report each outcome, then exit
+         (run! report-outcome! outcomes)
+         (System/exit (if (should-fail? outcomes fix?) 1 0)))))))
