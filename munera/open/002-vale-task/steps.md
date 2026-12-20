@@ -7,7 +7,7 @@ after each step. Use [design.md](design.md) for exact outputs and statuses.
 
 ## 1. Select paths
 
-- [ ] **1.1** Create `vale.clj` and `vale_test.clj`. Delegate private
+- [x] **1.1** Create `vale.clj` and `vale_test.clj`. Delegate private
   `effective-paths` to the shared resolver. Assert exact maps locally for `.`,
   filtered and empty defaults, and explicit paths including duplicates,
   missing names and spaces. Do not change the shared test helper. (R1, R5)
@@ -18,7 +18,8 @@ after each step. Use [design.md](design.md) for exact outputs and statuses.
   path seam and at most one injected start. In `vale_test.clj`, verify first
   flag rejection before resolution, no start on empty results, exact task
   streams and statuses, independent overrides, one `:cmd`/`:inherit` map
-  and unchanged child status. Test private functions, not `run`. (R1–R3, R5)
+  and unchanged child status. Test private functions, not `run`. Confirm the
+  path seam no longer triggers an unused-private-var warning. (R1–R3, R5)
 - [ ] **2.2** Limit error handling to the starter call. Test a `denied`
   launch of `bundle exec vale` for the exact diagnostic without paths or
   trace, no retry and exit 1. Distinguish child exits from launch failure;

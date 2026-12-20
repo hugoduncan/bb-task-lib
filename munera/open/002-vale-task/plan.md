@@ -26,7 +26,9 @@ subsequent change (`bb test --nses hugoduncan.bb-task-lib.vale-test`).
 
 Extend `vale.clj` and `vale_test.clj` in both steps. Exercise the private task
 function with raw arguments, opts and an injected starter, never `run`.
-Capture task stdout and stderr separately. Use the exact stream, newline and
+Capture task stdout and stderr separately. Once routing uses the path seam,
+check lint to confirm the interim unused-private-var warning is gone.
+Use the exact stream, newline and
 status expectations in [design outcomes 1–4](design.md#task-decisions-and-outcomes).
 
 **2.1 — Route arguments to zero or one start.** With 1.1 available, validate
