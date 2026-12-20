@@ -30,7 +30,7 @@ after each step. Use [design.md](design.md) for exact outputs and statuses.
 - [x] **3.1** Add both `run` arities in `vale.clj`, passing the real process
   starter and exiting with the private function's result. Register `vale`
   in `bb.edn`. Confirm `bb tasks` describes the check and `.` default. (R5, R6)
-- [ ] **3.2** Add subprocess checks in `vale_test.clj` with fake `vale` and
+- [x] **3.2** Add subprocess checks in `vale_test.clj` with fake `vale` and
   `bundle` first on PATH. Verify the repository and consumer invocations in
   the [coverage table](plan.md#coverage-review), including exact argv and
   early exits. Compare stdout and stderr separately, byte-for-byte, for both

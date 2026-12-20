@@ -24,3 +24,9 @@ existing unused-private-var warning for `run-task`.
 Focused Vale tests passed (23 assertions), as did `bb test` (150 assertions).
 Formatting passed for both Vale files and `bb.edn`; lint reported no errors
 or warnings.
+
+## Step 3.2
+
+Focused Vale tests passed (37 assertions), as did `bb test` (164 assertions).
+Formatting passed for the changed test namespace; lint reported no errors or
+warnings for both Vale namespaces.

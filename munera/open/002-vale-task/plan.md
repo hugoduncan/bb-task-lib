@@ -73,7 +73,7 @@ fake `vale` and `bundle` executables first on the subprocess PATH. Record each
 invocation and individual arguments separately from the two output streams.
 Use the consumer working directory to control whether `doc` exists.
 
-Check the [acceptance examples](design.md#acceptance-review) below. For both
+Check the [acceptance examples](design.md#acceptance-review). For both
 commands compare distinct stdout and stderr byte-for-byte and inspect the
 actual status for 0, 1, 2 and 3. Include a failure emitted by `bundle` itself.
 A fake starter alone cannot prove stream inheritance or `System/exit` wiring.
@@ -82,7 +82,7 @@ Finish with `bb test`; no installed Vale, wrapper or `.vale.ini` is required.
 ## Coverage review
 
 Numbers follow the [requirements' acceptance criteria](requirements.md#acceptance-criteria)
-in order. This maps planned evidence, not completed tests.
+in order. See [steps.md](steps.md) for completion status.
 
 | Criterion | Implementation and verification |
 | --- | --- |

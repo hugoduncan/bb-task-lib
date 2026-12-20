@@ -72,7 +72,10 @@ hardcodes `["src" "test"]`, not `["."]`. A fake starter records calls and
 returns a dereferenceable exit result or throws a controlled launch exception.
 Capture task output separately. For inherited streams, run a subprocess with
 fake `vale` and `bundle` executables first on its PATH and capture its two
-streams separately. No installed Vale or real wrapper is needed.
+streams separately. The POSIX shell fixtures append NUL-delimited argv to a
+temporary file so a run can show exact arguments, repeated launches, or no
+launch independently of stdout and stderr. No installed Vale or real wrapper
+is needed.
 
 | Requirement | Observable check |
 | --- | --- |

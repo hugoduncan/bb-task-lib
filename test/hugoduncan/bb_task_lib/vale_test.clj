@@ -17,6 +17,11 @@
         (testing "only existing configured defaults remain"
           (is (= {:paths [doc] :no-paths? false}
                  (resolve-paths {:paths []} {:default-paths [doc missing]}))))
+        (testing "filtering defaults preserves the order and spelling of survivors"
+          (let [second-dir (str (fs/create-dir (fs/path root "more docs")))]
+            (is (= {:paths [second-dir doc] :no-paths? false}
+                   (resolve-paths {:paths []}
+                                  {:default-paths [second-dir missing doc]})))))
         (testing "all missing defaults and explicitly empty defaults produce no paths"
           (doseq [defaults [[missing] []]]
             (is (= {:paths [] :no-paths? true}
@@ -117,3 +122,92 @@
                            :out :string :err :string})]
     (is (zero? exit) err)
     (is (re-find #"(?m)^vale\s+Check prose with Vale \(defaults to \.\)$" out))))
+
+(defn- fake-tools
+  "Install fixture commands that log NUL-delimited argv and emit raw streams."
+  [root]
+  (let [bin (fs/create-dir (fs/path root "bin"))
+        log (fs/path root "argv")]
+    (doseq [tool ["vale" "bundle"]]
+      (let [executable (fs/path bin tool)]
+        (spit (str executable)
+              (str "#!/bin/sh\n"
+                   "printf '%s\\000' \"${0##*/}\" \"$@\" >> \"$VALE_TEST_LOG\"\n"
+                   "printf '%s\\n\\n' \"$VALE_TEST_OUT\"\n"
+                   "printf '%s' \"$VALE_TEST_ERR\" >&2\n"
+                   "exit \"$VALE_TEST_EXIT\"\n"))
+        (fs/set-posix-file-permissions executable "rwx------")))
+    {:bin bin :log log}))
+
+(defn- consumer-project
+  "Write a consumer registration with the given Vale options."
+  [root opts]
+  (spit (str (fs/path root "bb.edn"))
+        (pr-str {:deps {'hugoduncan/bb-task-lib
+                        {:local/root (str (fs/cwd))}}
+                 :tasks {'vale {:requires '([hugoduncan.bb-task-lib.vale :as vale])
+                                :task (list 'vale/run opts)}}})))
+
+(defn- invoke-vale
+  "Return the task outcome and raw invocation log for one CLI run."
+  [{:keys [bin log]} dir args {:keys [out err exit]}]
+  (fs/delete-if-exists log)
+  (let [result @(process/process
+                 {:cmd (into ["bb" "vale"] args)
+                  :dir (str dir)
+                  :extra-env {"PATH" (str bin fs/path-separator (System/getenv "PATH"))
+                              "VALE_TEST_LOG" (str log)
+                              "VALE_TEST_OUT" out
+                              "VALE_TEST_ERR" err
+                              "VALE_TEST_EXIT" (str exit)}
+                  :out :string :err :string})]
+    (assoc (select-keys result [:out :err :exit])
+           :argv-log (when (fs/exists? log) (slurp (str log))))))
+
+(defn- argv-log
+  "Encode expected arguments without losing boundaries or trailing separators."
+  [argv]
+  (apply str (map #(str % \u0000) argv)))
+
+(deftest child-outcomes-test
+  ;; Exercise the real bb registration and consumer override at the OS boundary.
+  (fs/with-temp-dir [root {}]
+    (let [tools (fake-tools root)
+          command ["bundle" "exec" "vale"]]
+      (consumer-project root {:command command})
+      (doseq [[dir program] [[(fs/cwd) ["vale"]] [root command]]
+              exit [0 1 2 3]]
+        (testing (str (first program) " exits " exit)
+          (let [out (str (first program) " stdout")
+                err (if (and (= program command) (= exit 3))
+                      "bundle: could not find Vale"
+                      (str (first program) " stderr"))]
+            (is (= {:out (str out "\n\n") :err err :exit exit
+                    :argv-log (argv-log (conj program "."))}
+                   (invoke-vale tools dir [] {:out out :err err :exit exit})))))))))
+
+(deftest consumer-paths-test
+  ;; Verify path selection and no-launch outcomes through bb's CLI forwarding.
+  (fs/with-temp-dir [root {}]
+    (let [tools (fake-tools root)
+          doc (fs/path root "doc")
+          child {:out "stdout" :err "stderr" :exit 0}
+          checked {:out "stdout\n\n" :err "stderr" :exit 0}]
+      (consumer-project root {:default-paths ["doc" "missing"]})
+      (fs/create-dir doc)
+      (testing "only existing defaults reach the command"
+        (is (= (assoc checked :argv-log (argv-log ["vale" "doc"]))
+               (invoke-vale tools root [] child))))
+      (testing "explicit missing paths replace defaults and spaces stay literal"
+        (is (= (assoc checked :argv-log (argv-log ["vale" "missing" "my notes.md"]))
+               (invoke-vale tools root ["missing" "my notes.md"] child))))
+      (fs/delete doc)
+      (testing "no existing defaults means no launch"
+        (is (= {:out "No paths to check.\n" :err "" :exit 0 :argv-log nil}
+               (invoke-vale tools root [] child))))
+      (testing "only the first dash-prefixed argument is reported"
+        (doseq [[args invalid] [[["doc" "--help" "-x"] "--help"] [["-x"] "-x"]]]
+          (is (= {:out "" :err (str "Invalid argument: " invalid "\n")
+                  :exit 2 :argv-log nil}
+                 (invoke-vale tools root args child))
+              (pr-str args)))))))
