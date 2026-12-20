@@ -63,7 +63,8 @@ child exits 1 and 2 with empty task streams.
 `vale.clj` per [project conventions](design.md#project-conventions-r1-r5-r6).
 Supply `*command-line-args*`, opts and `babashka.process/process`; only `run` calls `System/exit`.
 Register `vale` in `bb.edn` with `:requires`, `:task` and `:doc`. Confirm
-`bb tasks` advertises the prose check and `.` default.
+`bb tasks` advertises the prose check and `.` default with a subprocess
+listing test. Cover absent CLI arguments (`nil`) at the private task seam.
 
 **3.2 — Verify the actual process boundary.** Extend `vale_test.clj` to run
 `bb vale` as a subprocess against the repository registration and a temporary

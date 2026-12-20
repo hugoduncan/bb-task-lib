@@ -35,7 +35,11 @@
   trailing-newline
   {:doc "Check or fix missing/surplus trailing newlines (defaults to check on src/ + test/)"
    :requires ([hugoduncan.bb-task-lib.trailing-newline :as trailing-newline])
-   :task (trailing-newline/run)}}
+   :task (trailing-newline/run)}
+  vale
+  {:doc "Check prose with Vale (defaults to .)"
+   :requires ([hugoduncan.bb-task-lib.vale :as vale])
+   :task (vale/run)}}
  ;; Standalone task library: consume via a local/path dependency on this repo,
  ;; e.g. {:deps {hugoduncan/bb-task-lib {:local/root "/path/to/bb-task-lib"}}}
  :deps {hugoduncan/bb-task-lib {:local/root "."}}}

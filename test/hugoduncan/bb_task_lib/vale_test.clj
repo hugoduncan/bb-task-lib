@@ -1,5 +1,6 @@
 (ns hugoduncan.bb-task-lib.vale-test
   (:require [babashka.fs :as fs]
+            [babashka.process :as process]
             [clojure.test :refer [deftest is testing]]
             [hugoduncan.bb-task-lib.vale :as vale]))
 
@@ -69,7 +70,7 @@
           defaults {:default-paths [doc missing]}
           command {:command ["bundle" "exec" "vale" "--fixed arg"]}]
       (doseq [[scenario args opts argv exit]
-              [["built-in defaults" [] {} ["vale" "."] 0]
+              [["built-in defaults without CLI arguments" nil {} ["vale" "."] 0]
                ["path override" [] defaults ["vale" doc] 1]
                ["command override" [] {:command ["bundle" "exec" "vale"]}
                 ["bundle" "exec" "vale" "."] 2]
@@ -108,3 +109,11 @@
                        (catch Exception error error)))]
         (is (identical? failure caught))
         (is (= "" (str err)))))))
+
+(deftest task-listing-test
+  ;; Consumers should be able to discover the task and its default path.
+  (let [{:keys [exit out err]}
+        @(process/process {:cmd ["bb" "tasks"]
+                           :out :string :err :string})]
+    (is (zero? exit) err)
+    (is (re-find #"(?m)^vale\s+Check prose with Vale \(defaults to \.\)$" out))))

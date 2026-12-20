@@ -1,6 +1,7 @@
 (ns hugoduncan.bb-task-lib.vale
   "Route a Vale prose check."
-  (:require [clojure.string :as str]
+  (:require [babashka.process :as process]
+            [clojure.string :as str]
             [hugoduncan.bb-task-lib.default-paths :as default-paths]))
 
 (defn- effective-paths
@@ -36,3 +37,12 @@
                             (ex-message launch-error)))
               1)
             (:exit @child)))))))
+
+(defn run
+  "Check prose and exit with the check's status.
+
+   Use :default-paths to replace the current directory default and
+   :command to replace the default Vale command."
+  ([] (run {}))
+  ([opts]
+   (System/exit (run-task *command-line-args* opts process/process))))

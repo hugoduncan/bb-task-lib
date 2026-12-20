@@ -66,7 +66,8 @@ all child outcomes without capturing, decoding or buffering child output.
 ## Acceptance review
 
 Use `@#'vale/effective-paths` and `@#'vale/run-task`, never `run` in
-unit tests. Assert the exact path result locally: the shared test helper
+unit tests. Exercise absent CLI arguments as `nil` at the task seam and
+check discovery through `bb tasks`. Assert the exact path result locally: the shared test helper
 hardcodes `["src" "test"]`, not `["."]`. A fake starter records calls and
 returns a dereferenceable exit result or throws a controlled launch exception.
 Capture task output separately. For inherited streams, run a subprocess with
