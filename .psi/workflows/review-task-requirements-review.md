@@ -27,6 +27,14 @@ repeat the offset or skip unread lines. For an absent file, omitted content
 (including a binary warning), or any failed or incomplete page, report the file
 and cause as a blocker. Do not infer the missing requirements.
 
+First check the scope of each task requirement. It must name the parts of
+broader requirements and decisions that apply and explicitly state which
+parts are out of scope and do not govern it. Apply all checks below only
+to the parts that govern that requirement. An exclusion is not a request
+for an exception. Do not raise questions about excluded work. If an
+in-scope outcome cannot be met without it, show the dependency and report
+the scope conflict instead.
+
 Apply the requirements review skill, including who benefits, constraints,
 quality targets, and consistency with governing records. Agreement with policy
 alone does not establish completeness. Read applicable task decisions, task-local
