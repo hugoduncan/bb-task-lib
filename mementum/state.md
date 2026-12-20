@@ -48,4 +48,4 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
   - Exit code propagated from cljfmt
 - Default-path convention: `hugoduncan.bb-task-lib.default-paths/resolve-paths` (task 003) — explicit paths unchanged, defaults existence-filtered; used by cljfmt, clj-kondo, file-lengths, trailing-newline via `(run opts)` `:default-paths`
 
-- Task 002 (Vale): simplified requirements for re-review; select paths and preserve command output/status, including exit 2.
+- Task 002 (Vale): requirements review passed; ready for design; select paths and preserve command output/status, including exit 2.
