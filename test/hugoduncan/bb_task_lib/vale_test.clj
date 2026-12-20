@@ -46,18 +46,24 @@
     {:out (str out) :err (str err) :exit exit :launches @launches}))
 
 (deftest invalid-arguments-test
-  ;; Reject the first dash-prefixed argument before touching path defaults.
-  (let [unreadable-defaults (eduction (map (fn [_]
-                                             (throw (ex-info "Read defaults" {}))))
-                                      ["."])]
-    (doseq [[args invalid] [[["doc" "--help" "-x"] "--help"]
-                            [["-x"] "-x"]
-                            [["-"] "-"]
-                            [["--"] "--"]]]
-      (is (= {:out "" :err (str "Invalid argument: " invalid "\n")
-              :exit 2 :launches []}
-             (task-result args {:default-paths unreadable-defaults} nil))
-          (pr-str args)))))
+  ;; Explicit paths bypass defaults, so count entry to the path seam itself.
+  (let [resolve-paths @#'vale/effective-paths
+        resolutions (atom 0)]
+    (with-redefs [vale/effective-paths (fn [parsed opts]
+                                         (swap! resolutions inc)
+                                         (resolve-paths parsed opts))]
+      (doseq [[args invalid] [[["doc" "--help" "-x"] "--help"]
+                              [["-x"] "-x"]
+                              [["-"] "-"]
+                              [["--"] "--"]]]
+        (testing (pr-str args)
+          (is (= {:out "" :err (str "Invalid argument: " invalid "\n")
+                  :exit 2 :launches []}
+                 (task-result args {} nil)))
+          (is (zero? @resolutions))))
+      (testing "valid input reaches the observed resolver"
+        (task-result ["doc"] {} (fn [_] (delay {:exit 0})))
+        (is (= 1 @resolutions))))))
 
 (deftest no-paths-test
   ;; Neither missing nor empty defaults should reach the process boundary.
@@ -92,7 +98,7 @@
   ;; A failed start produces exactly one diagnostic and is never retried.
   (let [command ["bundle" "exec" "vale"]
         result (task-result ["my notes.md"] {:command command}
-                            (fn [_] (throw (ex-info "denied" {}))))]
+                            (fn [_] (throw (java.io.IOException. "denied"))))]
     (is (= {:out "" :err "Could not run bundle exec vale: denied\n"
             :exit 1 :launches [{:cmd (conj command "my notes.md") :inherit true}]}
            result))))
@@ -119,9 +125,15 @@
   ;; Consumers should be able to discover the task and its default path.
   (let [{:keys [exit out err]}
         @(process/process {:cmd ["bb" "tasks"]
-                           :out :string :err :string})]
+                           :out :string :err :string})
+        entry (re-find #"(?m)^vale\h+.*$" out)]
     (is (zero? exit) err)
-    (is (re-find #"(?m)^vale\s+Check prose with Vale \(defaults to \.\)$" out))))
+    (is (some? entry) out)
+    (when entry
+      (is (re-find #"(?i)\bprose\b" entry))
+      (is (re-find #"(?i)\b(check|lint)\w*\b" entry))
+      (is (re-find #"(?i)\bdefaults?\b" entry))
+      (is (re-find #"[\s(:=`'\"]\.(?![\w./])" entry)))))
 
 (defn- fake-tools
   "Install fixture commands that log NUL-delimited argv and emit raw streams."
@@ -133,8 +145,8 @@
         (spit (str executable)
               (str "#!/bin/sh\n"
                    "printf '%s\\000' \"${0##*/}\" \"$@\" >> \"$VALE_TEST_LOG\"\n"
-                   "printf '%s\\n\\n' \"$VALE_TEST_OUT\"\n"
-                   "printf '%s' \"$VALE_TEST_ERR\" >&2\n"
+                   "printf '%s\\377\\n\\n' \"$VALE_TEST_OUT\"\n"
+                   "printf '%s\\376' \"$VALE_TEST_ERR\" >&2\n"
                    "exit \"$VALE_TEST_EXIT\"\n"))
         (fs/set-posix-file-permissions executable "rwx------")))
     {:bin bin :log log}))
@@ -160,9 +172,20 @@
                               "VALE_TEST_OUT" out
                               "VALE_TEST_ERR" err
                               "VALE_TEST_EXIT" (str exit)}
-                  :out :string :err :string})]
-    (assoc (select-keys result [:out :err :exit])
-           :argv-log (when (fs/exists? log) (slurp (str log))))))
+                  :out :bytes :err :bytes})]
+    {:out (vec (:out result)) :err (vec (:err result)) :exit (:exit result)
+     :argv-log (when (fs/exists? log) (slurp (str log)))}))
+
+(defn- text-bytes
+  [text]
+  (vec (.getBytes text "UTF-8")))
+
+(defn- child-outcome
+  "Expect distinct invalid UTF-8 bytes (0xff and 0xfe) and two stdout newlines."
+  [{:keys [out err exit]}]
+  {:out (conj (text-bytes out) -1 10 10)
+   :err (conj (text-bytes err) -2)
+   :exit exit})
 
 (defn- argv-log
   "Encode expected arguments without losing boundaries or trailing separators."
@@ -181,10 +204,10 @@
           (let [out (str (first program) " stdout")
                 err (if (and (= program command) (= exit 3))
                       "bundle: could not find Vale"
-                      (str (first program) " stderr"))]
-            (is (= {:out (str out "\n\n") :err err :exit exit
-                    :argv-log (argv-log (conj program "."))}
-                   (invoke-vale tools dir [] {:out out :err err :exit exit})))))))))
+                      (str (first program) " stderr"))
+                child {:out out :err err :exit exit}]
+            (is (= (assoc (child-outcome child) :argv-log (argv-log (conj program ".")))
+                   (invoke-vale tools dir [] child)))))))))
 
 (deftest consumer-paths-test
   ;; Verify path selection and no-launch outcomes through bb's CLI forwarding.
@@ -192,7 +215,7 @@
     (let [tools (fake-tools root)
           doc (fs/path root "doc")
           child {:out "stdout" :err "stderr" :exit 0}
-          checked {:out "stdout\n\n" :err "stderr" :exit 0}]
+          checked (child-outcome child)]
       (consumer-project root {:default-paths ["doc" "missing"]})
       (fs/create-dir doc)
       (testing "only existing defaults reach the command"
@@ -203,11 +226,11 @@
                (invoke-vale tools root ["missing" "my notes.md"] child))))
       (fs/delete doc)
       (testing "no existing defaults means no launch"
-        (is (= {:out "No paths to check.\n" :err "" :exit 0 :argv-log nil}
+        (is (= {:out (text-bytes "No paths to check.\n") :err [] :exit 0 :argv-log nil}
                (invoke-vale tools root [] child))))
       (testing "only the first dash-prefixed argument is reported"
         (doseq [[args invalid] [[["doc" "--help" "-x"] "--help"] [["-x"] "-x"]]]
-          (is (= {:out "" :err (str "Invalid argument: " invalid "\n")
+          (is (= {:out [] :err (text-bytes (str "Invalid argument: " invalid "\n"))
                   :exit 2 :argv-log nil}
                  (invoke-vale tools root args child))
               (pr-str args)))))))

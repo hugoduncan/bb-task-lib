@@ -17,6 +17,18 @@
     (catch Exception error
       {:launch-error error})))
 
+(defn- run-check
+  "Run the command on resolved paths and report only launch failures."
+  [command paths start-process]
+  (let [request {:cmd (into command paths) :inherit true}
+        {:keys [child launch-error]} (start-check start-process request)]
+    (if launch-error
+      (binding [*out* *err*]
+        (println (str "Could not run " (str/join " " command) ": "
+                      (ex-message launch-error)))
+        1)
+      (:exit @child))))
+
 (defn- run-task
   "Validate arguments and return the status of the prose check."
   [args opts start-process]
@@ -28,15 +40,7 @@
       (if no-paths?
         (do (println "No paths to check.")
             0)
-        (let [command (get opts :command ["vale"])
-              request {:cmd (into command paths) :inherit true}
-              {:keys [child launch-error]} (start-check start-process request)]
-          (if launch-error
-            (binding [*out* *err*]
-              (println (str "Could not run " (str/join " " command) ": "
-                            (ex-message launch-error)))
-              1)
-            (:exit @child)))))))
+        (run-check (get opts :command ["vale"]) paths start-process)))))
 
 (defn run
   "Check prose and exit with the check's status.

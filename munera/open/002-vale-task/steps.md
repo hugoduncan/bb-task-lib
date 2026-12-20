@@ -36,3 +36,16 @@ after each step. Use [design.md](design.md) for exact outputs and statuses.
   early exits. Compare stdout and stderr separately, byte-for-byte, for both
   commands at statuses 0–3, including a wrapper failure. Run `bb test`.
   (R1–R3, R5, R6)
+
+## Authorised corrections
+
+- [x] Observe entry to the real path seam for invalid arguments and a valid
+  control (`task-test-review-01`, `test-shaper-01`,
+  `review-task-implementation-01`, `code-shaper-01`).
+- [x] Exercise launch failure with `IOException` (`task-test-review-02`).
+- [x] Compare raw child stream bytes for both commands (`task-test-review-03`,
+  `test-shaper-02`).
+- [x] Check the Vale listing for meaning rather than exact wording
+  (`review-task-implementation-02`, `task-test-review-04`, `test-shaper-03`).
+- [x] Document Vale registration and behaviour for consumers (`review-task-docs-001`).
+- [x] Extract nonempty-path execution from routing (`code-shaper-02`).

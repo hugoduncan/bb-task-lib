@@ -48,6 +48,6 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
   - Exit code propagated from cljfmt
 - Default-path convention: `hugoduncan.bb-task-lib.default-paths/resolve-paths` (task 003) — explicit paths unchanged, defaults existence-filtered; used by cljfmt, clj-kondo, file-lengths, trailing-newline via `(run opts)` `:default-paths`
 
-- Task 002 (Vale): implementation checklist complete in
-  munera/open/002-vale-task. Subprocess checks cover repository and consumer
-  registrations without installed Vale.
+- Task 002 (Vale): six authorised corrections verified in
+  munera/open/002-vale-task. Tests observe validation before resolution
+  and compare raw subprocess bytes without installed Vale.

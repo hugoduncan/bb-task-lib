@@ -30,3 +30,15 @@ or warnings.
 Focused Vale tests passed (37 assertions), as did `bb test` (164 assertions).
 Formatting passed for the changed test namespace; lint reported no errors or
 warnings for both Vale namespaces.
+
+## Authorised correction batch
+
+Focused Vale tests passed (9 tests, 46 assertions); `bb test` passed (20 tests,
+173 assertions). Both namespaces passed cljfmt and clj-kondo. The README
+registration matches `bb.edn`; checked behaviour against R1–R6 and the tests.
+Temporary copies caught premature resolution, an ExceptionInfo-only handler,
+one-byte changes on either stream and missing, incorrect or misplaced listing
+information. Equivalent listing wording passed. No mutations remain.
+
+`poly test :dev` returned 0 but ran no tests: this standalone library has no
+Polylith workspace. Git diff checks passed.
