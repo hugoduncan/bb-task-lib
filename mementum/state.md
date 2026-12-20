@@ -19,7 +19,7 @@ task-name
 Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
 
 ## Status
-`:gordian`, `:clj-kondo`, `:cljfmt` tasks added and registered.
+`:gordian`, `:clj-kondo`, `:cljfmt`, `:vale` tasks added and registered.
 
 ## Completed Tasks
 - `:gordian` — `src/hugoduncan/bb_task_lib/gordian.clj`
@@ -49,5 +49,5 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
 - Default-path convention: `hugoduncan.bb-task-lib.default-paths/resolve-paths` (task 003) — explicit paths unchanged, defaults existence-filtered; used by cljfmt, clj-kondo, file-lengths, trailing-newline via `(run opts)` `:default-paths`
 
 - Task 002 (Vale): six authorised corrections verified in
-  munera/open/002-vale-task. Tests observe validation before resolution
+  munera/closed/002-vale-task. Tests observe validation before resolution
   and compare raw subprocess bytes without installed Vale.

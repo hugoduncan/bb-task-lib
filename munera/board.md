@@ -2,7 +2,7 @@
 
 ## Backlog
 
-- [ ] munera/open/002-vale-task — Add a project-neutral :vale bb task (prose lint via Vale), derived from arch-book's vale task.
+_(empty)_
 
 ## In Progress
 
