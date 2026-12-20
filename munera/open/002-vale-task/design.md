@@ -64,7 +64,7 @@ all child outcomes without capturing, decoding or buffering child output.
 
 ## Acceptance review
 
-Use `@#'vale/effective-paths` and the private task function, never `run` in
+Use `@#'vale/effective-paths` and `@#'vale/run-task`, never `run` in
 unit tests. Assert the exact path result locally: the shared test helper
 hardcodes `["src" "test"]`, not `["."]`. A fake starter records calls and
 returns a dereferenceable exit result or throws a controlled launch exception.
@@ -80,5 +80,3 @@ streams separately. No installed Vale or real wrapper is needed.
 | R2 | `doc --help -x` reports only `--help`; `-x` reports `-x`. Assert exact stderr, empty stdout, status 2 and no resolver or starter call. |
 | R3, R5 | Overriding only the command yields `["bundle" "exec" "vale" "."]`. For both commands compare distinct stdout and stderr byte-for-byte and status for 0, 1, 2 and 3, including the custom program's own failure. |
 | R4 | For that custom command, throw a launch error with message `denied`; expect exactly `Could not run bundle exec vale: denied\n` on stderr, empty stdout and status 1. |
-
-Ready to plan.

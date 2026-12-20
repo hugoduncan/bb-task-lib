@@ -14,7 +14,7 @@ after each step. Use [design.md](design.md) for exact outputs and statuses.
 
 ## 2. Decide whether to launch and return a status
 
-- [ ] **2.1** In `vale.clj`, route raw CLI arguments through validation, the
+- [x] **2.1** In `vale.clj`, route raw CLI arguments through validation, the
   path seam and at most one injected start. In `vale_test.clj`, verify first
   flag rejection before resolution, no start on empty results, exact task
   streams and statuses, independent overrides, one `:cmd`/`:inherit` map

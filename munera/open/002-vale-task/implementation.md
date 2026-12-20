@@ -5,3 +5,10 @@
 Focused Vale tests passed (5 assertions), as did `bb test` (132 assertions)
 and formatting for both new files. Lint found no errors and only the interim
 unused-private-var warning for `effective-paths`. No lint suppression was added.
+
+## Step 2.1
+
+Focused tests passed (16 assertions), as did `bb test` (143 assertions) and
+formatting checks for both Vale files. Lint reported no errors; the path
+seam warning is gone. The sole warning is now the private `run-task`, which
+will be used by the public entry point in step 3.1.

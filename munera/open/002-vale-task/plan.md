@@ -38,7 +38,8 @@ options map supplied to the fake starter and return a dereferenceable exit
 map. Verify:
 
 - `doc --help -x` and `-x` reject only the first offending argument. Include
-  `-` and `--`. Observe zero resolver calls as well as zero starts; a missing
+  `-` and `--`. Observe zero resolver calls as well as zero starts; use defaults that throw when read
+  for the option-only cases rather than replacing the resolver. A missing
   start alone cannot establish validation order.
 - With no CLI arguments, test all-missing defaults and `:default-paths []`.
   Assert zero starts, the no-path message and status 0 for both.
