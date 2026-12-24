@@ -27,6 +27,13 @@ User, 2026-12-24:
 - The command line accepts only paths and rejects options, as `vale` does. The
   task thus never combines command-line options with the default options.
 
+## Keep the launch code local
+
+- Decision: repeat the start and wait code of `vale.clj` and `outdated.clj`.
+- Alternative: extract a shared helper. Task 004 said to reconsider this when a
+  third task needs it. Reconsidered here: it changes the code of two closed
+  tasks, so it is a separate concern, for a task of its own.
+
 ## Evidence for the scope
 
 lychee 0.24.2, 2026-12-24, on a temporary project:

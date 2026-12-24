@@ -59,6 +59,9 @@ repeats a check.
 - The shared helper gives the result. Explicit paths are unchanged, unfiltered
   and in order. Default paths keep their order and spelling, and those that do
   not exist are dropped.
+- The existence filter treats a default path as literal, so a glob such as
+  `doc/*.md` is normally dropped. The task adds no glob support. lychee can
+  read glob characters in a path that it receives.
 - If the helper reports no paths, the task writes `No paths to check.` and a
   newline to stdout, writes nothing to stderr, and returns 0. It builds no
   request. This applies to default paths that are all absent, and to
@@ -89,11 +92,25 @@ Rules:
 - **Directory.** The request names no directory, so the program runs in the
   task's current directory.
 
-The `run` docstring describes both opts and their built-in values.
-
 Checked 2026-12-24 with lychee 0.24.2: `--offline --exclude "a b" .` checks
 `.` and reports a broken relative link. `--exclude` takes one value, so the
 path that follows it stays an input.
+
+### Documentation
+
+The `run` docstring describes both opts and their built-in values. It says that
+`:default-options` replaces all the built-in options, and that each default
+path is a literal file or directory, not a glob.
+
+`README.md` gets a section, as for `vale` and `outdated`. It has the
+registration, the two opts with the same two rules, and these limits:
+
+- lychee must be on `PATH`. The command line accepts only paths.
+- An option that needs a value must have it in `:default-options`.
+- A check that finds no documents exits 0. For a directory, lychee skips hidden
+  files and files that Git ignores.
+- Status 2 can mean a broken link, an option that lychee rejects, or an
+  argument that the task rejects. The message distinguishes them.
 
 ### Data values
 
@@ -111,8 +128,9 @@ defined result that the project owns:
 
 - A default path that starts with `-` is not rejected. R5 applies to the
   command line only. lychee reads it as an option.
-- A default option that takes several values can take the paths that follow it
-  as its values. lychee then reports the problem (R6).
+- A default option without its value can take the first path as that value.
+  lychee decides the result (R6), which can be a check of fewer paths with
+  status 0.
 
 Only the rule for a present key is defined. A key whose value is `nil` is
 outside the domain.
@@ -153,10 +171,11 @@ line of paths only. The design adds these task-level decisions. None is
 project-wide.
 
 - **A namespace of its own, with the structure of `vale.clj`.** Alternative: a
-  launch helper shared with `vale` and `outdated`. Not chosen, as in task 004:
-  it changes the code of two closed tasks, and the policy is already the same
-  in all three. Only the mechanism is repeated.
-- **No `:command` opt.** `vale` has one. R1 to R3 name only `:default-options`
+  launch helper shared with `vale` and `outdated`. Task 004 said to reconsider
+  it when a third task needs it, and this is the third. Reconsidered, and not
+  chosen for this task: it changes the code of two closed tasks, which is a
+  separate concern and can be a task of its own. Nothing here prevents it.
+- **No `:command` opt.** `vale` has one. R3 and R4 name only `:default-options`
   and `:default-paths`, and `:default-options` already gives a project its
   options. Alternative: accept `:command` for consistency with `vale`. Not
   chosen, because it adds a second way to set options and is not required.
@@ -170,9 +189,10 @@ project-wide.
 
 ## Trade-offs
 
-- A project that sets `:default-options` to add one option must repeat
-  `--offline`, or its web links are checked. This follows from the user's
-  decision on replacement. The `run` docstring states it.
+- A project that sets `:default-options` must repeat each built-in option that
+  it wants to keep. Without `--offline`, its web links are checked. Without
+  `--include-fragments`, its `#heading` anchors are not. `lychee.toml` can also
+  set both. This follows from the user's decision on replacement.
 - lychee's status 1 (an input path that does not exist) is the same as the
   task's status for a failed start. Only the diagnostic distinguishes them.
 - lychee's status 2 (a broken link, or an option that it rejects) is the same
@@ -180,7 +200,7 @@ project-wide.
   them.
 - A Babashka process stays alive while lychee runs. If only that process is
   terminated, lychee can continue. `vale` has the same behaviour, and lychee
-  changes no file.
+  does not edit the documents that it checks.
 - The launch code repeats that of `vale.clj` and `outdated.clj`.
 
 ## Acceptance review
@@ -196,7 +216,7 @@ NUL, in files apart from its output. A project that needs opts registers
 | AC1 | Registration with `:doc` | `bb tasks` in this repository |
 | AC2 | Start request with both built-in values; no directory | Subprocess. The record has one invocation, the task's directory, and exactly the three arguments. |
 | AC3 | Explicit paths are unfiltered and replace only the paths | Subprocess. `missing` does not exist. The record is the two built-in options and the three paths. |
-| AC4 | Replacement rule for options | Subprocess, for `["--exclude" "a b"]` and for `[]`. |
+| AC4 | Replacement rule for options | Subprocess, for `["--exclude" "a b"]` and for `[]`. Unit: the start request for project options with command-line paths has those options and those paths, and no built-in option (R4). |
 | AC5 | Path selection with `:default-paths` | Subprocess, for one path present and for none. In the second case the record files do not exist, and the test compares stdout, stderr and the status. |
 | AC6 | Validation before path selection | Subprocess, with and without an existing default path. The record files do not exist. A unit test of the task function can also show that the path helper is not reached, as in `vale_test.clj`. |
 | AC7 | `:inherit true`; status returned unchanged | Subprocess. The fake writes distinct bytes, which include invalid UTF-8, to stdout and stderr. The test compares raw bytes and the status for 0, 1, 2 and 3. |
