@@ -18,11 +18,11 @@ _(empty)_
 
 ## Plan
 
-- munera/open/006-shared-launch-helper — Extract the launch code that `vale`, `outdated` and `lychee` repeat into one helper, with no change for users. Plan and steps written. Next: plan review.
+_(empty)_
 
 ## In Progress
 
-_(empty)_
+- munera/open/006-shared-launch-helper — Extract the launch code that `vale`, `outdated` and `lychee` repeat into one helper, with no change for users. Implementation in progress.
 
 ## Done
 

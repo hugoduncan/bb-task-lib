@@ -9,7 +9,7 @@ No evidence obligation is open, so no step cites one
 
 ## 1. Helper
 
-- [ ] **1.1** Create `launch.clj` with the one public function
+- [x] **1.1** Create `launch.clj` with the one public function
   `launch/exit-status` (request, program name, starter), and `launch_test.clj`.
   Catch only around the start, and dereference outside the handler. Test with
   recording fake starters and separately captured `*out*` and `*err*`: an
