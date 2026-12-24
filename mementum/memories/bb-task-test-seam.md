@@ -5,3 +5,5 @@ An injected starter cannot prove exit wiring or stream inheritance. For pass-thr
 If Babashka fails before the fake starts, the fake's record files do not exist. Return nil for them and put the exit status and stderr in the assertion message; otherwise a file-read exception hides the cause.
 
 To test a missing program, set PATH to an empty directory, start bb by its absolute path, and load a copy of `src` through a relative `:paths` entry (absolute entries are rejected).
+
+Also run this repository's own `bb.edn` entry with the fake, from the repository root. `bb tasks` and temporary consumer projects still pass when that entry's `:task` names a missing function.
