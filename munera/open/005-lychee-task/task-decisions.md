@@ -15,6 +15,18 @@
 - Evidence: the trials below. `--suggest` gave no suggestion for a broken
   relative link, and changed no file.
 
+## Defaults and command line
+
+User, 2026-12-24:
+
+- The default path is `"."`. The default options are `--offline` and
+  `--include-fragments`.
+- Project options replace the built-in options, as `:default-paths` replaces
+  the built-in paths. A project that omits `--offline` thus has its web links
+  checked.
+- The command line accepts only paths and rejects options, as `vale` does. The
+  task thus never combines command-line options with the default options.
+
 ## Evidence for the scope
 
 lychee 0.24.2, 2026-12-24, on a temporary project:
@@ -29,3 +41,15 @@ lychee 0.24.2, 2026-12-24, on a temporary project:
 - `--offline` does not block an input that is a URL: lychee tries to fetch it
   (found by the scope review).
 - lychee has no `check` subcommand. It reads the word as an input path.
+
+## Evidence for the requirements
+
+lychee 0.24.2, 2026-12-24, on temporary projects:
+
+- `--offline --include-fragments .` reports a missing file and a missing
+  `#heading`, and exits 2. It excludes a web link.
+- `--include-fragments .` reads `.` as the input, not as the option's value.
+- `--offline` has priority over `offline = false` in `lychee.toml`. Without
+  `--offline`, `offline = true` in that file applies.
+- For `.`, lychee skips hidden files and files that Git ignores. It checks them
+  if they are named as inputs.
