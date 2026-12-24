@@ -8,3 +8,11 @@ Append-only.
   its first production caller, so clj-kondo reports it as unused until then.
 - A test beyond the plan: a version that contains quotes and braces stays one
   string in the EDN (design, EDN text rule).
+
+## 2026-12-24 — Step 2.1
+
+- `run-task` takes `[args opts start-process]`, as in `vale.clj`. Step 3.1's
+  `run` is its first production caller. Its unused-private-var warning is the
+  only lint warning until then.
+- Waiting inside the exception handler, tried as a temporary mutation, makes
+  `wait-failure-test` fail.

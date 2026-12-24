@@ -16,3 +16,24 @@
                  "-M:bb-task-lib/antq" "-m" "antq.core"]
                 args)
      :inherit true}))
+
+(defn- start-antq
+  "Start the request, keeping launch exceptions separate from child results."
+  [start-process request]
+  (try
+    {:child (start-process request)}
+    (catch Exception error
+      {:launch-error error})))
+
+(defn- run-task
+  "Run antq on the arguments and return its status.
+
+   Reports only a failure to start the program."
+  [args opts start-process]
+  (let [{:keys [child launch-error]}
+        (start-antq start-process (start-request args opts))]
+    (if launch-error
+      (binding [*out* *err*]
+        (println (str "Could not run clojure: " (ex-message launch-error)))
+        1)
+      (:exit @child))))

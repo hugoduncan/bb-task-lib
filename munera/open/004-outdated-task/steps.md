@@ -16,7 +16,7 @@ Before step 1.1, create `implementation.md` for the append-only log. Follow
 
 ## 2. Launch
 
-- [ ] **2.1** Add the launch helper and the private task function with an
+- [x] **2.1** Add the launch helper and the private task function with an
   injected starter. Catch only around the start. Test statuses 0, 1 and 3
   with no task output, an `IOException` start with the exact diagnostic and
   status 1, and a wait exception that propagates with no diagnostic. The

@@ -44,3 +44,46 @@
     (let [args ["--upgrade" "--force" "--help" "a b" ""]]
       (is (= (expected-request "2.11.1276" args)
              (readable-request args {}))))))
+
+(defn- task-result
+  "Capture the task's output, its status or exception, and its start requests."
+  [args opts start-process]
+  (let [out (java.io.StringWriter.)
+        err (java.io.StringWriter.)
+        launches (atom [])
+        starter (fn [request]
+                  (swap! launches conj request)
+                  (start-process request))
+        outcome (binding [*out* out *err* err]
+                  (try
+                    {:exit (@#'outdated/run-task args opts starter)}
+                    (catch Exception error
+                      {:thrown error})))]
+    (assoc outcome :out (str out) :err (str err) :launches @launches)))
+
+(deftest launch-test
+  ;; Every status of a started program is the task's status, without comment.
+  (let [args ["--upgrade" "a b"]
+        opts {:antq-version "2.10.1"}
+        request (@#'outdated/start-request args opts)]
+    (doseq [exit [0 1 3]]
+      (testing (str "status " exit)
+        (is (= {:exit exit :out "" :err "" :launches [request]}
+               (task-result args opts (fn [_] (delay {:exit exit})))))))))
+
+(deftest launch-failure-test
+  ;; A failed start gives exactly one diagnostic and is not retried.
+  (is (= {:exit 1
+          :out ""
+          :err "Could not run clojure: denied\n"
+          :launches [(@#'outdated/start-request [] {})]}
+         (task-result [] {} (fn [_] (throw (java.io.IOException. "denied")))))))
+
+(deftest wait-failure-test
+  ;; An exception during the wait does not mean that the start failed.
+  (let [failure (ex-info "wait failed" {})]
+    (is (= {:thrown failure
+            :out ""
+            :err ""
+            :launches [(@#'outdated/start-request [] {})]}
+           (task-result [] {} (fn [_] (delay (throw failure))))))))
