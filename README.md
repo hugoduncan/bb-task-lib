@@ -1,11 +1,38 @@
 # BB Task Lib
 
-A library of babashka tasks, usable standalone. Consume the tasks from any
-project via a local/path dependency on this repo:
+A library of [Babashka](https://babashka.org) tasks that you can use from any
+project.
 
-```edn
-{:deps {hugoduncan/bb-task-lib {:local/root "/path/to/bb-task-lib"}}}
+## Installation
+
+You need Babashka, Java and Git. Some tasks need other tools as well.
+
+Add the library to `:deps` in your project's `bb.edn`, and register each task
+that you want in `:tasks`:
+
+```clojure
+{:deps {io.github.hugoduncan/bb-task-lib
+        {:git/sha "e1f409dc3a2ef576485ee61917c94901bf8b1be9"}}
+ :tasks
+ {file-lengths
+  {:doc "Fail when any source file exceeds 800 lines"
+   :requires ([hugoduncan.bb-task-lib.file-lengths :as file-lengths])
+   :task (file-lengths/run)}}}
 ```
+
+Babashka fetches the library from GitHub the first time that you run a task.
+Check the installation with `bb tasks`, then run `bb file-lengths`. This
+repository's [`bb.edn`](bb.edn) has the entries for the other tasks.
+
+There are no tagged releases, so select a version by its full commit SHA. To
+update, replace `:git/sha` with the latest one on `master`:
+
+```sh
+git ls-remote https://github.com/hugoduncan/bb-task-lib.git refs/heads/master
+```
+
+To use a local checkout instead, for example to change the library, replace
+the `:git/sha` map with `{:local/root "/path/to/bb-task-lib"}`.
 
 Task implementations live in `src/hugoduncan/bb_task_lib/` and are wired up as
 babashka tasks via bb's own dependency resolution mechanisms.
