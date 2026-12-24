@@ -19,3 +19,18 @@ Append-only.
   a second start, the wait inside the exception handler, the status not passed
   to `System/exit`, options merged with the built-in ones, and the opts
   ignored.
+
+## 2026-12-24 — Step 4.1
+
+lychee 0.24.2. A temporary project registered `(lychee/run)` and loaded the
+library by `:local/root`. Its `doc.md` had links to `gone.md` (missing),
+`other.md#nope` (missing heading), `other.md#real` (correct) and
+`http://127.0.0.1:9/`, where nothing listened.
+
+- **AC9 — pass.** `bb lychee`: status 2. The report has two errors, `gone.md`
+  ("File not found") and `other.md#nope` ("Cannot find fragment"), with 1 OK
+  and 1 excluded. The SHA-256 of `doc.md` was the same before and after. As a
+  control, `lychee --include-fragments .` also reported the web link
+  ("Connection refused"), so `--offline` is what excludes it.
+- **AC10 — pass.** With both links corrected, `bb lychee`: status 0, 3 OK,
+  0 errors, 1 excluded.

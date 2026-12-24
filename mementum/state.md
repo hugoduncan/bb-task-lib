@@ -19,7 +19,7 @@ task-name
 Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
 
 ## Status
-`:gordian`, `:clj-kondo`, `:cljfmt`, `:vale`, `:outdated` tasks added and registered.
+`:gordian`, `:clj-kondo`, `:cljfmt`, `:vale`, `:outdated`, `:lychee` tasks added and registered.
 
 ## Completed Tasks
 - `:gordian` — `src/hugoduncan/bb_task_lib/gordian.clj`
@@ -58,3 +58,8 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
   - `(run {:antq-version "..."})` replaces the default version; no other opt
   - Start and wait as in `vale.clj`; only a failed start gets a diagnostic
   - antq follows `:local/root`, so `--upgrade` can edit other local projects, including this library
+
+- `:lychee` — `src/hugoduncan/bb_task_lib/lychee.clj` (task 005, implemented, review next)
+  - Runs `lychee --offline --include-fragments .` once; `(run {:default-options [...] :default-paths [...]})` replaces each default independently, never merged
+  - Command line accepts only paths; the first argument that starts with `-` is rejected with status 2, as in `vale.clj`
+  - Start and wait code repeats `vale.clj` and `outdated.clj`; a shared launch helper would be a task of its own

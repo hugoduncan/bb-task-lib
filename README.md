@@ -124,3 +124,46 @@ does not start.
 antq follows `:local/root` dependencies. The report includes the outdated
 dependencies of those local projects, and **`--upgrade` edits their files**.
 This includes this library if your project uses it by local path.
+
+## Link checks
+
+`lychee` checks the links in your documents with
+[lychee](https://github.com/lycheeverse/lychee), which must be on `PATH`. Add
+this entry to `:tasks` in `bb.edn`:
+
+```clojure
+lychee {:doc "Check links in documents with lychee, offline (defaults to .)"
+        :requires ([hugoduncan.bb-task-lib.lychee :as lychee])
+        :task (lychee/run)}
+```
+
+`bb lychee` runs `lychee --offline --include-fragments .`. It reports broken
+relative links and missing `#heading` anchors, and does not check web links.
+lychee also reads your project's `lychee.toml`, if there is one.
+
+To change the defaults, pass either or both of these options to `lychee/run`,
+for example
+`(lychee/run {:default-paths ["doc" "README.md"] :default-options ["--offline"]})`:
+
+- `:default-options` replaces **all** the built-in options, so repeat those
+  that you want to keep. Without `--offline`, lychee checks web links over the
+  network. Each string is one argument: write `["--exclude" "a b"]`.
+- `:default-paths` replaces `["."]`. Each path is a literal file or directory,
+  not a glob. Those that do not exist are dropped. If none remain, the task
+  prints `No paths to check.` and exits 0.
+
+The command line accepts only paths, for example `bb lychee doc 'my notes.md'`.
+They replace the default paths, not the options, and are not filtered. An
+option that needs a value must have it in `:default-options`.
+
+lychee's output and exit status are the task's own:
+
+- Status 2 can mean a broken link, an option that lychee rejects, or an
+  argument that the task rejects because it starts with `-`. The message
+  distinguishes them. For the last, it is `Invalid argument: <argument>`.
+- If the task cannot start lychee, it writes `Could not run lychee: <reason>`
+  to stderr and exits 1.
+- A check that finds no documents exits 0. For a directory, lychee skips
+  hidden files and files that Git ignores. To check one, name it as a path.
+
+`--offline` does not stop lychee from fetching a URL that you give as a path.

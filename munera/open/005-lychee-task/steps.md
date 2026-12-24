@@ -50,10 +50,10 @@ No evidence obligation is open, so no step cites one
 
 ## 4. Manual checks and records
 
-- [ ] **4.1** With a real `lychee`, do AC9 and AC10 on a temporary project
+- [x] **4.1** With a real `lychee`, do AC9 and AC10 on a temporary project
   that registers `(lychee/run)`. Compare a checksum of the document before
   and after AC9. Append one entry for each criterion to `implementation.md`,
   with the lychee version, the command, the status and the result. (AC9,
   AC10)
-- [ ] **4.2** Add the `lychee` section to `README.md` and update
+- [x] **4.2** Add the `lychee` section to `README.md` and update
   `mementum/state.md`. Run `bb test`.
