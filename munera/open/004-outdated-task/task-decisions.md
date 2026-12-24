@@ -38,3 +38,46 @@ Further tests during specification, same versions and date:
 The plan must make the temporary projects of AC7–AC10 use a disposable copy of
 this library if they use it by `:local/root`. Otherwise `--upgrade` can edit
 this worktree, because antq follows `:local/root`.
+
+## Design decisions
+
+Evidence: Clojure CLI 1.12.8.1691, Babashka 1.13.232, antq 2.11.1276,
+2026-12-24. [design.md](design.md) has the details.
+
+### Select antq with an inline alias
+
+- Decision: `clojure -Sdeps <alias with :replace-deps and :replace-paths []>
+  -M:bb-task-lib/antq -m antq.core <arguments>`.
+- Alternative: antq in `:deps` through `-Sdeps`. Rejected: the project's
+  dependencies stay on the classpath (see above), against R5.
+- Alternative: `:replace-deps` without `:replace-paths`. Rejected: the
+  project's source paths stay on the classpath, against R5.
+- Alternative: the `-T` tool interface of antq. Rejected: it takes key and
+  value arguments, so `--upgrade` cannot pass through unchanged (R3).
+- The alias name has a namespace, so that it cannot be confused with an alias
+  of the project.
+
+### Start and wait
+
+- Decision: `babashka.process/process` with `:inherit true`, then wait.
+- Alternative: process replacement, as `gordian` does. Rejected: R7 needs a
+  diagnostic for a failed start, and
+  `mementum/memories/bb-process-launch-boundary.md` gives the pattern.
+
+### Find `clojure` on `PATH`
+
+- Decision: no install step and no `:command` opt.
+- Reason: R1 says that the task needs no options, and R6 permits one opt. The
+  tests replace the program with a fake that is first on `PATH`.
+
+### Name the opt `:antq-version`
+
+- Decision: `(outdated/run {:antq-version "…"})`. The default is `2.11.1276`.
+- Alternative: `:version`. Rejected: it does not say which program.
+- The task does not validate the value. The Clojure CLI reports a bad one.
+
+### Keep the launch code local
+
+- Decision: repeat the start and wait code of `vale.clj`.
+- Alternative: extract a shared helper. Rejected for this task: it changes the
+  code of a closed task. Reconsider when a third task needs it.
