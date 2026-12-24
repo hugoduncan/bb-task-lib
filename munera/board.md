@@ -22,7 +22,7 @@ _(empty)_
 
 ## In Progress
 
-- munera/open/006-shared-launch-helper — Extract the launch code that `vale`, `outdated` and `lychee` repeat into one helper, with no change for users. Implementation in progress.
+- munera/open/006-shared-launch-helper — Extract the launch code that `vale`, `outdated` and `lychee` repeat into one helper, with no change for users. Implementation complete. Next: implementation review.
 
 ## Done
 

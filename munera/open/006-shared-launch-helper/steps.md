@@ -38,10 +38,10 @@ No evidence obligation is open, so no step cites one
 
 ## 3. Verify and record
 
-- [ ] **3.1** Run `bb test`, `bb clj-kondo` and `bb cljfmt`. Record in
+- [x] **3.1** Run `bb test`, `bb clj-kondo` and `bb cljfmt`. Record in
   `implementation.md` the totals of the suite, the empty diff of the three
   task tests against `838b205`, and the result of the source inspection of
   [plan, 3.1](plan.md#3-verify-and-record-ac4-ac5). (AC4, AC5)
-- [ ] **3.2** Update `mementum/state.md`: correct the `:outdated` and
+- [x] **3.2** Update `mementum/state.md`: correct the `:outdated` and
   `:lychee` entries that describe the launch code as repeated, and add an
   entry for the helper.

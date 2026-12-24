@@ -47,6 +47,7 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
   - First non-flag arg consumed as subcommand if it is `check` or `fix`; otherwise treated as a path
   - Exit code propagated from cljfmt
 - Default-path convention: `hugoduncan.bb-task-lib.default-paths/resolve-paths` (task 003) — explicit paths unchanged, defaults existence-filtered; used by cljfmt, clj-kondo, file-lengths, trailing-newline via `(run opts)` `:default-paths`
+- Launch rule: `hugoduncan.bb-task-lib.launch/exit-status` (task 006) — takes the request, the diagnostic name and the starter; only a failed start gives `Could not run <name>: <reason>` and status 1, and it never exits the process; used by vale, outdated, lychee. Use it for new pass-through tasks
 
 - Task 002 (Vale): six authorised corrections verified in
   munera/closed/002-vale-task. Tests observe validation before resolution
@@ -56,10 +57,10 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
   - Pure passthrough to antq on the JVM: `clojure -Sdeps <alias> -M:bb-task-lib/antq -m antq.core <args>`
   - The alias uses `:replace-deps` and `:replace-paths []`, so the project's dependencies and paths are not on antq's classpath. Babashka still resolves the `bb.edn` `:deps` (which can include the project's `deps.edn`) before the task starts
   - `(run {:antq-version "..."})` replaces the default version; no other opt
-  - Start and wait as in `vale.clj`; only a failed start gets a diagnostic
+  - Starts through `launch/exit-status`, with the diagnostic name `clojure`
   - antq follows `:local/root`, so `--upgrade` can edit other local projects, including this library
 
 - `:lychee` — `src/hugoduncan/bb_task_lib/lychee.clj` (task 005, closed)
   - Runs `lychee --offline --include-fragments .` once; `(run {:default-options [...] :default-paths [...]})` replaces each default independently, never merged
   - Command line accepts only paths; the first argument that starts with `-` is rejected with status 2, as in `vale.clj`
-  - Start and wait code repeats `vale.clj` and `outdated.clj`; a shared launch helper would be a task of its own
+  - Starts through `launch/exit-status`, with the diagnostic name `lychee`
