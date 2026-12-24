@@ -18,11 +18,11 @@ _(empty)_
 
 ## Plan
 
-- munera/open/005-lychee-task — Add a `lychee` bb task that checks relative links in documents, with default paths and options per project. Plan and steps written. Next: implement.
+_(empty)_
 
 ## In Progress
 
-_(empty)_
+- munera/open/005-lychee-task — Add a `lychee` bb task that checks relative links in documents, with default paths and options per project. Implementation in progress.
 
 ## Done
 

@@ -10,7 +10,7 @@ No evidence obligation is open, so no step cites one
 
 ## 1. Start request
 
-- [ ] **1.1** Create `lychee.clj` and `lychee_test.clj`. Add the constant of
+- [x] **1.1** Create `lychee.clj` and `lychee_test.clj`. Add the constant of
   built-in options and the private pure function that returns the start
   request from the opts and the selected paths. Test the function directly:
   the complete default request for `.` with no `:dir`, project options that
@@ -19,7 +19,7 @@ No evidence obligation is open, so no step cites one
 
 ## 2. Task function
 
-- [ ] **2.1** Add path selection through `default-paths/resolve-paths` with
+- [x] **2.1** Add path selection through `default-paths/resolve-paths` with
   the default `["."]`, the launch helper, and the private task function with
   an injected starter. Catch only around the start. Test the default request
   with the statuses 0, 1, 2 and 3 and no task output, the existence filter
@@ -28,7 +28,7 @@ No evidence obligation is open, so no step cites one
   with the exact diagnostic and status 1, and a wait exception that
   propagates with no diagnostic. The task function's unused-private-var lint
   warning can remain until 3.1. (R2, R4, R6, R7; AC8)
-- [ ] **2.2** Add argument validation as the first action of the task
+- [x] **2.2** Add argument validation as the first action of the task
   function. Test the first invalid argument for `doc --offline -x`, `-x`, `-`
   and `--`: the exact stderr line, empty stdout, status 2 and no start, also
   when no default path exists. Test that `check` and `fix` are paths. (R5;
