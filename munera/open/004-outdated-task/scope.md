@@ -14,9 +14,10 @@ that work in them. The `clojure-outdated-deps` skill in
 In a project that registers the task:
 
 - `bb outdated` reports each outdated dependency in `deps.edn` and `bb.edn`,
-  and changes no file;
+  and changes no dependency file;
 - `bb outdated --upgrade --force` upgrades them in place without a prompt;
-- the exit status tells a CI job if a dependency is outdated.
+- `bb outdated` exits 0 when antq finds nothing to report, and nonzero
+  otherwise. The report gives the reason.
 
 ## Operating conditions
 
@@ -29,9 +30,11 @@ In a project that registers the task:
 
 - The task passes all arguments to antq, and passes antq's output and exit
   status through unchanged. antq owns its options, reports and file edits.
-- Only an explicit upgrade argument changes a file.
-- The project's own dependencies do not affect antq. A dependency that cannot
-  be resolved must not prevent the report.
+- Only an explicit upgrade argument changes a dependency file. antq also checks
+  other files, such as GitHub Actions workflows, and follows `:local/root`
+  dependencies, so an upgrade can edit files outside the project.
+- The project's own dependencies do not affect antq. A dependency in `deps.edn`
+  that cannot be resolved must not prevent the report.
 - The default antq version is exact, not `RELEASE` or `LATEST`, so that the
   same library version always runs the same antq.
 - The task has no knowledge of a specific project.
@@ -54,7 +57,8 @@ dependency files itself, as `gordian` finds its own paths.
   does this.
 - A separate option parser, report format or upgrade policy.
 - Interpretation of antq's exit status. antq 2.11.1276 exits 1 for an outdated
-  dependency and also for an unknown option.
+  dependency, for a dependency whose versions it cannot fetch, and for an
+  unknown option.
 - A commit hook. The check needs the network, and a new release of a
   dependency would block an unrelated commit.
 - The change to the skill, which is in a different repository.

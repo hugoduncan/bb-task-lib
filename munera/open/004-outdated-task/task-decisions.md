@@ -18,3 +18,14 @@ Tested on temporary projects with antq 2.11.1276, 2026-12-24.
 - Exit status: 1 if a dependency is outdated, 0 if none is, 0 after a
   successful `--upgrade --force`, and 1 for an unknown option.
 - A project that has `bb.edn` but no `deps.edn` gets a correct report.
+
+Further tests during specification, same versions and date:
+
+- `--upgrade` without `--force` reads its confirmation from stdin.
+- A dependency that antq cannot fetch gives exit status 1, also with
+  `--upgrade --force`.
+- antq follows `:local/root`. `--upgrade --force` in a project whose `bb.edn`
+  has `{:local/root "../lib"}` changed `../lib/deps.edn`. `--ignore-locals` does
+  not prevent this: it ignores versions in the local Maven repository.
+- A report left `deps.edn` and `bb.edn` unchanged, and the Clojure CLI created
+  `.cpcache` in a project that has `deps.edn`.
