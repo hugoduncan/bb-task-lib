@@ -56,3 +56,18 @@ started program (R4), not of the task.
 
 - `bb test` passes: 29 tests, 198 assertions. Lint and format checks pass.
   Slice 4 changed no code.
+
+## 2026-12-24 — Review corrections, stage 1 (Advisory)
+
+- **test-shaper-1, code-shaper-1:** with `run` temporarily throwing before the
+  launch, `invocation-test`, `consumer-version-test` and
+  `streams-and-status-test` fail and show the status and Babashka's stderr. A
+  broken consumer `:requires` makes the consumer tests fail with Babashka's
+  error.
+- **code-shaper-2:** with only the production default changed, the
+  default-version tests fail.
+- **review-task-implementation-1, review-task-docs-1, -2, -3, code-shaper-3:**
+  texts compared with the scope, R5, `task-decisions.md` and antq's
+  `fetch-deps`.
+- The temporary changes are restored. `bb test` passes: 29 tests, 198
+  assertions. Lint and format checks pass.

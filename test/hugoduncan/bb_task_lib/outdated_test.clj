@@ -7,6 +7,10 @@
             [clojure.test :refer [deftest is testing]]
             [hugoduncan.bb-task-lib.outdated :as outdated]))
 
+(def ^:private expected-default-version
+  "The antq version that the task must run by default."
+  "2.11.1276")
+
 (defn- readable-request
   "Return the start request with its EDN argument read back as data."
   [args opts]
@@ -34,7 +38,7 @@
   ;; its printed key order is not part of the contract.
   (testing "absent and empty arguments give the default request"
     (doseq [args [nil []]]
-      (is (= (expected-request "2.11.1276" [])
+      (is (= (expected-request expected-default-version [])
              (readable-request args {}))
           (pr-str args))))
   (testing ":antq-version changes only the version"
@@ -46,7 +50,7 @@
              (readable-request [] {:antq-version version})))))
   (testing "arguments follow antq.core unchanged and in order"
     (let [args ["--upgrade" "--force" "--help" "a b" ""]]
-      (is (= (expected-request "2.11.1276" args)
+      (is (= (expected-request expected-default-version args)
              (readable-request args {}))))))
 
 (defn- task-result
@@ -131,16 +135,21 @@
    :err (conj (mapv int "err") -2)})
 
 (defn- read-invocations
-  "Return the recorded directory and arguments, with the EDN read as data."
+  "Return the recorded directory and arguments, with the EDN read as data.
+
+   Returns nil if the fake did not start."
   [file]
-  (let [record (String. (fs/read-all-bytes file) "UTF-8")
-        [dir & args] (butlast (str/split record #"\u0000" -1))]
-    {:dir dir :args (update (vec args) 1 edn/read-string)}))
+  (when (fs/exists? file)
+    (let [record (String. (fs/read-all-bytes file) "UTF-8")
+          [dir & args] (butlast (str/split record #"\u0000" -1))]
+      {:dir dir :args (update (vec args) 1 edn/read-string)})))
 
 (defn- invoke-outdated
-  "Run bb outdated in dir with the fake clojure and return all that it did."
+  "Run bb outdated in dir with the fake clojure and return all that it did.
+
+   The :stdin and :invocations records are nil if the fake did not start."
   [{:keys [bin invocations stdin]} dir args {:keys [in exit]}]
-  (fs/delete-if-exists invocations)
+  (run! fs/delete-if-exists [invocations stdin])
   (let [path (str bin fs/path-separator (System/getenv "PATH"))
         result @(process/process
                  {:cmd (into ["bb" "outdated"] args)
@@ -155,8 +164,14 @@
     {:exit (:exit result)
      :out (vec (:out result))
      :err (vec (:err result))
-     :stdin (vec (fs/read-all-bytes stdin))
+     :stdin (when (fs/exists? stdin)
+              (vec (fs/read-all-bytes stdin)))
      :invocations (read-invocations invocations)}))
+
+(defn- failure-context
+  "Describe the outcome of a run, for the message of a failed assertion."
+  [{:keys [exit err]}]
+  (str "exit status: " exit "\nstderr:\n" (String. (byte-array err) "UTF-8")))
 
 (defn- expected-invocation
   "Return the record of one start in dir, for an antq version and arguments."
@@ -187,29 +202,28 @@
   (fs/with-temp-dir [root {}]
     (let [fake (fake-clojure root)
           consumer (consumer-project root (local-library) {})
-          invocations (fn [dir args]
-                        (:invocations
-                         (invoke-outdated fake dir args {:in [] :exit 0})))]
+          check (fn [dir args]
+                  (let [result (invoke-outdated fake dir args {:in [] :exit 0})]
+                    (is (= (expected-invocation dir expected-default-version args)
+                           (:invocations result))
+                        (failure-context result))))]
       (testing "with this repository's deps.edn and registration"
-        (is (= (expected-invocation (fs/cwd) "2.11.1276" [])
-               (invocations (fs/cwd) []))))
+        (check (fs/cwd) []))
       (testing "with only a bb.edn"
-        (is (= (expected-invocation consumer "2.11.1276" [])
-               (invocations consumer []))))
+        (check consumer []))
       (testing "with options, a space and an empty string as arguments"
-        (let [args ["--upgrade" "--force" "--help" "a b" ""]]
-          (is (= (expected-invocation consumer "2.11.1276" args)
-                 (invocations consumer args))))))))
+        (check consumer ["--upgrade" "--force" "--help" "a b" ""])))))
 
 (deftest consumer-version-test
   ;; A project's registration selects the antq version and nothing else.
   (fs/with-temp-dir [root {}]
     (let [fake (fake-clojure root)
           opts {:antq-version "2.10.1"}
-          consumer (consumer-project root (local-library) opts)]
+          consumer (consumer-project root (local-library) opts)
+          result (invoke-outdated fake consumer [] {:in [] :exit 0})]
       (is (= (expected-invocation consumer "2.10.1" [])
-             (:invocations
-              (invoke-outdated fake consumer [] {:in [] :exit 0})))))))
+             (:invocations result))
+          (failure-context result)))))
 
 (deftest streams-and-status-test
   ;; The program has the task's own streams, and its status is the task's.
@@ -218,9 +232,10 @@
           in [121 10 -1 0 10]]
       (doseq [exit [0 1 3]]
         (testing (str "status " exit)
-          (is (= (assoc fake-output :stdin in :exit exit)
-                 (dissoc (invoke-outdated fake (fs/cwd) [] {:in in :exit exit})
-                         :invocations))))))))
+          (let [result (invoke-outdated fake (fs/cwd) [] {:in in :exit exit})]
+            (is (= (assoc fake-output :stdin in :exit exit)
+                   (dissoc result :invocations))
+                (failure-context result))))))))
 
 (deftest missing-clojure-test
   ;; With no clojure on PATH, bb must start by its absolute path and load the

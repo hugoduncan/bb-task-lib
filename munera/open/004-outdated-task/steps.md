@@ -44,3 +44,21 @@ Before step 1.1, create `implementation.md` for the append-only log. Follow
   the result. (AC7–AC10)
 - [x] **4.2** Add the `outdated` section to `README.md` and update
   `mementum/state.md`. Run `bb test`.
+
+## 5. Authorised review corrections
+
+- [x] **test-shaper-1, code-shaper-1** Keep the diagnostics when the fake
+  `clojure` is not started.
+- [x] **code-shaper-2** Name the expected default version in the tests.
+- [x] **review-task-implementation-1, review-task-docs-1** Say in the README
+  that antq handles other dependency files.
+- [x] **review-task-docs-2** State the network requirement in the README.
+- [x] **review-task-docs-3** State the limit on dependency isolation in the
+  README.
+- [x] **code-shaper-3** Correct the isolation statement in `state.md`.
+
+Mechanical, after the others:
+
+- [ ] **test-shaper-2** Confirm that the version literal appears once in the
+  tests (edited with code-shaper-2).
+- [ ] **test-shaper-3** Append directly to the fake's invocation record.

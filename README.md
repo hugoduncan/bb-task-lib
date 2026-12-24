@@ -62,8 +62,8 @@ The command must be a nonempty vector of strings that accepts appended paths.
 ## Outdated dependencies
 
 `outdated` runs [antq](https://github.com/liquidz/antq) on the current
-directory. It needs Java and the Clojure CLI (`clojure` on `PATH`). Add this
-entry to `:tasks` in `bb.edn`:
+directory. It needs Java, the Clojure CLI (`clojure` on `PATH`) and, on every
+run, network access to find versions. Add this entry to `:tasks` in `bb.edn`:
 
 ```clojure
 outdated {:doc "Report or upgrade outdated dependencies with antq"
@@ -79,12 +79,20 @@ status are the task's own:
 - `bb outdated --upgrade` asks before it edits each dependency. Add `--force`
   to edit without a prompt.
 
+antq also checks other dependency files, such as GitHub Actions workflows, and
+`--upgrade` can edit them too.
+
 The first run of an antq version downloads it. The default version is
 `2.11.1276`. To select a different one, use
 `(outdated/run {:antq-version "<version>"})`.
 
 If the task cannot start `clojure`, it writes
 `Could not run clojure: <reason>` to stderr and exits 1.
+
+Your project's dependencies are not on antq's classpath. However, Babashka
+resolves the `:deps` in `bb.edn`, and their transitive dependencies, before it
+runs a task. If one cannot be resolved, Babashka reports the error and the task
+does not start.
 
 antq follows `:local/root` dependencies. The report includes the outdated
 dependencies of those local projects, and **`--upgrade` edits their files**.
