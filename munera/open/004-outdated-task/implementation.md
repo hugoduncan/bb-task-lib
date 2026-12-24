@@ -16,3 +16,16 @@ Append-only.
   only lint warning until then.
 - Waiting inside the exception handler, tried as a temporary mutation, makes
   `wait-failure-test` fail.
+
+## 2026-12-24 — Step 3.1
+
+- `run` is registered as `outdated` in `bb.edn`. Lint now reports no warnings.
+
+## 2026-12-24 — Step 3.2
+
+- The fake `clojure` reads its stdin to the end, so each test must give it a
+  stdin that closes. The tests always pass one, which can be empty.
+- Temporary mutations each made at least one test fail: stdin not inherited, a
+  second start, an empty argument dropped, the opts ignored, and the status not
+  passed to `System/exit`.
+- `bb test` passes: 29 tests, 198 assertions.

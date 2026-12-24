@@ -22,7 +22,7 @@ _(empty)_
 
 ## In Progress
 
-- munera/open/004-outdated-task — Add an `outdated` bb task that reports and upgrades outdated dependencies with antq. Slices 1–2 and step 3.1 (register) done. Next: step 3.2, process boundary tests.
+- munera/open/004-outdated-task — Add an `outdated` bb task that reports and upgrades outdated dependencies with antq. Slices 1–3 (start request, launch, registration and boundary tests) done. Next: step 4.1, manual checks with antq.
 
 ## Done
 
