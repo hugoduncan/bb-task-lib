@@ -22,7 +22,7 @@ _(empty)_
 
 ## In Progress
 
-- munera/open/005-lychee-task — Add a `lychee` bb task that checks relative links in documents, with default paths and options per project. Implementation complete. Next: review.
+_(empty)_
 
 ## Done
 
