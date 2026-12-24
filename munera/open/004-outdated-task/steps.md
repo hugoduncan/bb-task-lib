@@ -59,6 +59,6 @@ Before step 1.1, create `implementation.md` for the append-only log. Follow
 
 Mechanical, after the others:
 
-- [ ] **test-shaper-2** Confirm that the version literal appears once in the
+- [x] **test-shaper-2** Confirm that the version literal appears once in the
   tests (edited with code-shaper-2).
-- [ ] **test-shaper-3** Append directly to the fake's invocation record.
+- [x] **test-shaper-3** Append directly to the fake's invocation record.

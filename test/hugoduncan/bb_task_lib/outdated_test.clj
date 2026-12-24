@@ -118,8 +118,7 @@
         executable (fs/path bin "clojure")]
     (spit (str executable)
           (str "#!/bin/sh\n"
-               "exec 3>> \"$FAKE_INVOCATIONS\"\n"
-               "printf '%s\\000' \"$(pwd -P)\" \"$@\" >&3\n"
+               "printf '%s\\000' \"$(pwd -P)\" \"$@\" >> \"$FAKE_INVOCATIONS\"\n"
                "cat > \"$FAKE_STDIN\"\n"
                "printf 'out\\377\\n\\n'\n"
                "printf 'err\\376' >&2\n"

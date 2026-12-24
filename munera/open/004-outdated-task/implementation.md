@@ -71,3 +71,12 @@ started program (R4), not of the task.
   `fetch-deps`.
 - The temporary changes are restored. `bb test` passes: 29 tests, 198
   assertions. Lint and format checks pass.
+
+## 2026-12-24 — Review corrections, stage 2 (Mechanical)
+
+- **test-shaper-2:** the version literal appears once in the tests. The edit
+  was made in stage 1 with code-shaper-2.
+- **test-shaper-3:** the fake appends its record directly, without
+  descriptor 3.
+- `bb test` passes: 29 tests, 198 assertions. Lint and format checks pass.
+  Production code is unchanged since `cd4da8b`.
