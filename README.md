@@ -58,3 +58,34 @@ The command must be a nonempty vector of strings that accepts appended paths.
   status unchanged. If it cannot start the program, it writes
   `Could not run <command>: <reason>` to stderr and exits 1. The message
   includes the configured command without the appended paths.
+
+## Outdated dependencies
+
+`outdated` runs [antq](https://github.com/liquidz/antq) on the current
+directory. It needs Java and the Clojure CLI (`clojure` on `PATH`). Add this
+entry to `:tasks` in `bb.edn`:
+
+```clojure
+outdated {:doc "Report or upgrade outdated dependencies with antq"
+          :requires ([hugoduncan.bb-task-lib.outdated :as outdated])
+          :task (outdated/run)}
+```
+
+The task passes all arguments to antq unchanged, and antq's streams and exit
+status are the task's own:
+
+- `bb outdated` reports outdated dependencies in `deps.edn` and `bb.edn`. It
+  exits 0 if there are none, and 1 if there are some or antq reports an error.
+- `bb outdated --upgrade` asks before it edits each dependency. Add `--force`
+  to edit without a prompt.
+
+The first run of an antq version downloads it. The default version is
+`2.11.1276`. To select a different one, use
+`(outdated/run {:antq-version "<version>"})`.
+
+If the task cannot start `clojure`, it writes
+`Could not run clojure: <reason>` to stderr and exits 1.
+
+antq follows `:local/root` dependencies. The report includes the outdated
+dependencies of those local projects, and **`--upgrade` edits their files**.
+This includes this library if your project uses it by local path.

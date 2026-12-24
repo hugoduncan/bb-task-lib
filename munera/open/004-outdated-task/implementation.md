@@ -29,3 +29,30 @@ Append-only.
   second start, an empty argument dropped, the opts ignored, and the status not
   passed to `System/exit`.
 - `bb test` passes: 29 tests, 198 assertions.
+
+## 2026-12-24 — Step 4.1
+
+Babashka 1.13.232, Clojure CLI 1.12.8.1691, Temurin 25.0.5.1, antq 2.11.1276
+(the default). Each project was temporary, with a copy of `src` on a relative
+`:paths` entry. The outdated dependencies were `org.clojure/data.json` 2.4.0
+in `deps.edn` and, for AC7 and AC8, `medley/medley` 1.3.0 in `bb.edn`.
+
+- **AC7 — pass.** `bb outdated`: status 1. The report lists both dependencies
+  (latest 2.5.2 and 1.4.0). The SHA-256 of both files is the same before and
+  after.
+- **AC8 — pass.** `bb outdated --upgrade --force` with stdin from `/dev/null`:
+  status 0, no prompt, and both files have the latest versions. `bb outdated`
+  then gives status 0 and `All dependencies are up-to-date.`
+- **AC9 — pass.** `echo y | bb outdated --upgrade`: antq prompts once and
+  changes `data.json` to 2.5.2 in `deps.edn`. Status 0.
+- **AC10 — pass.** `deps.edn` also has `no.such.group/nope` 1.0.0, and
+  `bb.edn` has no `:deps`. `bb outdated`: status 1. The report shows
+  `data.json` with 2.5.2 and `no.such.group/nope` with `Failed to fetch`.
+
+antq writes three `SLF4J` lines to stderr on each run. They are output of the
+started program (R4), not of the task.
+
+## 2026-12-24 — Step 4.2
+
+- `bb test` passes: 29 tests, 198 assertions. Lint and format checks pass.
+  Slice 4 changed no code.

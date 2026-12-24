@@ -37,10 +37,10 @@ Before step 1.1, create `implementation.md` for the append-only log. Follow
 
 ## 4. Manual checks and records
 
-- [ ] **4.1** With network access and the default antq version, do AC7, AC8,
+- [x] **4.1** With network access and the default antq version, do AC7, AC8,
   AC9 and AC10 on temporary projects that load a copy of `src` through a
   relative `:paths` entry. Append one entry for each criterion to
   `implementation.md`, with the tool versions, the command, the status and
   the result. (AC7–AC10)
-- [ ] **4.2** Add the `outdated` section to `README.md` and update
+- [x] **4.2** Add the `outdated` section to `README.md` and update
   `mementum/state.md`. Run `bb test`.
