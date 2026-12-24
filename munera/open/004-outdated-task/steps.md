@@ -19,14 +19,15 @@ Before step 1.1, create `implementation.md` for the append-only log. Follow
 - [ ] **2.1** Add the launch helper and the private task function with an
   injected starter. Catch only around the start. Test statuses 0, 1 and 3
   with no task output, an `IOException` start with the exact diagnostic and
-  status 1, and a wait exception that propagates with no diagnostic. Confirm
-  that lint reports no unused private var. (R4, R7; AC6)
+  status 1, and a wait exception that propagates with no diagnostic. The
+  task function's unused-private-var lint warning can remain until 3.1. (R4,
+  R7; AC6)
 
 ## 3. Expose and verify `bb outdated`
 
 - [ ] **3.1** Add both `run` arities with the docstring for `:antq-version`.
   Register `outdated` in `bb.edn`. Test that `bb tasks` lists it with a
-  description. (R1; AC1)
+  description. Confirm that lint reports no unused private var. (R1; AC1)
 - [ ] **3.2** Add subprocess tests with a fake `clojure` first on `PATH`, for
   the cases in the [plan's table](plan.md#3-expose-and-verify-bb-outdated-r1r7):
   one invocation in the current directory with and without `deps.edn`, the

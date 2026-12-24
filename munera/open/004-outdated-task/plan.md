@@ -61,7 +61,10 @@ captured separately (AC6 unit surface, and R4 without a process):
 - A child that throws on the wait: the same exception propagates, and stderr
   is empty.
 
-Complete when these pass and lint reports no unused private var.
+Complete when these pass. The task function has no production caller until
+`run` exists (design, Inherited conventions), and use through `@#'` in tests
+does not count for lint. Its unused-private-var warning can thus remain until
+3.1.
 
 ## 3. Expose and verify `bb outdated` (R1–R7)
 
@@ -70,6 +73,8 @@ Complete when these pass and lint reports no unused private var.
 calls `System/exit`. Its docstring describes `:antq-version` and the default.
 Add the `outdated` entry to `bb.edn`. A subprocess test runs `bb tasks` and
 checks the meaning of the `outdated` line, not its exact words (AC1).
+
+Complete when this passes and lint reports no unused private var.
 
 **3.2 — Verify the process boundary.** Prerequisite: 3.1. Add subprocess tests
 with a fake `clojure` that is first on the `PATH` of the subprocess. The
