@@ -18,11 +18,11 @@ _(empty)_
 
 ## Plan
 
-- munera/open/004-outdated-task — Add an `outdated` bb task that reports and upgrades outdated dependencies with antq. Plan written. Plan review, then implement.
+_(empty)_
 
 ## In Progress
 
-_(empty)_
+- munera/open/004-outdated-task — Add an `outdated` bb task that reports and upgrades outdated dependencies with antq. Slice 1 (start request) done. Next: step 2.1, launch.
 
 ## Done
 

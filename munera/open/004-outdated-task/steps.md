@@ -7,7 +7,7 @@ Before step 1.1, create `implementation.md` for the append-only log. Follow
 
 ## 1. Start request
 
-- [ ] **1.1** Create `outdated.clj` and `outdated_test.clj`. Add the default
+- [x] **1.1** Create `outdated.clj` and `outdated_test.clj`. Add the default
   version constant and the private pure function that returns the start
   request. Test the function directly: the complete default request with the
   EDN read back, only the version changed by `:antq-version`, the five
