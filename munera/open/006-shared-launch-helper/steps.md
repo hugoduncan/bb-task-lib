@@ -22,7 +22,7 @@ No evidence obligation is open, so no step cites one
 
 ## 2. Use by the tasks
 
-- [ ] **2.1** `vale.clj`: require the helper, remove `start-check`, and make
+- [x] **2.1** `vale.clj`: require the helper, remove `start-check`, and make
   `run-check` call the helper with the same request and the command joined
   with spaces. `bb test --nses hugoduncan.bb-task-lib.vale-test` passes with
   no edit to the test. (R1, R4)
