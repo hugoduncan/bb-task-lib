@@ -30,7 +30,7 @@ No evidence obligation is open, so no step cites one
   make `run-task` call the helper with the result of `start-request` and the
   name `clojure`. `bb test --nses hugoduncan.bb-task-lib.outdated-test`
   passes with no edit to the test. (R1, R4)
-- [ ] **2.3** `lychee.clj`: require the helper, remove `start-lychee` and
+- [x] **2.3** `lychee.clj`: require the helper, remove `start-lychee` and
   `run-check`, and make `run-task` call the helper with the result of
   `start-request` and the name `lychee`.
   `bb test --nses hugoduncan.bb-task-lib.lychee-test` passes with no edit to
