@@ -6,11 +6,11 @@ _(empty)_
 
 ## Scope
 
-- munera/open/006-shared-launch-helper — Extract the launch code that `vale`, `outdated` and `lychee` repeat into one helper, with no change for users. Scope written. Next: requirements.
+_(empty)_
 
 ## Requirements
 
-_(empty)_
+- munera/open/006-shared-launch-helper — Extract the launch code that `vale`, `outdated` and `lychee` repeat into one helper, with no change for users. Requirements written. Next: requirements review.
 
 ## Design
 
