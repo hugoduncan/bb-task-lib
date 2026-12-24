@@ -26,4 +26,6 @@ lychee 0.24.2, 2026-12-24, on a temporary project:
   not always mean a broken link.
 - `--offline --offline` and `--offline --offline=false` fail with
   `cannot be used multiple times`.
+- `--offline` does not block an input that is a URL: lychee tries to fetch it
+  (found by the scope review).
 - lychee has no `check` subcommand. It reads the word as an input path.

@@ -17,7 +17,7 @@ In a project that registers the task:
 - Paths on the command line replace the default paths.
 - The project can set its default paths and its default lychee options when it
   registers the task. Neither is necessary.
-- With no project options, the check uses no network.
+- With no project options, a check of local paths uses no network.
 
 ## Operating conditions
 
@@ -58,6 +58,9 @@ In a project that registers the task:
 
 - The built-in default paths and options, including whether to check
   `#heading` anchors.
+- Whether a project's default options replace the built-in ones or add to them.
+  If they replace them, a project that sets only `--include-fragments` loses
+  `--offline`, and its web links are checked.
 - Whether options are accepted on the command line, and how they combine with
   the default options. lychee rejects a repeated `--offline`, so adding
   command-line options after the defaults is not always sufficient.
