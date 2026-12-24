@@ -18,6 +18,10 @@
    "Analyze codebase architecture with gordian; all args passed through (run with --help for full usage)"
    :requires ([hugoduncan.bb-task-lib.gordian :as gordian])
    :task (gordian/run)}
+  lychee
+  {:doc "Check links in documents with lychee, offline (defaults to .)"
+   :requires ([hugoduncan.bb-task-lib.lychee :as lychee])
+   :task (lychee/run)}
   outdated
   {:doc
    "Report or upgrade outdated dependencies with antq; all args passed through"

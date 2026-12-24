@@ -53,3 +53,20 @@
         (do (println "No paths to check.")
             0)
         (run-check (start-request paths opts) start-process)))))
+
+(defn run
+  "Check links with lychee and exit with its status.
+
+   The command line accepts only paths, which replace the default paths.
+
+   Opts:
+     :default-options  lychee's options, one string for each argument.
+                       Replaces all the built-in options, which are
+                       [\"--offline\" \"--include-fragments\"].
+     :default-paths    The paths to check without command-line paths,
+                       [\".\"] if absent. Each is a literal file or
+                       directory, not a glob. Those that do not exist
+                       are dropped."
+  ([] (run {}))
+  ([opts]
+   (System/exit (run-task *command-line-args* opts process/process))))

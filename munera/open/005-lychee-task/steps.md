@@ -36,11 +36,11 @@ No evidence obligation is open, so no step cites one
 
 ## 3. Expose and verify `bb lychee`
 
-- [ ] **3.1** Add both `run` arities with the docstring for `:default-options`
+- [x] **3.1** Add both `run` arities with the docstring for `:default-options`
   and `:default-paths`. Register `lychee` in `bb.edn`. Test that `bb tasks`
   lists it with a description. Confirm that lint reports no unused private
   var. (R1; AC1)
-- [ ] **3.2** Add subprocess tests with a fake `lychee` first on `PATH`, for
+- [x] **3.2** Add subprocess tests with a fake `lychee` first on `PATH`, for
   the cases in the [plan's table](plan.md#3-expose-and-verify-bb-lychee-r1r7):
   one invocation in the current directory with the built-in arguments, the
   three explicit paths, both `:default-options` values, `:default-paths` with
