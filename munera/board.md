@@ -4,6 +4,22 @@
 
 _(empty)_
 
+## Scope
+
+_(empty)_
+
+## Requirements
+
+_(empty)_
+
+## Design
+
+_(empty)_
+
+## Plan
+
+_(empty)_
+
 ## In Progress
 
 _(empty)_

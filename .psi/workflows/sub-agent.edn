@@ -1,9 +1,10 @@
 {:steps
- [{:name "run",
-   :type :session,
+ [{:name            "run",
+   :type            :session,
+   :session-profile :sub-agent
    :contributions
    [{:type :template,
      :text "{{input}}",
      :vars {"input" {:from :workflow-input :path [:input]}}}]}],
- :name "sub-agent",
+ :name        "sub-agent",
  :description "Use the workflow input directly as the sub-agent prompt"}

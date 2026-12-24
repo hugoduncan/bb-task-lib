@@ -19,7 +19,7 @@ task-name
 Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
 
 ## Status
-`:gordian`, `:clj-kondo`, `:cljfmt`, `:vale` tasks added and registered.
+`:gordian`, `:clj-kondo`, `:cljfmt`, `:vale`, `:outdated` tasks added and registered.
 
 ## Completed Tasks
 - `:gordian` — `src/hugoduncan/bb_task_lib/gordian.clj`
@@ -51,3 +51,10 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
 - Task 002 (Vale): six authorised corrections verified in
   munera/closed/002-vale-task. Tests observe validation before resolution
   and compare raw subprocess bytes without installed Vale.
+
+- `:outdated` — `src/hugoduncan/bb_task_lib/outdated.clj` (task 004, closed)
+  - Pure passthrough to antq on the JVM: `clojure -Sdeps <alias> -M:bb-task-lib/antq -m antq.core <args>`
+  - The alias uses `:replace-deps` and `:replace-paths []`, so the project's dependencies and paths are not on antq's classpath. Babashka still resolves the `bb.edn` `:deps` (which can include the project's `deps.edn`) before the task starts
+  - `(run {:antq-version "..."})` replaces the default version; no other opt
+  - Start and wait as in `vale.clj`; only a failed start gets a diagnostic
+  - antq follows `:local/root`, so `--upgrade` can edit other local projects, including this library
