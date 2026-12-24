@@ -1,0 +1,45 @@
+# Steps — Task 004: `outdated`
+
+Before step 1.1, create `implementation.md` for the append-only log. Follow
+[plan.md](plan.md) in order. Run
+`bb test --nses hugoduncan.bb-task-lib.outdated-test` after each step. Use
+[design.md](design.md) for the exact request, output and statuses.
+
+## 1. Start request
+
+- [ ] **1.1** Create `outdated.clj` and `outdated_test.clj`. Add the default
+  version constant and the private pure function that returns the start
+  request. Test the function directly: the complete default request with the
+  EDN read back, only the version changed by `:antq-version`, the five
+  arguments of AC3 as five elements, and `nil` the same as `[]`. (R2, R3, R5,
+  R6; AC3, AC5)
+
+## 2. Launch
+
+- [ ] **2.1** Add the launch helper and the private task function with an
+  injected starter. Catch only around the start. Test statuses 0, 1 and 3
+  with no task output, an `IOException` start with the exact diagnostic and
+  status 1, and a wait exception that propagates with no diagnostic. Confirm
+  that lint reports no unused private var. (R4, R7; AC6)
+
+## 3. Expose and verify `bb outdated`
+
+- [ ] **3.1** Add both `run` arities with the docstring for `:antq-version`.
+  Register `outdated` in `bb.edn`. Test that `bb tasks` lists it with a
+  description. (R1; AC1)
+- [ ] **3.2** Add subprocess tests with a fake `clojure` first on `PATH`, for
+  the cases in the [plan's table](plan.md#3-expose-and-verify-bb-outdated-r1r7):
+  one invocation in the current directory with and without `deps.edn`, the
+  five arguments, stdin, stdout, stderr and the statuses 0, 1 and 3 as raw
+  bytes, the consumer `:antq-version`, and a `PATH` without `clojure`. Run
+  `bb test`. (R2–R7; AC2–AC6)
+
+## 4. Manual checks and records
+
+- [ ] **4.1** With network access and the default antq version, do AC7, AC8,
+  AC9 and AC10 on temporary projects that load a copy of `src` through a
+  relative `:paths` entry. Append one entry for each criterion to
+  `implementation.md`, with the tool versions, the command, the status and
+  the result. (AC7–AC10)
+- [ ] **4.2** Add the `outdated` section to `README.md` and update
+  `mementum/state.md`. Run `bb test`.
