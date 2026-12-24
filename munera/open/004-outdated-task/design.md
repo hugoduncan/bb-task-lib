@@ -49,7 +49,7 @@ Rules:
 - **Version.** *version* is the `:antq-version` of the opts if it is present,
   and otherwise the default `2.11.1276`. That is the release that the evidence
   in `task-decisions.md` used. The default is a constant of the namespace. No
-  other opt exists.
+  other opt exists. The `run` docstring describes the opt and its default.
 - **EDN text.** The task makes the EDN string from a data structure with the
   printer, not by string concatenation. A version thus cannot change the
   structure of the EDN.
@@ -131,7 +131,11 @@ The alternatives and reasons are in `task-decisions.md`.
 ## Trade-offs
 
 - A Babashka process stays alive while antq runs. Process replacement would
-  not need it, but then R7 has no place for a diagnostic.
+  not need it, and could also report a missing program. Start and wait follows
+  the launch boundary convention, and a test can supply the starter.
+- If only the Babashka process is terminated, antq can continue, also during
+  `--upgrade`. `vale` has the same behaviour. The task adds no mechanism for
+  this.
 - The launch code repeats that of `vale.clj`. Extraction would change a
   closed task's code for one more user. The policy is the same in both; only
   the mechanism is repeated.
@@ -148,12 +152,12 @@ Tests never call `run` (`mementum/memories/bb-task-test-seam.md`).
 | Criterion | Supported by | Test surface |
 |---|---|---|
 | AC1 | Registration with `:doc` | `bb tasks` in this repository |
-| AC2 | One request, no directory, no added argument | `bb outdated` in a subprocess. A fake `clojure` is first on `PATH`. It records its directory and its arguments, delimited by NUL. One project has `deps.edn`, one has only `bb.edn`. The record has one invocation and ends at `antq.core`. |
+| AC2 | One request, no directory, no added argument | `bb outdated` in a subprocess. A fake `clojure` is first on `PATH`. It records its directory and its arguments, delimited by NUL. The project with `deps.edn` is this repository, which also tests its own registration. The other is temporary and has only `bb.edn`. The record has one invocation and ends at `antq.core`. |
 | AC3 | Arguments rule | The same fake. The record after `antq.core` is exactly the five arguments. |
 | AC4 | `:inherit true`; status returned unchanged | The fake copies its stdin to a file and writes distinct bytes, which include invalid UTF-8, to stdout and stderr. The test compares raw bytes and the status for 0, 1 and 3. |
 | AC5 | Version and isolation rules | The start request function, called directly. The test reads the EDN string back and compares the complete vector. With `:antq-version`, only the version differs. A consumer project that registers `(outdated/run {:antq-version …})` shows the same through the fake's record. |
 | AC6 | Failed start | Unit: a starter that throws `java.io.IOException` gives the diagnostic and 1; a child with a nonzero status, and a child that throws on the wait, give no diagnostic. Subprocess: `bb outdated` with a `PATH` that has no `clojure`. |
-| AC7–AC10 | The request, as checked above | Manual, on temporary projects with a disposable copy of the library (`task-decisions.md`). |
+| AC7–AC10 | The request, as checked above | Manual, on temporary projects that load a copy of the library's `src` through `:paths` (`task-decisions.md`). The results go in `implementation.md`. |
 
 Checked 2026-12-24 for the two subprocess surfaces:
 

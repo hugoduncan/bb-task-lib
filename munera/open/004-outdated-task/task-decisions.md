@@ -33,11 +33,16 @@ Further tests during specification, same versions and date:
   dependency in `deps.edn`, Babashka stops with `Error building classpath`
   before the task starts. Without that entry, the task runs.
 
-## Use a disposable library copy in the manual checks
+## Load the library through `:paths` in the manual checks
 
-The plan must make the temporary projects of AC7–AC10 use a disposable copy of
-this library if they use it by `:local/root`. Otherwise `--upgrade` can edit
-this worktree, because antq follows `:local/root`.
+- Decision: each temporary project of AC7–AC10 has a copy of this library's
+  `src` and names it with a relative `:paths` entry in `bb.edn`. It does not
+  use `:local/root`.
+- Reason: antq follows `:local/root`. `--upgrade` could then edit the library,
+  and the one `y` of AC9 could upgrade a dependency of the library instead of
+  the project's.
+- Evidence: Babashka 1.13.232, 2026-12-24. A task loads from a relative
+  `:paths` entry. An absolute entry fails with `is not a relative path`.
 
 ## Design decisions
 
@@ -60,9 +65,13 @@ Evidence: Clojure CLI 1.12.8.1691, Babashka 1.13.232, antq 2.11.1276,
 ### Start and wait
 
 - Decision: `babashka.process/process` with `:inherit true`, then wait.
-- Alternative: process replacement, as `gordian` does. Rejected: R7 needs a
-  diagnostic for a failed start, and
-  `mementum/memories/bb-process-launch-boundary.md` gives the pattern.
+- Alternative: process replacement, as `gordian` does. Rejected: start and wait
+  follows `mementum/memories/bb-process-launch-boundary.md`, and a test can
+  supply the starter. Replacement could also give the R7 diagnostic:
+  `babashka.process/exec` throws `Cannot resolve program` for a missing program.
+- Consequence: antq can continue if only Babashka is terminated. Tested
+  2026-12-24 with Babashka 1.13.232: after SIGTERM to Babashka, its child
+  continued. A shutdown hook is not added, because no requirement needs one.
 
 ### Find `clojure` on `PATH`
 
