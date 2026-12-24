@@ -6,7 +6,7 @@ _(empty)_
 
 ## Scope
 
-- munera/open/005-lychee-task — Add a `lychee` bb task that checks relative links in documents, with default paths and options per project. Scope written. Next: requirements.
+_(empty)_
 
 ## Requirements
 
@@ -14,7 +14,7 @@ _(empty)_
 
 ## Design
 
-_(empty)_
+- munera/open/005-lychee-task — Add a `lychee` bb task that checks relative links in documents, with default paths and options per project. Design written. Next: plan.
 
 ## Plan
 
