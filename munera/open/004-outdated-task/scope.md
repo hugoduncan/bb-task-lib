@@ -34,7 +34,8 @@ In a project that registers the task:
   other files, such as GitHub Actions workflows, and follows `:local/root`
   dependencies, so an upgrade can edit files outside the project.
 - The project's own dependencies do not affect antq. A dependency in `deps.edn`
-  that cannot be resolved must not prevent the report.
+  that cannot be resolved must not prevent the report, unless Babashka must
+  also resolve it for `bb.edn`.
 - The default antq version is exact, not `RELEASE` or `LATEST`, so that the
   same library version always runs the same antq.
 - The task has no knowledge of a specific project.

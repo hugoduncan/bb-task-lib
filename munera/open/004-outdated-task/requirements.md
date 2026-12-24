@@ -16,9 +16,10 @@ Evidence for antq's behaviour is in [task-decisions.md](task-decisions.md).
   of its own.
 - **R5 — Isolation.** The project's dependencies and source paths are not on
   antq's classpath. A dependency in `deps.edn` that cannot be resolved does not
-  prevent the report. Babashka resolves the `:deps` in `bb.edn` before it runs
-  a task, so if one cannot be resolved, Babashka reports the error and the task
-  does not start.
+  prevent the report, unless Babashka must also resolve it for `bb.edn`.
+  Babashka resolves the `:deps` in `bb.edn`, and their transitive dependencies,
+  before it runs a task. If one cannot be resolved, Babashka reports the error
+  and the task does not start.
 - **R6 — Version.** By default the task runs one exact antq release, not
   `RELEASE`, `LATEST` or a range. A project can select a different version when
   it registers the task, through the `run` opts map (the channel that task 003,
@@ -39,8 +40,6 @@ implement or extend them:
 - It edits those files only for `--upgrade`, and does not prompt with `--force`.
 - It exits 0 if no reported dependency remains, and 1 if one does. It also
   exits 1 for errors, and for a dependency whose versions it cannot fetch.
-  Thus 0 means that the check passed, but 1 alone does not prove that a
-  dependency is outdated. Scope excludes interpretation of the status.
 
 A report changes no dependency file. The Clojure tools can create caches, such
 as `.cpcache`.
@@ -79,7 +78,8 @@ results in `implementation.md`. They are not part of `bb test`.
 - **AC9 (R4)** — `bb outdated --upgrade` with `y` on stdin upgrades one outdated
   dependency.
 - **AC10 (R5)** — With one unresolvable and one outdated dependency in
-  `deps.edn`, `bb outdated` reports the outdated one and shows the fetch
+  `deps.edn`, and a `bb.edn` that does not include the project's `deps.edn`,
+  `bb outdated` reports the outdated one and shows the fetch
   failure of the other.
 
 ## Known limits

@@ -29,3 +29,12 @@ Further tests during specification, same versions and date:
   not prevent this: it ignores versions in the local Maven repository.
 - A report left `deps.edn` and `bb.edn` unchanged, and the Clojure CLI created
   `.cpcache` in a project that has `deps.edn`.
+- Babashka 1.13.232: with `{:local/root "."}` in `bb.edn` and an unresolvable
+  dependency in `deps.edn`, Babashka stops with `Error building classpath`
+  before the task starts. Without that entry, the task runs.
+
+## Use a disposable library copy in the manual checks
+
+The plan must make the temporary projects of AC7–AC10 use a disposable copy of
+this library if they use it by `:local/root`. Otherwise `--upgrade` can edit
+this worktree, because antq follows `:local/root`.
