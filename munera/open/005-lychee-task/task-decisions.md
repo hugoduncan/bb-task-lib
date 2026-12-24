@@ -1,8 +1,14 @@
 # Task decisions — Task 005
 
-## No `fix` command
+## No subcommands
 
-- Decision: supply `check` only.
+- Decision: `bb lychee` checks, with no `check` or `fix` subcommand
+  (user, 2026-12-24).
+- Reason for no `check`: without `fix`, it distinguishes nothing, and it would
+  hide a path of that name. `vale` has no subcommand either.
+
+### No `fix`
+
 - Reason: lychee has no option that edits its input files. `--suggest` only
   reports replacements from a web archive, so it does not apply to relative
   links.

@@ -12,8 +12,8 @@ developers, agents and CI jobs that work in them.
 
 In a project that registers the task:
 
-- `bb lychee` and `bb lychee check` do the same check of the project's default
-  paths. They report each broken relative link and exit nonzero if there is one.
+- `bb lychee` checks the project's default paths. It reports each broken
+  relative link and exits nonzero if there is one.
 - Paths on the command line replace the default paths.
 - The project can set its default paths and its default lychee options when it
   registers the task. Neither is necessary.
@@ -44,6 +44,8 @@ In a project that registers the task:
 
 ## Exclusions
 
+- **Subcommands.** The task only checks, so a `check` subcommand is not
+  necessary. The word `check` is a path, as in lychee.
 - **A `fix` command.** The request was for one if possible. lychee has no mode
   that edits files (see [task-decisions.md](task-decisions.md)). A fixer of our
   own must decide which file a broken link meant. That is a separate concern,
@@ -59,4 +61,3 @@ In a project that registers the task:
 - Whether options are accepted on the command line, and how they combine with
   the default options. lychee rejects a repeated `--offline`, so adding
   command-line options after the defaults is not always sufficient.
-- How to check a path that is named `check`.
