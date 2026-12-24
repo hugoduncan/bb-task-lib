@@ -25,7 +25,7 @@ Before step 1.1, create `implementation.md` for the append-only log. Follow
 
 ## 3. Expose and verify `bb outdated`
 
-- [ ] **3.1** Add both `run` arities with the docstring for `:antq-version`.
+- [x] **3.1** Add both `run` arities with the docstring for `:antq-version`.
   Register `outdated` in `bb.edn`. Test that `bb tasks` lists it with a
   description. Confirm that lint reports no unused private var. (R1; AC1)
 - [ ] **3.2** Add subprocess tests with a fake `clojure` first on `PATH`, for

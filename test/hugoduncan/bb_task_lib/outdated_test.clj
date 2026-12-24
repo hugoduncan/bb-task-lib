@@ -1,5 +1,6 @@
 (ns hugoduncan.bb-task-lib.outdated-test
-  (:require [clojure.edn :as edn]
+  (:require [babashka.process :as process]
+            [clojure.edn :as edn]
             [clojure.test :refer [deftest is testing]]
             [hugoduncan.bb-task-lib.outdated :as outdated]))
 
@@ -87,3 +88,15 @@
             :err ""
             :launches [(@#'outdated/start-request [] {})]}
            (task-result [] {} (fn [_] (delay (throw failure))))))))
+
+(deftest task-listing-test
+  ;; Consumers discover the task, its tool and its argument handling here.
+  (let [{:keys [exit out err]}
+        @(process/process {:cmd ["bb" "tasks"] :out :string :err :string})
+        entry (re-find #"(?m)^outdated\h+.*$" out)]
+    (is (zero? exit) err)
+    (is (some? entry) out)
+    (when entry
+      (is (re-find #"(?i)\boutdated dependencies\b" entry))
+      (is (re-find #"(?i)\bantq\b" entry))
+      (is (re-find #"(?i)\barg(ument)?s\b" entry)))))

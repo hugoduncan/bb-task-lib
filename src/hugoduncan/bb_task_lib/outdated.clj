@@ -1,5 +1,6 @@
 (ns hugoduncan.bb-task-lib.outdated
-  "Report and upgrade outdated dependencies with antq.")
+  "Report and upgrade outdated dependencies with antq."
+  (:require [babashka.process :as process]))
 
 (def ^:private default-antq-version "2.11.1276")
 
@@ -37,3 +38,11 @@
         (println (str "Could not run clojure: " (ex-message launch-error)))
         1)
       (:exit @child))))
+
+(defn run
+  "Run antq on the command-line arguments and exit with its status.
+
+   Use :antq-version to replace the default antq version, 2.11.1276."
+  ([] (run {}))
+  ([opts]
+   (System/exit (run-task *command-line-args* opts process/process))))

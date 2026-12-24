@@ -18,6 +18,11 @@
    "Analyze codebase architecture with gordian; all args passed through (run with --help for full usage)"
    :requires ([hugoduncan.bb-task-lib.gordian :as gordian])
    :task (gordian/run)}
+  outdated
+  {:doc
+   "Report or upgrade outdated dependencies with antq; all args passed through"
+   :requires ([hugoduncan.bb-task-lib.outdated :as outdated])
+   :task (outdated/run)}
   ref-report
   {:doc
    "Report public fns used only by tests and fns that could be private"
