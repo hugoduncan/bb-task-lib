@@ -26,7 +26,7 @@ No evidence obligation is open, so no step cites one
   `run-check` call the helper with the same request and the command joined
   with spaces. `bb test --nses hugoduncan.bb-task-lib.vale-test` passes with
   no edit to the test. (R1, R4)
-- [ ] **2.2** `outdated.clj`: require the helper, remove `start-antq`, and
+- [x] **2.2** `outdated.clj`: require the helper, remove `start-antq`, and
   make `run-task` call the helper with the result of `start-request` and the
   name `clojure`. `bb test --nses hugoduncan.bb-task-lib.outdated-test`
   passes with no edit to the test. (R1, R4)
