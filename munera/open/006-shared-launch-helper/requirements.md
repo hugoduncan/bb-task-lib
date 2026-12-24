@@ -51,9 +51,11 @@ needs Vale, antq or lychee.
   statuses 0, 1 and 3 give those results. Stdout and stderr are empty, and the
   starter received the given request once each time.
 - **AC3 (R2)** — In a test of the helper, a wait that throws gives the caller
-  the identical exception. Stdout and stderr are empty.
+  the identical exception. Stdout and stderr are empty, and the starter
+  received the given request once.
 - **AC4 (R4)** — `vale_test.clj`, `outdated_test.clj` and `lychee_test.clj` pass
   without edits, and the full suite passes.
 - **AC5 (R1, R3)** — In the source, the three tasks call the helper and have no
-  launch handler, launch diagnostic or wait of their own. The helper names no
-  program, task or project, and does not call `System/exit`.
+  launch handler, launch diagnostic or wait of their own. The helper has no
+  knowledge of a specific program, task or consumer project, and does not call
+  `System/exit`.

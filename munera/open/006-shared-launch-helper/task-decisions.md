@@ -49,6 +49,7 @@ task.
   value, and an exported step lets a task write its own diagnostic again (R1).
 - **D7 — No input checks in the helper, and no subprocess test of the
   helper.** The callers are this library's own code. The existing `bb <task>`
-  tests prove the streams and the exit through the helper (AC4). Trade-off: the
+  tests prove stdout, stderr and the exit through the helper, and those of
+  `outdated` also prove stdin (AC4). Trade-off: the
   helper's own test does not prove stream inheritance. The helper does not
   claim it. `babashka.process/process` and the request supply it.

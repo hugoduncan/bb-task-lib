@@ -14,7 +14,7 @@ _(empty)_
 
 ## Design
 
-- munera/open/006-shared-launch-helper — Extract the launch code that `vale`, `outdated` and `lychee` repeat into one helper, with no change for users. Design written. Next: design review.
+- munera/open/006-shared-launch-helper — Extract the launch code that `vale`, `outdated` and `lychee` repeat into one helper, with no change for users. Design reviewed. Next: plan.
 
 ## Plan
 

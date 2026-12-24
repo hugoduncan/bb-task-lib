@@ -60,8 +60,8 @@ Invariants:
 - The starter is called once for each call of the helper. There is no retry.
 - The diagnostic appears only when the starter threw an `Exception`.
 - The helper never calls `System/exit` and never writes to stdout.
-- The source of the helper contains no name of a program, task or project. The
-  only literal text is `Could not run ` and `: `.
+- The helper has no knowledge of a specific program, task or consumer project.
+  The only literal text in the diagnostic is `Could not run ` and `: `.
 
 ## Use by the tasks
 
@@ -85,9 +85,9 @@ change. Whether a task keeps a private function between `run-task` and the
 helper (`run-check` in `vale` and `lychee`) is for the plan to decide. Neither
 choice affects a requirement.
 
-`vale` and `lychee` validate and select paths before they call the helper, so
-the helper's precondition (a request that is ready to start) holds. `outdated`
-has no validation, and builds its request from the arguments directly.
+`vale` and `lychee` validate and select paths before they call the helper.
+`outdated` has no validation, and builds its request from the arguments
+directly. The helper does not depend on either.
 
 ## Failure semantics
 
@@ -101,9 +101,10 @@ has no validation, and builds its request from the arguments directly.
 | Exception before the helper is called (path selection, request construction) | Nobody | Propagate. Not the helper's concern | As today |
 
 There is no recovery strategy. The helper does not retry, clean up or stop a
-program. The helper needs no defensive check of its inputs: all three come from
-this library's own code, and a check would add a diagnostic that the
-requirements do not have.
+program. It does not check its inputs. This library's own code calls it, and
+content from the project or the command line, such as `vale`'s `:command`, passes
+through unchecked. A check would add a diagnostic that the requirements do not
+have.
 
 ## Tests
 
@@ -115,11 +116,12 @@ and `*err*` to writers and records each request that the starter receives.
 |---|---|
 | AC1 | A starter that throws `java.io.IOException` with the message `denied`, and a name of more than one word. Assert stderr exactly, empty stdout, the result 1, and one recorded request that is the given request. |
 | AC2 | Starters whose programs end with 0, 1 and 3. Assert each result, empty stdout and stderr, and one recorded request each time. |
-| AC3 | A program that throws on dereference. Assert that the caught exception is identical to the thrown one, and that stdout and stderr are empty. |
+| AC3 | A program that throws on dereference. Assert that the caught exception is identical to the thrown one, that stdout and stderr are empty, and one recorded request. |
 
 No subprocess test is added for the helper. An injected starter cannot prove
-stream inheritance or exit wiring, but the existing `bb <task>` tests of the
-three tasks prove both through the helper, and AC4 keeps them unchanged.
+stream inheritance or exit wiring. The existing `bb <task>` tests of the three
+tasks prove stdout, stderr and the exit status through the helper, and those of
+`outdated` also prove stdin. AC4 keeps them unchanged.
 
 ## Coverage
 
@@ -149,8 +151,8 @@ All criteria are covered, and no design choice blocks planning.
 - `mementum/memories/bb-process-launch-boundary.md` tells a reader to write the
   handler in each pass-through task. After this task it should point to the
   helper. That edit belongs to knowledge extraction, not to this design.
-- This design was written before a review of the requirements
-  (`munera/board.md` said "Next: requirements review"). A change from that
-  review needs a recheck of this design.
+- `mementum/state.md` says that the launch code is repeated and that a shared
+  helper would be a task of its own. It also describes `outdated`'s launch code
+  as that of `vale.clj`. The implementation must update both entries.
 
 Ready to plan.
