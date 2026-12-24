@@ -1,0 +1,20 @@
+# Task decisions — Task 004
+
+## Run antq on the JVM
+
+- Decision: start antq as a JVM program from the task.
+- Alternative: load antq in Babashka. Rejected, because it fails with
+  `Unable to resolve classname: org.apache.maven.model.Model`.
+- Evidence: Babashka 1.13.232 and antq 2.11.1276, 2026-12-24.
+
+## Evidence for the design
+
+Tested on temporary projects with antq 2.11.1276, 2026-12-24.
+
+- With antq in `:deps` through `-Sdeps`, the project's dependencies are also on
+  the classpath. An unresolvable dependency then stops antq with
+  `Error building classpath`. With antq in the `:replace-deps` of an alias, the
+  report is complete and shows `Failed to fetch` for that dependency.
+- Exit status: 1 if a dependency is outdated, 0 if none is, 0 after a
+  successful `--upgrade --force`, and 1 for an unknown option.
+- A project that has `bb.edn` but no `deps.edn` gets a correct report.

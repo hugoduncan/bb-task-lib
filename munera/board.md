@@ -4,6 +4,10 @@
 
 _(empty)_
 
+## Scope
+
+- munera/open/004-outdated-task — Add an `outdated` bb task that reports and upgrades outdated dependencies with antq. Requirements next.
+
 ## In Progress
 
 _(empty)_
