@@ -57,3 +57,12 @@ No evidence obligation is open, so no step cites one
   AC10)
 - [x] **4.2** Add the `lychee` section to `README.md` and update
   `mementum/state.md`. Run `bb test`.
+
+## 5. Authorised review corrections (Advisory)
+
+- [x] **task-test-review-1, test-shaper-1** Test this repository's own
+  `lychee` registration in `invocation-test`.
+- [x] **review-task-docs-1** Say in `README.md` that lychee also exits 1 for a
+  path that does not exist.
+- [x] **review-task-docs-2** Say in `README.md` that the selected commit must
+  contain the task.

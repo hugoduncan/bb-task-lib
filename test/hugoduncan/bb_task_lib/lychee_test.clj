@@ -203,6 +203,13 @@
 (deftest invocation-test
   ;; The task starts lychee once in the current directory. The project's
   ;; options and the command line's paths keep their boundaries.
+  (testing "this repository's own registration"
+    (fs/with-temp-dir [root {}]
+      (let [result (invoke-lychee (fake-lychee root) (fs/cwd) [] 0)]
+        (is (= (expected-invocation
+                (fs/cwd) ["--offline" "--include-fragments" "."])
+               (:invocations result))
+            (failure-context result)))))
   (doseq [[scenario run-call args lychee-args]
           [["the built-in options and path" '(lychee/run) []
             ["--offline" "--include-fragments" "."]]

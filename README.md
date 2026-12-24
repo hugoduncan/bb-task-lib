@@ -31,6 +31,9 @@ update, replace `:git/sha` with the latest one on `master`:
 git ls-remote https://github.com/hugoduncan/bb-task-lib.git refs/heads/master
 ```
 
+The commit that you select must contain the task. If Babashka cannot find a
+task's namespace, update the SHA.
+
 To use a local checkout instead, for example to change the library, replace
 the `:git/sha` map with `{:local/root "/path/to/bb-task-lib"}`.
 
@@ -162,7 +165,8 @@ lychee's output and exit status are the task's own:
   argument that the task rejects because it starts with `-`. The message
   distinguishes them. For the last, it is `Invalid argument: <argument>`.
 - If the task cannot start lychee, it writes `Could not run lychee: <reason>`
-  to stderr and exits 1.
+  to stderr and exits 1. lychee also exits 1 for a path that does not exist;
+  the message distinguishes the two.
 - A check that finds no documents exits 0. For a directory, lychee skips
   hidden files and files that Git ignores. To check one, name it as a path.
 

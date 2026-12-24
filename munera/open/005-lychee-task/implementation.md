@@ -34,3 +34,13 @@ library by `:local/root`. Its `doc.md` had links to `gone.md` (missing),
   ("Connection refused"), so `--offline` is what excludes it.
 - **AC10 — pass.** With both links corrected, `bb lychee`: status 0, 3 OK,
   0 errors, 1 excluded.
+
+## 2026-12-24 — Authorised Advisory review corrections
+
+- **task-test-review-1, test-shaper-1:** `invocation-test` now runs this
+  repository's own `lychee` entry. With `:task` temporarily set to a function
+  that does not exist, only this case failed. `bb.edn` was restored.
+- **review-task-docs-1:** with lychee 0.24.2, `bb lychee no-such-file.md` gave
+  status 1 and lychee's own error, with no `Could not run lychee:` line.
+- **review-task-docs-2:** the example SHA is unchanged. Its tree has no
+  `lychee.clj`, so the `README.md` note applies to it.
