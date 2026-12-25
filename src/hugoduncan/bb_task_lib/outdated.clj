@@ -1,6 +1,7 @@
 (ns hugoduncan.bb-task-lib.outdated
   "Report and upgrade outdated dependencies with antq."
-  (:require [babashka.process :as process]))
+  (:require [babashka.process :as process]
+            [hugoduncan.bb-task-lib.launch :as launch]))
 
 (def ^:private default-antq-version "2.11.1276")
 
@@ -18,26 +19,10 @@
                 args)
      :inherit true}))
 
-(defn- start-antq
-  "Start the request, keeping launch exceptions separate from child results."
-  [start-process request]
-  (try
-    {:child (start-process request)}
-    (catch Exception error
-      {:launch-error error})))
-
 (defn- run-task
-  "Run antq on the arguments and return its status.
-
-   Reports only a failure to start the program."
+  "Run antq on the arguments and return its status."
   [args opts start-process]
-  (let [{:keys [child launch-error]}
-        (start-antq start-process (start-request args opts))]
-    (if launch-error
-      (binding [*out* *err*]
-        (println (str "Could not run clojure: " (ex-message launch-error)))
-        1)
-      (:exit @child))))
+  (launch/exit-status (start-request args opts) "clojure" start-process))
 
 (defn run
   "Run antq on the command-line arguments and exit with its status.

@@ -2,7 +2,8 @@
   "Check the links in documents with lychee."
   (:require [babashka.process :as process]
             [clojure.string :as str]
-            [hugoduncan.bb-task-lib.default-paths :as default-paths]))
+            [hugoduncan.bb-task-lib.default-paths :as default-paths]
+            [hugoduncan.bb-task-lib.launch :as launch]))
 
 (def ^:private built-in-options ["--offline" "--include-fragments"])
 
@@ -21,24 +22,6 @@
             (into paths))
    :inherit true})
 
-(defn- start-lychee
-  "Start the request, keeping launch exceptions separate from child results."
-  [start-process request]
-  (try
-    {:child (start-process request)}
-    (catch Exception error
-      {:launch-error error})))
-
-(defn- run-check
-  "Run the request and return its status, reporting only a failed start."
-  [request start-process]
-  (let [{:keys [child launch-error]} (start-lychee start-process request)]
-    (if launch-error
-      (binding [*out* *err*]
-        (println (str "Could not run lychee: " (ex-message launch-error)))
-        1)
-      (:exit @child))))
-
 (defn- run-task
   "Check the paths in the arguments, or the default paths.
 
@@ -52,7 +35,9 @@
       (if no-paths?
         (do (println "No paths to check.")
             0)
-        (run-check (start-request paths opts) start-process)))))
+        (launch/exit-status (start-request paths opts)
+                            "lychee"
+                            start-process)))))
 
 (defn run
   "Check links with lychee and exit with its status.
