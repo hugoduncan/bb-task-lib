@@ -24,11 +24,15 @@
 
 (deftest failed-start-test
   ;; A failed start gives exactly one diagnostic, with the complete name,
-  ;; and is not retried.
-  (is (= {:exit 1 :out "" :err "Could not run some tool: denied\n"
-          :launches [request]}
-         (launch-result "some tool"
-                        (fn [_] (throw (java.io.IOException. "denied")))))))
+  ;; and is not retried. This holds for every class of exception, not only
+  ;; the IOException of a program that cannot be started.
+  (doseq [[description failure]
+          [["IOException" (java.io.IOException. "denied")]
+           ["other exception" (ex-info "denied" {})]]]
+    (testing description
+      (is (= {:exit 1 :out "" :err "Could not run some tool: denied\n"
+              :launches [request]}
+             (launch-result "some tool" (fn [_] (throw failure))))))))
 
 (deftest program-status-test
   ;; Every status of a started program is returned without comment.

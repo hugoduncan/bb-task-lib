@@ -15,3 +15,8 @@
   docstrings is `Could not run ` and `: `.
 - **Review of code and tests** (code-shaper, test-shaper, coding standards): no
   findings to correct.
+- **4.1, test-shaper-1.** `failed-start-test` now also covers an `ex-info`.
+  With the catch narrowed to `java.io.IOException`, only the new case failed.
+  The change was reverted, and `git diff 42885e0 -- src` is empty. `bb test`:
+  44 tests, 250 assertions, 0 failures, 0 errors. `bb clj-kondo` and
+  `bb cljfmt` are clean. The three task tests still equal `838b205`.

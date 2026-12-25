@@ -45,3 +45,10 @@ No evidence obligation is open, so no step cites one
 - [x] **3.2** Update `mementum/state.md`: correct the `:outdated` and
   `:lychee` entries that describe the launch code as repeated, and add an
   entry for the helper.
+
+## 4. Review corrections
+
+- [x] **4.1** test-shaper-1 (Advisory): in `failed-start-test`, add a case
+  whose starter throws an `ex-info`, and keep the `IOException` case. Confirm
+  that only the new case fails when the catch is narrowed to
+  `java.io.IOException`, then revert. (R2; D5)
