@@ -1,0 +1,4 @@
+- [ ] SCOPE_QUESTION: Task requester (scope.md, Operating conditions; R6–R7): Which explicit architecture keywords are supported and what act values do they select? On Apple silicon, must `:linux/amd64`, `:amd64` or both select `linux/amd64` for emulation, and what happens to unsupported forms? The host aliases settle native detection only; D1 delegates native CLI validation, not the project keyword vocabulary.
+  Answer:
+- [ ] REQUIREMENTS_QUESTION: Task requester (R3, R9; task-decisions.md D3): With a working local daemon, should `{:docker-host ""}` and, separately, an empty inherited `DOCKER_HOST` in auto mode permit discovery or cause a setup failure? Both are strings, but treating an empty value as absence could switch targets while treating it as binding could prevent execution.
+  Answer:
