@@ -10,7 +10,7 @@ _(empty)_
 
 ## Requirements
 
-_(empty)_
+- [ ] [007-act-task](open/007-act-task/)
 
 ## Design
 

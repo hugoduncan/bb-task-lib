@@ -67,3 +67,6 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
 
 ## API docs
 Registered api-docs with default Quickdoc and custom JVM generator support. Verified both sibling references with --check.
+
+## Task 007 — bb act
+Requirements written; review pending. See munera/open/007-act-task/task-decisions.md for accepted D1–D5.
