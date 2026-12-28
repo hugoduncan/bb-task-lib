@@ -33,38 +33,15 @@ Accepted by the requester for this task. These decisions refine the original bri
   default local execution; retain linked-worktree refusal. Native checkout
   overrides and workflow-directed source changes belong to act and the workflow,
   not the adapter. A passing job alone cannot establish source fidelity.
+- D11. Separate executable selection from invocation. Use inherited PATH for
+  act unless `:command` supplies an opaque prefix. Only invocation arguments
+  determine prerequisites and overrides. Consumers own installation, pinning
+  and wrapper or shim behaviour: preserve operation, parsing, argv and the
+  supplied environment including DOCKER_HOST; do not install or update tools.
+  This supersedes original R2's mise fallback and dispatch policy. The adapter
+  neither manages tools nor attempts to prove arbitrary wrapper behaviour.
 
 ## Internal design choices
-
-### Mise dispatch
-
-R2–R3, D3. Use read-only installed-tool queries, not trial launches. For an active
-PATH shim, let `mise which act` read tool selection, not hooks or configured
-environment. For installed fallback and direct pins, use version-specific
-`mise which act --tool act@VERSION`. Verify provider, exact installed version
-and executable: even with installation off, a missing pin can run PATH act.
-
-Apply one child-only policy to mise queries and launches, including shims:
-
-- Disable automatic installation (including command-not-found), shim fallback
-  and self-update. Run mise offline to suppress pre-launch tool updates; this
-  does not disable act's network access. Never invoke a shim for discovery.
-- Except for reading active selection above, exclude mise config files
-  (`MISE_NO_CONFIG=1`). This also removes lazy tool declarations and automatic
-  project dependency providers without inserting `--no-deps` into a fixed
-  prefix. Suppress hooks and environment loading throughout (`MISE_NO_HOOKS=1`,
-  `MISE_NO_ENV=1`): even without config files, `MISE_ENV_FILE` can replace
-  `DOCKER_HOST`. Preserve inherited unrelated variables, not mise additions.
-- For a fixed direct mise invocation, confirm the executable mise will dispatch
-  under these conditions, not what a child searching PATH would find. Mise
-  prefers its tool directories for direct dispatch. Require the verified pin
-  for equivalent invocations including both `mise x act@VERSION -- act` and
-  `mise exec act@VERSION -- act`. For an explicit shim, carry its verified
-  active version into isolated dispatch (e.g. `MISE_ACT_VERSION`). Preserve
-  the supplied vector. If safe dispatch or endpoint preservation cannot be
-  established, treat that candidate as unavailable; never substitute for an
-  explicit command. Other project wrappers are trusted to preserve the target
-  and not install or update anything.
 
 ### Docker candidates
 

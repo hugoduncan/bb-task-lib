@@ -24,8 +24,9 @@ CLI overrides project options, which override defaults; omit conflicting default
 
 ## Operating conditions (request R1–R9)
 
-- Prefer `:command` (string vector, e.g. `["mise" "x" "act@0.2.99" "--" "act"]`),
-  then act on PATH, then installed act via mise. Never install tools.
+- Use `:command` (opaque string vector) or act on inherited PATH. Document
+  D11's consumer responsibilities for wrappers, shims and version selection.
+  Never install tools or fall back from an explicit command.
 - Support `:runtime` values `:auto` (default), `:docker` and `:podman`.
   Require nonblank explicit `:docker-host` strings. Auto respects nonempty DOCKER_HOST, then prefers
   an available Docker daemon over Podman's Docker-compatible API. Podman needs
@@ -74,7 +75,7 @@ hosted CI replacement and guarantees of hosted-runner parity.
 
 ## Accepted boundaries
 
-Apply [D1–D10](task-decisions.md). Defer configurable default events. Project
+Apply [D1–D11](task-decisions.md). Defer configurable default events. Project
 platforms replace defaults; CLI overrides by label. Do not require a daemon
 for help or listing, override explicit endpoint choices by fallback, or
 reconstruct a checkout. Leave dry-run prerequisites to act.
@@ -88,3 +89,10 @@ reconstruct a checkout. Leave dry-run prerequisites to act.
 - Interpreting workflow definitions, analysing `actions/checkout`, overriding
   native checkout policy or reconstructing Git workspaces.
 - Adding policy flags or execution modes to enforce these exclusions.
+- Parsing wrapper syntax, detecting embedded act options, proving wrapper
+  behaviour or adding a general command composition API.
+- Enforcing act versions, maintaining complete versioned CLI grammars,
+  generating parsers from help or guaranteeing unknown future semantics.
+- Tool-manager integration or abstractions, shim detection, version resolution,
+  installs, updates, environment reconstruction, persistent configuration
+  changes and cache inspection, invalidation or deletion.

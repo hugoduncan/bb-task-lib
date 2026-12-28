@@ -1,6 +1,6 @@
 # 007 — Design of `bb act`
 
-[Requirements](requirements.md), [scope](scope.md) and [D1–D10](task-decisions.md)
+[Requirements](requirements.md), [scope](scope.md) and [D1–D11](task-decisions.md)
 govern. Keep consumer details outside the library (AGENTS.md).
 
 ## One invocation (R1, R9; D1, D5)
@@ -34,7 +34,7 @@ like `--trust-project-actrc`.
 
 Observe user argv for overrides and operation using act 0.2.99 root arities,
 aliases and pflag boundaries. Other versions remain eligible but changed
-semantics can defeat observation. Prefix responsibility is [open](design-steps.md).
+semantics can defeat observation. Never scan the prefix (D11).
 Scan across positionals until unconsumed `--`, short clusters left-to-right.
 Value flags consume `=value`, remaining short suffix or next token even if
 flag-shaped (`-W -l`). Unknown flags consume no separate value.
@@ -51,15 +51,10 @@ label wins ties.
 
 ## Preconditions (R2–R5, R8; D3, D4, D7)
 
-1. Preserve explicit `:command` (nonempty vector of strings). Check executable
-   by path or PATH; never substitute. Apply [mise dispatch](task-decisions.md#mise-dispatch)
-   throughout, verifying pins for both `x` and `exec`.
-
-   Otherwise select the first usable PATH act, resolving mise shims in order;
-   skip unresolved shims. Only after exhausting PATH use
-   `mise latest --installed act` then version-specific lookup. Launch the
-   resolved binary. Empty results mean unavailable. Never retry. For missing
-   or unconfirmed executables suggest installation or correcting `:command`.
+1. Use explicit `:command` (nonempty string vector) or `["act"]`.
+   Check only the first executable by path or inherited PATH. If missing,
+   suggest installation or correcting `:command`; never substitute. Trust
+   wrappers and shims under D11.
 2. Skip checkout and daemon checks if any of `--help`, `--version`, `--list`,
    `--graph`, `--validate`, `--bug-report`, `--man-page`, `--list-options` or
    `--dryrun` is true (`push -qh` includes help). Pass explicit hosts unprobed.
@@ -76,7 +71,7 @@ label wins ties.
    try Docker before Podman. Explicit `:docker` or `:podman` ignores inherited
    host and discovers only that runtime. Reject other runtimes. Never probe
    bindings. Act must receive bound or discovered `DOCKER_HOST` unchanged,
-   including through mise.
+   assuming D11-compliant dispatch.
 5. Use the [ordered Docker candidates](task-decisions.md#docker-candidates).
    Missing child prerequisites mean unavailable. Never manage credentials.
 6. Podman needs no Docker CLI. Linux: `unix://$XDG_RUNTIME_DIR/podman/podman.sock`.
@@ -105,9 +100,9 @@ streams and status pass unchanged, including wrapper failures.
 - `bb test`: cover R1–R9 branches, competing endpoints and forbidden calls.
   Test pure transformations; inject observations and starters. Stall a controlled
   probe subprocess; verify bounded termination, reaping and private streams.
-  Simulate both mise spellings, missing pins with PATH act, conflicting env and
-  enabled auto-install, updates and dependency preparation; assert none run.
-  Check explicit and discovered hosts at fake act.
+  Check explicit, inherited and discovered hosts at fake act, not just its wrapper.
+  Compare R2 launches with a wrapper consuming its own `--`: `-l` needs no
+  daemon, architecture overrides suppress defaults and `--help=bad` reaches act.
 - Consumer: compare `(run)` and `(run {})` using `bb act --help` with fake
   PATH act, no host or services. Separately test execution with synthetic
   `:docker-host` in an ordinary clone. Compare literal argv, environment,

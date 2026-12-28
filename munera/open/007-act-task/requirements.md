@@ -16,16 +16,18 @@ Acceptance: no options and `{}` behave alike. Empty argv, `-j verify` and
 `push`, `pull_request -l` and other events pass unchanged. Verify a path with
 spaces and shell metacharacters remains one literal argument.
 
-## R2 — Executable (D3, D7)
+## R2 — Executable (D3, D7, D11)
 
-A supplied `:command` must be a nonempty vector of strings forming a fixed
-prefix. Reject invalid values under R9, including `[]` even with act installed.
-Only when omitted,
-prefer act on PATH then an already installed act via mise. Never initiate installation.
+Use act on inherited PATH only when `:command` is omitted. Otherwise require a
+nonempty string vector as an opaque executable prefix. Reject invalid shapes
+including `[]` under R9. Wrapper arguments may select a version, not supply act
+options. Consumers must preserve argument boundaries, operation, flag parsing
+and environment through wrappers and shims. Never initiate installation.
 
-Acceptance: with both available choose PATH; without PATH act use installed mise
-act. Preserve the pinned command example in scope verbatim. A broken explicit
-command never selects another executable. Missing prerequisites follow R9.
+Acceptance: preserve the prefix verbatim. Missing executables require installation
+or configuration guidance, never fallback. Compare PATH, explicit path and a
+transparent wrapper: same listing prerequisites, CLI overrides and native
+malformed-boolean diagnostics. Only invocation arguments inform these checks.
 
 ## R3 — Runtime selection (D3, D7, D9)
 
