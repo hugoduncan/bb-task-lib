@@ -1,5 +1,9 @@
 {:tasks
- {clj-kondo
+ {api-docs
+  {:doc "Generate doc/API.md or check it without writing with --check"
+   :requires ([hugoduncan.bb-task-lib.api-docs :as api-docs])
+   :task (api-docs/run)}
+  clj-kondo
   {:doc
    "Lint with clj-kondo (defaults to src/ + test/; use --copy-configs to seed .clj-kondo/ from deps)"
    :requires ([hugoduncan.bb-task-lib.clj-kondo :as clj-kondo])

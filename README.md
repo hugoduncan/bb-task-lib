@@ -171,3 +171,29 @@ lychee's output and exit status are the task's own:
   hidden files and files that Git ignores. To check one, name it as a path.
 
 `--offline` does not stop lychee from fetching a URL that you give as a path.
+
+## Markdown API reference
+
+Run `bb api-docs` to generate `doc/API.md` from docstrings. In CI, run
+`bb api-docs --check` to fail if the file is missing or differs by even one
+byte. The check never writes the reference.
+
+Register this task in `bb.edn`. The default `(api-docs/run)` uses the Clojure
+CLI to run Quickdoc v0.2.6. All options are optional:
+
+```clojure
+api-docs
+{:requires ([hugoduncan.bb-task-lib.api-docs :as api-docs])
+ :task (api-docs/run {:output "doc/API.md"
+                      :intro "# API reference\n\n"
+                      :quickdoc {:source-paths ["src"]
+                                 :git/branch "main"}})}
+```
+
+Pass Quickdoc options such as `:github/repo` and `:overrides` in `:quickdoc`.
+The task sets `:outfile` to `false` and handles writing itself.
+
+For custom rendering, use `(api-docs/run {:generator 'my.docs/generate})`
+instead. Your project's `:quickdoc` alias in `deps.edn` must provide the
+function and its dependencies. It takes no arguments and returns Markdown.
+Keep stdout free of logging because the task captures it as the reference.
