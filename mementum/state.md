@@ -64,3 +64,6 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
   - Runs `lychee --offline --include-fragments .` once; `(run {:default-options [...] :default-paths [...]})` replaces each default independently, never merged
   - Command line accepts only paths; the first argument that starts with `-` is rejected with status 2, as in `vale.clj`
   - Starts through `launch/exit-status`, with the diagnostic name `lychee`
+
+## API docs
+Registered api-docs with default Quickdoc and custom JVM generator support. Verified both sibling references with --check.
