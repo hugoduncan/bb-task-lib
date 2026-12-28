@@ -23,3 +23,13 @@ Accepted by the requester for this task. These decisions refine the original bri
   maintaining aliases. Only `:native` requests host detection. Forward nonblank architecture strings unchanged for act to validate. Reject all other forms, including `:amd64` and `:linux/amd64`.
 - D7. Distinguish absent settings from invalid explicit choices to prevent
   unintended daemon selection. Reject an explicit `:docker-host` unless it is a nonblank string. In auto mode an unset or empty inherited DOCKER_HOST permits discovery; any nonempty inherited value is binding unless overridden by the project. Never fall back from a selected endpoint.
+- D8. Defaults avoid interactive image selection without `.actrc`. Replacing
+  platforms delegates runner choice to the consumer and act. Never restore
+  cleared mappings: `{}` may permit a prompt, preserving native configuration.
+- D9. Probing or using existing endpoints may trigger configured socket
+  activation. This permits rootless Podman without managing services. Never
+  create, start, stop, enable, disable or reconfigure services or machines.
+- D10. Never substitute source in the adapter. Verify revision and edits under
+  default local execution; retain linked-worktree refusal. Native checkout
+  overrides and workflow-directed source changes belong to act and the workflow,
+  not the adapter. A passing job alone cannot establish source fidelity.

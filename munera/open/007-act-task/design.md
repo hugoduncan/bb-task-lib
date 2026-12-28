@@ -1,6 +1,6 @@
 # 007 — Design of `bb act`
 
-[Requirements](requirements.md), [scope](scope.md) and [D1–D7](task-decisions.md)
+[Requirements](requirements.md), [scope](scope.md) and [D1–D10](task-decisions.md)
 govern. Keep consumer details outside the library (AGENTS.md).
 
 ## One invocation (R1, R9; D1, D5)
@@ -24,7 +24,7 @@ Act owns events (including implicit push), workflows, `.actrc` and CLI errors.
 
 | Setting | Task contribution unless overridden |
 |---|---|
-| `:platforms` string→string map | Replace `{"ubuntu-latest" "ghcr.io/catthehacker/ubuntu:act-24.04"}` entirely. Emit `-P label=image` per surviving entry; `{}` contributes nothing. |
+| `:platforms` string→string map | Replace `{"ubuntu-latest" "ghcr.io/catthehacker/ubuntu:act-24.04"}` entirely. Emit `-P label=image` per surviving entry; `{}` delegates even prompts (D8). |
 | `:architecture` | `--container-architecture` with a nonblank string verbatim. Only `:native` (default) reads host architecture: aarch64/arm64 → linux/arm64, amd64/x86_64 → linux/amd64, otherwise omit. Reject other keywords. |
 | `:network` string | `--network` with that value (default `bridge`). |
 | `:pull?` boolean | `--pull=false` by default, `--pull=true` if enabled. |
@@ -90,7 +90,7 @@ iteration order. Time and space are linear in argv and mappings.
    starting or unknown means ordinary unavailability.
 
 For either discovery path, availability requires a Docker API ping using act's
-prospective connection settings, subject to the activation decision below.
+prospective connection settings, allowing socket activation (D9).
 Bound probe waits, close connections and reap probes privately. Errors, nonzero
 exits, malformed results and timeouts mean unavailable. Exhausted discovery,
 missing tools and refused checkouts give stderr and status 1. Distinguish runtime
@@ -119,6 +119,5 @@ wrapper failures.
   clone and library revision containing the task, separate from linked refusal
   evidence. Unavailable environments remain unverified.
 
-Planning awaits [scope decisions](design-steps.md) on empty platform setup,
-socket activation and native checkout substitution. Probe timeouts never limit
+D10: pass checkout flags unchanged. Verify R8 with controlled native defaults. Probe timeouts never limit
 the act wait.

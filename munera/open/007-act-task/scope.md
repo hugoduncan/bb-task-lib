@@ -38,7 +38,7 @@ CLI overrides project options, which override defaults; omit conflicting default
   ```
   On Linux support `unix://$XDG_RUNTIME_DIR/podman/podman.sock` and suggest
   `systemctl --user start podman.socket` if unavailable. Never manage services or machines.
-- Run non-interactively without `.actrc`. Defaults:
+- Default image selection is noninteractive without `.actrc`. Defaults:
   `:platforms {"ubuntu-latest" "ghcr.io/catthehacker/ubuntu:act-24.04"}`
   (act-latest failed startup), `:network "bridge"`, `:pull? false`,
   `:mount-daemon-socket? false` (`--container-daemon-socket -`). Accept nonblank `:architecture` strings unchanged or the sole keyword
@@ -56,7 +56,7 @@ CLI overrides project options, which override defaults; omit conflicting default
 ## Evidence and adoption
 
 Cover the above with automated tests (`bb test`), including precedence, discovery,
-argument boundaries, missing prerequisites, no automatic startup and status propagation.
+argument boundaries, missing prerequisites, no runtime administration and status propagation.
 With real act, verify listing without runner startup, success, deliberate failure,
 selected jobs and Git/worktree behavior. Verify Linux Docker and Apple silicon
 Podman. The supplied clean-clone Aitiograph CI result with act 0.2.99 and the
@@ -74,7 +74,17 @@ hosted CI replacement and guarantees of hosted-runner parity.
 
 ## Accepted boundaries
 
-Apply [D1–D7](task-decisions.md). Defer configurable default events. Project
+Apply [D1–D10](task-decisions.md). Defer configurable default events. Project
 platforms replace defaults; CLI overrides by label. Do not require a daemon
 for help or listing, override explicit endpoint choices by fallback, or
 reconstruct a checkout. Leave dry-run prerequisites to act.
+
+## Out of scope for the adapter
+
+- Finding, parsing or merging native act configuration sources (including
+  `.actrc`), reproducing their precedence or compensating for cleared mappings.
+- Integrating with systemd or other service managers, tracking service process
+  lifecycles or preventing socket activation during ordinary endpoint use.
+- Interpreting workflow definitions, analysing `actions/checkout`, overriding
+  native checkout policy or reconstructing Git workspaces.
+- Adding policy flags or execution modes to enforce these exclusions.

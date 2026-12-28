@@ -27,7 +27,7 @@ Acceptance: with both available choose PATH; without PATH act use installed mise
 act. Preserve the pinned command example in scope verbatim. A broken explicit
 command never selects another executable. Missing prerequisites follow R9.
 
-## R3 — Runtime selection (D3, D7)
+## R3 — Runtime selection (D3, D7, D9)
 
 For execution use the explicit `:docker-host` first. Reject nil, empty or
 blank explicit values and nonstrings under R9 without discovery. Otherwise `:auto`
@@ -35,7 +35,8 @@ blank explicit values and nonstrings under R9 without discovery. Otherwise `:aut
 If unset or empty, auto tries available Docker before
 Podman. Explicit `:docker` or `:podman` selects only that runtime’s endpoint
 discovery path. Apply endpoint
-changes to children only. Do not change contexts or service state.
+changes to children only. Never change contexts or administer services or machines.
+Probes and execution may trigger configured socket activation.
 
 Acceptance: verify precedence with competing endpoints, Docker unavailable,
 and both unavailable. With a working local daemon, verify that an
@@ -51,16 +52,17 @@ Acceptance: an absolute socket path from a running machine yields `unix://` foll
 child DOCKER_HOST. A stopped machine produces the exact two lines in scope;
 no machine is created, started, stopped or reconfigured.
 
-## R5 — Linux Podman (D3)
+## R5 — Linux Podman (D3, D9)
 
 Support rootless Podman without Docker CLI.
 
-Acceptance: resolve `$XDG_RUNTIME_DIR/podman/podman.sock` as a Unix endpoint. When the service is unavailable suggest
+Acceptance: resolve `$XDG_RUNTIME_DIR/podman/podman.sock` as a Unix endpoint. Accept a listening socket that activates the service on demand. Verify no
+administrative commands are issued. When unavailable suggest
 `systemctl --user start podman.socket` without running it.
 
 ## R6 — Runner defaults (D1, D2, D6)
 
-Supply the scope's runner settings non-interactively without `.actrc`.
+Default image selection must not prompt without `.actrc` (D8).
 
 Acceptance: default argv includes the specified Ubuntu 24.04 mapping, bridge
 network, `--pull=false` and `--container-daemon-socket -`. Check all four host
@@ -70,7 +72,7 @@ than `:native` and other types under R9. A project network string,
 `:pull? true` and `:mount-daemon-socket? true` respectively change the network,
 enable pulling and remove task-imposed socket suppression.
 
-## R7 — Overrides (D1, D2)
+## R7 — Overrides (D1, D2, D8)
 
 CLI beats project options which beat defaults. Omit conflicting task arguments;
 never rewrite user arguments. Project `:platforms` replaces the string-to-string
@@ -80,12 +82,17 @@ Acceptance: check separate and equals forms for architecture and network,
 `--pull`, `--pull=false`, explicit daemon socket and repeated `-P` mappings.
 Verify no competing defaults, unrelated labels retained, and `{}` as the
 platform map suppresses all task mappings.
+With `{}`, preserve CLI mappings if supplied; otherwise allow act to prompt
+when native configuration provides none.
 
-## R8 — Source fidelity (D4)
+## R8 — Source fidelity (D4, D10)
 
-Use the current checkout including local edits. Never modify Git metadata.
+Use the current checkout including local edits. Never modify Git metadata or
+substitute source. Preserve `--no-skip-checkout` when supplied and never inject
+it. Native checkout overrides (CLI or configuration) and workflow-directed
+source changes are outside the runner content guarantee.
 
-Acceptance: exercise a workflow reading an uncommitted change and running Git
+Acceptance: under controlled default settings exercise a workflow reading an uncommitted change and running Git
 inside the runner. Check revision and edited content against an ordinary clone
 and a linked worktree. If the linked checkout cannot be supported, refuse with
 a nonzero status, explain the limitation and suggest a regular clone with the
@@ -111,3 +118,6 @@ services. Separately record real Linux Docker and Apple silicon Podman results:
 list without runner startup, success, deliberate failure, selected job with
 dependencies and R8 checks. Complete the five Aitiograph commands, both workflow
 passes and all three documentation updates in scope. Report unavailable environments as unverified, not passes.
+Record native configuration conditions for source checks. Document possible
+image prompts after replacement, socket activation and how native checkout
+options (including in `.actrc`) can exclude edits from a successful run.
