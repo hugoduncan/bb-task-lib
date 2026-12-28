@@ -19,3 +19,7 @@ Accepted by the requester for this task. These decisions refine the original bri
   without prescribing components, hooks or a framework. Reuse task 006 for launch;
   no interpretation of child diagnostics or retries. Keep automated tests,
   real runtime verification and consumer adoption distinct and project-neutral.
+- D6. Keep native detection separate from act platform identifiers to avoid
+  maintaining aliases. Only `:native` requests host detection. Forward nonblank architecture strings unchanged for act to validate. Reject all other forms, including `:amd64` and `:linux/amd64`.
+- D7. Distinguish absent settings from invalid explicit choices to prevent
+  unintended daemon selection. Reject an explicit `:docker-host` unless it is a nonblank string. In auto mode an unset or empty inherited DOCKER_HOST permits discovery; any nonempty inherited value is binding unless overridden by the project. Never fall back from a selected endpoint.

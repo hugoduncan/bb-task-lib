@@ -27,7 +27,7 @@ CLI overrides project options, which override defaults; omit conflicting default
 - Prefer `:command` (string vector, e.g. `["mise" "x" "act@0.2.99" "--" "act"]`),
   then act on PATH, then installed act via mise. Never install tools.
 - Support `:runtime` values `:auto` (default), `:docker` and `:podman`.
-  Honor explicit `:docker-host` strings. Auto respects DOCKER_HOST, then prefers
+  Require nonblank explicit `:docker-host` strings. Auto respects nonempty DOCKER_HOST, then prefers
   an available Docker daemon over Podman's Docker-compatible API. Podman needs
   no Docker CLI. Set DOCKER_HOST for the child only.
 - On macOS use `podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}'`
@@ -41,8 +41,8 @@ CLI overrides project options, which override defaults; omit conflicting default
 - Run non-interactively without `.actrc`. Defaults:
   `:platforms {"ubuntu-latest" "ghcr.io/catthehacker/ubuntu:act-24.04"}`
   (act-latest failed startup), `:network "bridge"`, `:pull? false`,
-  `:mount-daemon-socket? false` (`--container-daemon-socket -`). Allow string
-  or keyword `:architecture`, default `:native`: aarch64/arm64 → linux/arm64,
+  `:mount-daemon-socket? false` (`--container-daemon-socket -`). Accept nonblank `:architecture` strings unchanged or the sole keyword
+  `:native` (default): aarch64/arm64 → linux/arm64,
   amd64/x86_64 → linux/amd64, unknown → omit. Allow emulation overrides.
 - Preserve inherited streams and exact exit status without retries. Use task
   006's `launch/exit-status` (launch.clj and launch_test.clj): only failed
@@ -74,7 +74,7 @@ hosted CI replacement and guarantees of hosted-runner parity.
 
 ## Accepted boundaries
 
-Apply [D1–D5](task-decisions.md). Defer configurable default events. Project
+Apply [D1–D7](task-decisions.md). Defer configurable default events. Project
 platforms replace defaults; CLI overrides by label. Do not require a daemon
 for help or listing, override explicit endpoint choices by fallback, or
 reconstruct a checkout. Leave dry-run prerequisites to act.
