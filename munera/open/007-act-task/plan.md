@@ -68,7 +68,8 @@ deadlines independent of the production deadline. Do not bound the act child.
 ## 4. Register and launch once
 
 Join 1–3 in private `run-task` in design order. Test its early returns and
-launch boundary in `act_test.clj` before adding both `run` arities and the
+launch boundary in `act_test.clj`, including an absolute-path subprocess
+without `PATH`, before adding both `run` arities and the
 [scope registration](scope.md#consumer-boundary) to `bb.edn`. Verify actual
 wiring in `act_invocation_test.clj`: start bb by absolute path, use isolated
 PATH tools, temporary consumers and a synthetic endpoint. For empty PATH use

@@ -69,4 +69,4 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
 Registered api-docs with default Quickdoc and custom JVM generator support. Verified both sibling references with --check.
 
 ## Task 007 — bb act
-D11 adopted: PATH or opaque prefix only; no tool-manager integration. Plan and checklist in `munera/open/007-act-task/`; Step 3.3 landed Podman discovery; next is 4.1 (launch wiring). Steps 5.1–6.2 cover five open evidence obligations.
+D11 adopted: PATH or opaque prefix only; no tool-manager integration. Plan and checklist in `munera/open/007-act-task/`; Step 4.1 wired launch; next is 4.2 (public entry point and registration). Steps 5.1–6.2 cover five open evidence obligations.

@@ -67,3 +67,12 @@ unverified in 5.3; the public task is not wired yet.
 tests and added a running-machine case with an inaccessible socket. Targeted
 formatting and `git diff --check` passed. Targeted clj-kondo reported no errors
 and seven unused private entry points awaiting 4.1.
+
+### 4.1 — Launch wiring
+
+`bb test`: 77 tests, 525 assertions, no failures or errors. Reviewed code
+and tests and added a real absolute-path subprocess case after finding that
+lookup was previously skipped when PATH was absent. Targeted formatting and
+`git diff --check` passed. Targeted clj-kondo found no errors; the two private
+entry points are awaiting the public adapter in 4.2. No native act or daemon
+verification was attempted in this slice.

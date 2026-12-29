@@ -1,5 +1,6 @@
 (ns hugoduncan.bb-task-lib.act-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [babashka.process :as proc]
+            [clojure.test :refer [deftest is testing]]
             [hugoduncan.bb-task-lib.act :as act]))
 
 (deftest invocation-defaults-test
@@ -256,3 +257,106 @@
     (is (= {:error "Podman discovery requires an absolute XDG_RUNTIME_DIR; set it or configure :docker-host."}
            (#'act/discover-podman "Linux" {"XDG_RUNTIME_DIR" dir} {}))
         (pr-str dir))))
+
+(defn- task-result [argv opts observations start]
+  (let [err (java.io.StringWriter.)
+        out (java.io.StringWriter.)
+        status (binding [*err* err *out* out]
+                 (#'act/run-task argv opts observations start))]
+    {:status status :err (str err) :out (str out)}))
+
+(defn- unexpected [& _]
+  (throw (AssertionError. "Unexpected host observation or child launch")))
+
+(deftest task-validates-before-observing-test
+  ;; Validation must not even read the environment or print on stdout.
+  (doseq [opts [{:docker-host ""} {:docker-host "secret" :runtime :invalid}]]
+    (let [{:keys [status err out]}
+          (task-result ["--help"] opts {:environment unexpected} unexpected)]
+      (is (= 2 status))
+      (is (re-find #"^Set :(docker-host|runtime) to .+\n$" err))
+      (is (not (re-find #"secret|:invalid" err)))
+      (is (= "" out)))))
+
+(defn- launch-fixture [env]
+  {:environment (constantly env)
+   :find-tool (fn [name _] (get {"wrapper" "/found/wrapper"} name))
+   :host-architecture unexpected
+   :checkout-error unexpected
+   :inspect unexpected
+   :ping unexpected
+   :discover-podman unexpected})
+
+(deftest task-bypass-launch-test
+  ;; Bypass preserves opaque prefix and user args without requiring a checkout or daemon.
+  (doseq [argv [["--help"] ["--version"] ["pull_request" "-l"] ["--graph"]
+                ["--validate"] ["--bug-report"] ["--man-page"] ["--list-options"]
+                ["-n"] ["push" "-qh"] ["--help=bad" "--help=false"]
+                ["-W"] ["--network"]]]
+    (let [requests (atom [])
+          env {"DOCKER_HOST" "inherited" "UNRELATED" "retained"}
+          opts {:command ["wrapper" "missing-act" "--"]
+                :docker-host "chosen" :platforms {}}
+          observations (assoc (launch-fixture env)
+                              :host-architecture (constantly "arm64"))]
+      (is (= {:status 7 :err "" :out ""}
+             (task-result argv opts observations
+                          #(do (swap! requests conj %) (delay {:exit 7})))) argv)
+      (is (= [{:cmd (into ["wrapper" "missing-act" "--" "--container-architecture=linux/arm64"
+                           "--network=bridge" "--pull=false" "--container-daemon-socket" "-"] argv)
+               :inherit true :env (assoc env "DOCKER_HOST" "chosen")}]
+             @requests) argv))))
+
+(deftest task-setup-failure-test
+  ;; Missing commands and unsafe checkouts fail before discovery, without a launch.
+  (let [obs (launch-fixture {})]
+    (is (= {:status 1 :out ""
+            :err "Executable not found: missing. Install act or correct :command.\n"}
+           (task-result ["-l"] {:command ["missing"]}
+                        (assoc obs :find-tool (constantly nil)) unexpected)))
+    (doseq [argv [["-W" "-l"] ["-l" "--list=false"] ["--" "-l" "--pull"] ["-h=F"]]]
+      (is (= {:status 1 :out "" :err "Use a regular clone.\n"}
+             (task-result argv {:command ["wrapper"]}
+                          (assoc obs :checkout-error (constantly "Use a regular clone."))
+                          unexpected)) argv))
+    (is (= {:status 1 :out ""
+            :err "Podman discovery requires an absolute XDG_RUNTIME_DIR; set it or configure :docker-host.\n"}
+           (task-result [] {:command ["wrapper"] :runtime :podman}
+                        (assoc obs :checkout-error (constantly nil)
+                               :discover-podman #(#'act/discover-podman "Linux" % {}))
+                        unexpected)))))
+
+(deftest task-launch-failure-test
+  ;; Unreachable bindings are not probed or retried, and start and wait failures differ.
+  (let [opts {:command ["wrapper" "--"] :docker-host "unix:///no-daemon"}
+        obs (assoc (launch-fixture {}) :checkout-error (constantly nil))
+        argv ["--container-architecture=custom"]
+        starts (atom 0)]
+    (is (= {:status 1 :out "" :err "Could not run wrapper: start failed\n"}
+           (task-result argv opts obs
+                        (fn [_]
+                          (swap! starts inc)
+                          (throw (ex-info "start failed" {}))))))
+    (is (= 1 @starts))
+    (is (thrown-with-msg? Exception #"^wait failed$"
+                          (task-result argv opts obs
+                                       (fn [_] (delay (throw (ex-info "wait failed" {})))))))))
+
+(deftest task-absolute-command-subprocess-test
+  ;; Exercise the actual executable check and launch with no PATH or daemon.
+  (let [observations (assoc (#'act/local-observations) :environment (constantly {}))
+        opts {:command ["/bin/sh" "-c" "exit 7" "--"] :architecture "custom"}]
+    (is (= {:status 7 :out "" :err ""}
+           (task-result ["-l"] opts observations proc/process)))))
+
+(deftest task-explicit-architecture-test
+  ;; An explicit architecture does not read the host architecture.
+  (let [env {"DOCKER_HOST" "inherited"}
+        request (promise)
+        opts {:command ["wrapper"] :architecture "linux/386"}]
+    (is (= {:status 0 :err "" :out ""}
+           (task-result ["-l"] opts (launch-fixture env)
+                        #(do (deliver request %) (delay {:exit 0})))))
+    (let [started (deref request 0 nil)]
+      (is (= env (:env started)))
+      (is (some #{"--container-architecture=linux/386"} (:cmd started))))))

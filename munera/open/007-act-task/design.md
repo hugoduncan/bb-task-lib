@@ -56,7 +56,8 @@ project mappings in original-label sort order.
 
 1. Use `:command` (nonempty string vector) or `["act"]`. Check only the first
    executable by path or inherited PATH. If missing, suggest installation or
-   correcting `:command`; never substitute (D11).
+   correcting `:command`; never substitute (D11). An explicit path does not
+   require `PATH` to be present, and lookup does not rewrite the prefix.
 2. Skip checkout and daemon checks if any of `--help`, `--version`, `--list`,
    `--graph`, `--validate`, `--bug-report`, `--man-page`, `--list-options` or
    `--dryrun` is true (`push -qh` includes help). Pass explicit hosts unprobed.

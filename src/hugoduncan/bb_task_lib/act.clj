@@ -2,7 +2,8 @@
   "Run GitHub Actions locally with act."
   (:require [babashka.fs :as fs]
             [clojure.java.io :as io]
-            [clojure.string :as str])
+            [clojure.string :as str]
+            [hugoduncan.bb-task-lib.launch :as launch])
   (:import [java.lang ProcessBuilder]
            [java.net StandardProtocolFamily UnixDomainSocketAddress]
            [java.nio ByteBuffer]
@@ -193,8 +194,8 @@
 (def ^:private probe-timeout-ms 2000)
 
 (defn- find-tool [name env]
-  (when-let [path (get env "PATH")]
-    (some-> (fs/which name {:paths (str/split path #":" -1)}) str)))
+  (let [paths (if-some [path (get env "PATH")] (str/split path #":" -1) [])]
+    (some-> (fs/which name {:paths paths}) str)))
 
 (defn- reap-probe! [process]
   (when (.isAlive process)
@@ -478,3 +479,55 @@
                   (if (:docker-host podman)
                     podman
                     {:error (str (:error docker) "\n" (:error podman))})))))))
+
+;;; Launch
+
+(defn- local-observations
+  "Supply host observations without reading the host until requested."
+  []
+  (let [discovery {:find-tool find-tool :inspect inspect-command :ping ping}]
+    (assoc discovery
+           :environment #(into {} (System/getenv))
+           :host-architecture #(System/getProperty "os.arch")
+           :checkout-error #(check-checkout "." %)
+           :discover-podman #(discover-podman (System/getProperty "os.name") % discovery))))
+
+(defn- report-error [status message]
+  (binding [*out* *err*]
+    (println message))
+  status)
+
+(defn- launch-settings
+  [{:keys [docker-host] :as settings} {:keys [execution?]} env
+   {:keys [checkout-error] :as observations}]
+  (if execution?
+    (if-let [error (checkout-error env)]
+      {:error error}
+      (select-runtime settings env observations))
+    {:docker-host docker-host}))
+
+(defn- run-task
+  "Validate, prepare and launch act at most once, returning its exit status."
+  [argv opts {:keys [environment find-tool host-architecture] :as observations} start-process]
+  (let [{:keys [settings status error]} (validate-invocation argv opts)]
+    (if error
+      (report-error status error)
+      (let [program (first (:command settings))
+            env (environment)]
+        (if-not (find-tool program env)
+          (report-error 1 (str "Executable not found: " program
+                               ". Install act or correct :command."))
+          (let [{:keys [flags] :as scan} (scan-argv argv)
+                prepared (launch-settings settings scan env observations)]
+            (if-let [setup-error (:error prepared)]
+              (report-error 1 setup-error)
+              (let [host-arch (when (and (= :native (:architecture settings))
+                                         (not (contains? flags "container-architecture")))
+                                (host-architecture))]
+                (launch/exit-status
+                 {:cmd (command-argv settings scan argv host-arch)
+                  :inherit true
+                  :env (if-let [host (:docker-host prepared)]
+                         (assoc env "DOCKER_HOST" host)
+                         env)}
+                 program start-process)))))))))

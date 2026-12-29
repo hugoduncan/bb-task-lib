@@ -57,7 +57,7 @@ checks as unverified with the reason; continue independent work.
 
 ## 4. Launch and subprocess proof
 
-- [ ] **4.1** Wire `run-task`, including the OS name for Podman discovery. Assert status 2, corrective stderr and zero
+- [x] **4.1** Wire `run-task`, including the OS name for Podman discovery. Assert status 2, corrective stderr and zero
   observations or launches on invalid input. Verify the prefix-only executable
   check and the 1.2 cases through a fake starter. Verify bypass
   without Git/runtime probes (explicit host passed), and observe host architecture
