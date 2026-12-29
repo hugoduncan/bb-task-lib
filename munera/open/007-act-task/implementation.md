@@ -373,3 +373,13 @@ copies, omitting the clean comparison, inheriting readable stdin, keeping a
 second overflow byte and requiring `pack-` each broke the intended check.
 §12 records the open cleanup decision, Linux evidence and independent recheck;
 no native run or independent clearance claimed.
+
+### Mechanical corrections on 6c1bcb5 (§13)
+
+Focused act, probe, invocation and launch suites passed 54 tests / 760
+assertions. `bb test` passed 96 / 1011, zero failures or errors. Removing
+the two helper-only tests accounted for 22 assertions. Checked case contexts,
+8 KiB including CRLF, literal socket unit (rejected `podmanXsocket`), and
+positive and negative runner diagnostics on both operations. Targeted cljfmt,
+clj-kondo and diff checks passed. Compared the state summary to §9 evidence;
+only the D12 reference ranges changed in scope and design. §12 remains open.

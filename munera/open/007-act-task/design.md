@@ -1,6 +1,6 @@
 # 007 — Design of `bb act`
 
-[Requirements](requirements.md), [scope](scope.md) and [D1–D11](task-decisions.md)
+[Requirements](requirements.md), [scope](scope.md) and [D1–D12](task-decisions.md)
 govern. Keep consumer details outside the library (AGENTS.md).
 
 ## Invocation (R1/R9; D1/D5)

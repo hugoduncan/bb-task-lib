@@ -60,22 +60,6 @@
   (is (diagnostic? error setting guidance rejected))
   (is (not (re-find #"private|secret|\u0000|unix:///socket|\b123\b" error))))
 
-(deftest diagnostic-test
-  (let [runtime? #(diagnostic? % :runtime runtime-values "docker")]
-    (is (runtime? "Set :runtime to :auto, :docker or :podman."))
-    (doseq [message [":docker-host requires :auto, :docker or :podman"
-                     ":runtime requires :auto, :docker-host or :podman"
-                     ":runtime requires :auto or :podman"
-                     ":runtime requires :auto, :docker or :podman-extra"
-                     ":runtime-extra requires :auto, :docker or :podman"
-                     ":runtime requires :auto, :docker or :podman; got docker"]]
-      (is (not (runtime? message)) message)))
-  (is (not (diagnostic? "Set :runtime to a nonblank string." :docker-host nonblank-string "")))
-  (is (not (diagnostic? ":architecture requires :native-extra" :architecture [:native] nil)))
-  (doseq [value ["false" 0 "true" 1]
-          echo [(str value) (pr-str value)]]
-    (is (not (diagnostic? (str ":pull? requires boolean; got " echo) :pull? [#"boolean"] value)))))
-
 (deftest invalid-settings-test
   ;; Invalid recognized settings fail even when a host or CLI flag would win.
   (doseq [opts [nil [] "private-options"]]
@@ -357,13 +341,14 @@
                                          [env #{home} [system xdg home]]
                                          [{"XDG_RUNTIME_DIR" "relative" "HOME" ""}
                                           #{} [system]]]]
-      (let [[result trace] (runtime-fixture {:runtime :docker} base {:reachable reachable})]
-        (if (seq reachable)
-          (is (= {:docker-host (peek candidates)} result))
-          (is (docker-remedy? (:error result))))
-        (is (= (into [[:find "docker" base]]
-                     (map #(vector :ping (assoc base "DOCKER_HOST" %))) candidates)
-               trace))))))
+      (testing (pr-str [base reachable])
+        (let [[result trace] (runtime-fixture {:runtime :docker} base {:reachable reachable})]
+          (if (seq reachable)
+            (is (= {:docker-host (peek candidates)} result))
+            (is (docker-remedy? (:error result))))
+          (is (= (into [[:find "docker" base]]
+                       (map #(vector :ping (assoc base "DOCKER_HOST" %))) candidates)
+                 trace)))))))
 
 (deftest podman-observations-test
   ;; Production selection must use the current observations, even after a Docker failure.
@@ -422,10 +407,11 @@
   (doseq [[argv opts subject guidance]
           [[[] {:docker-host ""} :docker-host nonblank-string]
            [["--help"] {:docker-host "secret" :runtime :invalid} :runtime runtime-values]]]
-    (let [{:keys [status err out]}
-          (task-result argv opts {:environment unexpected} unexpected)]
-      (assert-invalid {:status status :error err} subject guidance (get opts subject))
-      (is (= "" out)))))
+    (testing (pr-str [argv opts])
+      (let [{:keys [status err out]}
+            (task-result argv opts {:environment unexpected} unexpected)]
+        (assert-invalid {:status status :error err} subject guidance (get opts subject))
+        (is (= "" out))))))
 
 (defn- launch-fixture [env]
   (let [lookups (atom [])]
@@ -475,9 +461,9 @@
         (let [diagnosis (some #(when (re-find #"(?i)not found|cannot find|unavailable|missing executable" %)
                                  %)
                               (str/split (:err result) #"[.;]\s+|\r?\n"))]
+          (is (some? diagnosis) (:err result))
           (is (re-find #"(?<![\w./-])runner-xyz(?![\w/-]|\.\S)" (or diagnosis ""))))
-        (assert-advice (:err result) #"(?i)not found|cannot find|unavailable|missing executable"
-                       [#"(?i)\binstall\b|(?:correct|configure|set|check)\s+:command\b"]))))
+        (assert-advice (:err result) #"(?i)\binstall\b|(?:correct|configure|set|check)\s+:command\b" []))))
   (doseq [[argv opts] [[["-W" "-l"] {}] [["-l" "--list=false"] {}]
                        [["--" "-l" "--pull"] {}] [["-h=F"] {}]
                        [["--concurrent-jobs=bad"] {}] [["--cache-server-port=65536"] {}]
@@ -501,7 +487,7 @@
             failed (task-result [] {:command ["wrapper"]} automatic unexpected)]
         (is (= {:status 1 :out ""} (dissoc failed :err)))
         (is (docker-remedy? (:err failed)))
-        (is (re-find #"Podman.*systemctl --user start podman.socket" (:err failed)))
+        (is (re-find #"Podman.*systemctl --user start podman\.socket" (:err failed)))
         (is (= ["unix:///var/run/docker.sock" "unix:///run/user/42/docker.sock"
                 "unix:///run/user/42/podman/podman.sock"] @pings))))))
 
@@ -575,7 +561,8 @@
                   "--container-architecture=linux/arm64"
                   "--network=bridge" "--pull=false" "--container-daemon-socket" "-"]
                  argv)
-           (command-for {:runtime :podman} argv "aarch64")))))
+           (command-for {:runtime :podman} argv "aarch64"))
+        (pr-str argv))))
 
 (deftest project-podman-emulation-example-test
   ;; The registration example selects amd64 even on an arm64 host.

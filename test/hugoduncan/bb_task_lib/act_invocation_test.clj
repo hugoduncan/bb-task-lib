@@ -118,14 +118,6 @@
                clauses)
          (re-find #"(?i)\binstall\b|(?:correct|configure|set|check)\s+:command\b" error))))
 
-(deftest diagnostic-negative-controls-test
-  ;; Advice alone must not identify the missing executable.
-  (is (not (missing-git? "Checkout unavailable. Install Git or add git to PATH.")))
-  (is (not (missing-git? "Git executable not found. Install Git.")))
-  (is (not (missing-command? "act" "Executable not found: missing-act. Install act.")))
-  (is (not (missing-command? "missing-act" "missing-act. Install act.")))
-  (is (not (missing-command? "act" "Executable not found: act."))))
-
 (deftest missing-git-test
   ;; Distinguish a missing prerequisite from both an unsafe and an absent checkout.
   (fs/with-temp-dir [base {}]

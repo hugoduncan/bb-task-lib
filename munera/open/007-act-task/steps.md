@@ -338,3 +338,23 @@ linked `.git` pointer and both working markers; all must be unchanged.
 - [ ] Advisory `task-test-review-U10-02` — `implementation.md:175–176,251–253,331–347`, `fixtures/native.yml:3–22`: running every original job was indistinguishable from selection. Verify the Linux dependency and exclusion contrast above.
 - [ ] Advisory `test-shaper-U10-01` (native exclusion, §9) — `act_test.clj:542–552`, `fixtures/native.yml:3–22`, `implementation.md:331–347`: argv and Podman do not prove Linux selection. Record both Linux runs above with the existing needs edge and independent job.
 - [ ] Advisory independent recheck (existing record, no new ID) — `implementation.md:349–356`, `steps.md` §§7–8 and `mementum/state.md:77`: implementation checks are not independent clearance. The responsible verification stage must independently check relocation, link and case safety, diagnostic identity, equivalent advice and confidentiality, D12 numeric cases and all current corrections and evidence.
+
+## 13. Mechanical corrections on 6c1bcb5
+
+- [x] Mechanical `task-test-review-U1-02` — Remove standalone diagnostic helper tests after discrimination checks.
+- [x] Mechanical `task-test-review-U4-04` — Remove standalone Git and executable helper controls; retain production-facing tests.
+- [x] Mechanical `test-shaper-U1-05` — Label pre-observation validation by argument vector and settings.
+- [x] Mechanical `test-shaper-U8-03` — Distinguish invalid host and invalid runtime cases.
+- [x] Mechanical `test-shaper-U3-03` — Identify both complete workflow commands by argv.
+- [x] Mechanical `test-shaper-U11-01` — Label unrestricted versus selected workflow argv, not native evidence.
+- [x] Mechanical `test-shaper-U5-02` — Use concise acceptance and rejection labels for the two header sizes.
+- [x] Mechanical `code-shaper-U5-07` — Name the 8192-byte complete-header limit.
+- [x] Mechanical `test-shaper-U6-04` — Label four socket partitions by bases and reachability.
+- [x] Mechanical `test-shaper-U6-05` — Identify all four Docker replies for selection and peer assertions.
+- [x] Mechanical `task-test-review-U7-03` — Require the literal systemd unit separator.
+- [x] Mechanical `test-shaper-U7-02` — Reject a wildcard substitute for the dot in podman.socket.
+- [x] Mechanical `test-shaper-U9-02` — Check missing-program meaning once, retaining exact identity and corrective advice.
+- [x] Mechanical `review-task-implementation-U11-02` — Reconcile enhanced Podman versus pending Linux evidence in state.md.
+- [x] Mechanical `code-shaper-U11-01` — Remove stale structural-only assertion and preserve pending recheck.
+- [x] Mechanical `review-task-implementation-U11-03` — Update scope and design decision references to include D12.
+- [x] Mechanical `code-shaper-U11-02` — Verify the two displayed ranges changed without behaviour or link changes.

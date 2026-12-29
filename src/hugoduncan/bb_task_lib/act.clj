@@ -406,11 +406,13 @@
         lengths (into #{} (map #(str/replace (str/trim %) #"^0+(?=\d)" "")) values)]
     (and (<= (count lengths) 1) (every? #(re-matches #"[0-9]+" %) lengths))))
 
+(def ^:private complete-header-limit (* 8 1024))
+
 (defn- ping-response? [input]
   ;; HEAD /_ping has no body. Require a complete, bounded HTTP header block.
   (let [headers (StringBuilder.)]
     (loop []
-      (when (< (.length headers) 8192)
+      (when (< (.length headers) complete-header-limit)
         (let [byte (.read input)]
           (when-not (= -1 byte)
             (.append headers (char byte))

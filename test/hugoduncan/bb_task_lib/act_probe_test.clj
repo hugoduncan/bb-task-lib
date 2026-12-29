@@ -395,23 +395,23 @@
 
 (deftest unix-ping-test
   ;; A live listener counts only if it answers the API request with valid HTTP 200.
-  (doseq [[reply expected] [["HTTP/1.1 200 OK\r\nApi-Version: 1.43\r\n\r\n" true]
-                            ["HTTP/1.1 200 OK\r\nX-Test: a\u0000b\r\n\r\n" false]
-                            ["HTTP/1.1 200 O\u0000K\r\n\r\n" false]
-                            ["HTTP/1.1 200 OK\r\nX-Test: \u0000\r\n\r\n" false]
-                            ["HTTP/1.1 200 OK\r\nX-Test: \u0001\r\n\r\n" false]
-                            ["HTTP/1.1 200 OK\r\nX-Test: \u007f\r\n\r\n" false]
-                            ["HTTP/1.1 200 O\tK\r\nX-Test: a\tb\r\n\r\n" true]
-                            [(str "HTTP/1.1 200 OK\r\n" (.repeat "X: a\r\n" 1200) "\r\n") true]
-                            ["HTTP/1.1 200 OK\r\nContent-Length: invalid\r\n\r\n" false]
-                            ["HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n" false]
-                            [(sized-response 8192) true]
-                            [(sized-response 8193) false]
-                            ["HTTP/1.1 503 Unavailable\r\n\r\n" false]
-                            ["HTTP/1.1 200 OK\r\nnot-a-header\r\n\r\n" false]
-                            ["HTTP/1.1 200 OK\r\n" false]
-                            [nil false]]]
-    (testing (or reply "silent peer")
+  (doseq [[reply expected label] [["HTTP/1.1 200 OK\r\nApi-Version: 1.43\r\n\r\n" true]
+                                  ["HTTP/1.1 200 OK\r\nX-Test: a\u0000b\r\n\r\n" false]
+                                  ["HTTP/1.1 200 O\u0000K\r\n\r\n" false]
+                                  ["HTTP/1.1 200 OK\r\nX-Test: \u0000\r\n\r\n" false]
+                                  ["HTTP/1.1 200 OK\r\nX-Test: \u0001\r\n\r\n" false]
+                                  ["HTTP/1.1 200 OK\r\nX-Test: \u007f\r\n\r\n" false]
+                                  ["HTTP/1.1 200 O\tK\r\nX-Test: a\tb\r\n\r\n" true]
+                                  [(str "HTTP/1.1 200 OK\r\n" (.repeat "X: a\r\n" 1200) "\r\n") true]
+                                  ["HTTP/1.1 200 OK\r\nContent-Length: invalid\r\n\r\n" false]
+                                  ["HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n" false]
+                                  [(sized-response 8192) true "accept 8192-byte complete header"]
+                                  [(sized-response 8193) false "reject 8193-byte complete header"]
+                                  ["HTTP/1.1 503 Unavailable\r\n\r\n" false]
+                                  ["HTTP/1.1 200 OK\r\nnot-a-header\r\n\r\n" false]
+                                  ["HTTP/1.1 200 OK\r\n" false]
+                                  [nil false]]]
+    (testing (or label reply "silent peer")
       (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
         (let [path (str (fs/path dir "socket"))]
           (with-open [listener (ServerSocketChannel/open StandardProtocolFamily/UNIX)]
@@ -450,33 +450,34 @@
                              ["HTTP/1.1 200 OK\r\nContent-Length: invalid\r\n\r\n" true]
                              ["HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n" true]
                              ["HTTP/1.1 200 OK\r\n\r\n" false]]]
-    (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
-      (docker-context-tool! dir)
-      (fs/create-dir (fs/path dir "podman"))
-      (let [docker (str (fs/path dir "docker.sock"))
-            podman (str (fs/path dir "podman/podman.sock"))
-            env {"PATH" (str dir) "XDG_RUNTIME_DIR" (str dir)
-                 "DOCKER_HOST" "" "ENDPOINT" (str "unix://" docker)}
-            obs (assoc (#'act/local-observations) :os-name (constantly "Linux"))
-            exchange {:request "HEAD /_ping HTTP/1.1" :closed? true}]
-        (with-open [d (ServerSocketChannel/open StandardProtocolFamily/UNIX)
-                    p (ServerSocketChannel/open StandardProtocolFamily/UNIX)]
-          (.bind d (UnixDomainSocketAddress/of docker))
-          (.bind p (UnixDomainSocketAddress/of podman))
-          (let [docker-peer (future (listen-for-ping d reply))
-                podman-peer (when fallback? (future (listen-for-ping p "HTTP/1.1 200 OK\r\n\r\n")))
-                selection (future (#'act/select-runtime {:runtime :auto} env obs))]
-            (try
-              (is (= {:docker-host (str "unix://" (if fallback? podman docker))}
-                     (deref selection 8000 ::timeout)))
-              (is (= exchange (deref docker-peer 3000 ::timeout)))
-              (if fallback?
-                (is (= exchange (deref podman-peer 3000 ::timeout)))
-                (is (not (contacted? p))))
-              (finally
-                (future-cancel selection)
-                (future-cancel docker-peer)
-                (when podman-peer (future-cancel podman-peer))))))))))
+    (testing (pr-str reply)
+      (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
+        (docker-context-tool! dir)
+        (fs/create-dir (fs/path dir "podman"))
+        (let [docker (str (fs/path dir "docker.sock"))
+              podman (str (fs/path dir "podman/podman.sock"))
+              env {"PATH" (str dir) "XDG_RUNTIME_DIR" (str dir)
+                   "DOCKER_HOST" "" "ENDPOINT" (str "unix://" docker)}
+              obs (assoc (#'act/local-observations) :os-name (constantly "Linux"))
+              exchange {:request "HEAD /_ping HTTP/1.1" :closed? true}]
+          (with-open [d (ServerSocketChannel/open StandardProtocolFamily/UNIX)
+                      p (ServerSocketChannel/open StandardProtocolFamily/UNIX)]
+            (.bind d (UnixDomainSocketAddress/of docker))
+            (.bind p (UnixDomainSocketAddress/of podman))
+            (let [docker-peer (future (listen-for-ping d reply))
+                  podman-peer (when fallback? (future (listen-for-ping p "HTTP/1.1 200 OK\r\n\r\n")))
+                  selection (future (#'act/select-runtime {:runtime :auto} env obs))]
+              (try
+                (is (= {:docker-host (str "unix://" (if fallback? podman docker))}
+                       (deref selection 8000 ::timeout)))
+                (is (= exchange (deref docker-peer 3000 ::timeout)))
+                (if fallback?
+                  (is (= exchange (deref podman-peer 3000 ::timeout)))
+                  (is (not (contacted? p))))
+                (finally
+                  (future-cancel selection)
+                  (future-cancel docker-peer)
+                  (when podman-peer (future-cancel podman-peer)))))))))))
 
 (deftest docker-context-probe-test
   ;; Docker tooling owns its candidate: broken output never switches Docker sockets.

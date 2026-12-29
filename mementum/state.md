@@ -72,6 +72,8 @@ Registered api-docs with default Quickdoc and custom JVM generator support. Veri
 D11 adopted: PATH or opaque prefix only; no tool-manager integration. Plan and checklist in `munera/open/007-act-task/`; Step 4.3 verified PATH, explicit path and transparent wrapper dispatch with fixture executables. Step 5.1 verified native malformed-boolean equivalence on macOS arm64. Step 5.2 verified empty inherited host discovery through Podman API forwarding and early rejection of an empty project host. The Apple silicon Podman and Linux Docker matrices passed (5.3). Step 6.2 verified library and Project Tooling Setup guidance. Aitiograph adoption (6.1) passed in an ordinary clone with a runner-visible local library snapshot.
 
 Task 007 substantive corrections verified: Git relocation and prerequisite checks,
-bounded probes, validation, discovery and guidance. The revised independent job
-has structural evidence only. See steps.md §9 for numeric scope and future native evidence.
-Task 007 D12 accepted; checkout and diagnostics corrected. Enhanced Podman matrix passed, Linux Docker still needed. Independent recheck pending.
+bounded probes, validation, discovery and guidance. D12 accepted; see steps.md §9.
+Enhanced Apple silicon Podman verified the committed marker versus the working
+edit, matching host and runner HEAD and edit, prerequisite execution and exclusion
+of the independent job with `-j verify`. Enhanced Linux Docker execution and
+independent correction recheck remain pending.
