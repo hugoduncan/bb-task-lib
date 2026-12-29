@@ -23,3 +23,16 @@
 
 - Reviewed the builder and mock-free tests; simplified platform selection to normalize each project mapping once. Exact command vectors exercise the validator, scanner and builder together. Subprocess acceptance still requires task wiring in 4.1–4.3.
 - Focused `bb test --nses hugoduncan.bb-task-lib.act-test`: 10 tests, 98 assertions. Full `bb test`: 55 tests, 356 assertions. Both passed. `cljfmt check` and `git diff --check` passed. `clj-kondo --lint` found no errors and three unused-private-var warnings for the entry points awaiting 4.1.
+
+## Step 2.1 — Checkout relocation
+
+- Real Git fixtures verified refusal and unchanged host metadata and edits;
+  a relocated ordinary clone kept its revision and edited content. This does
+  not substitute for the runner evidence in 5.3.
+- Code and test review tightened `core.worktree` validation to avoid lexical
+  normalization across potentially redirected components and checked that
+  fixture snapshots include top-level Git files.
+- `bb test --nses hugoduncan.bb-task-lib.act-probe-test`: 5 tests, 51 assertions;
+  `bb test`: 60 tests, 407 assertions. Both passed. `cljfmt check` and
+  `git diff --check` passed; clj-kondo found no errors and four unused private
+  entry points awaiting 4.1.

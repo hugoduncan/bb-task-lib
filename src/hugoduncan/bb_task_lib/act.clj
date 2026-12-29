@@ -1,6 +1,10 @@
 (ns hugoduncan.bb-task-lib.act
   "Run GitHub Actions locally with act."
-  (:require [clojure.string :as str]))
+  (:require [babashka.fs :as fs]
+            [babashka.process :as proc]
+            [clojure.string :as str])
+  (:import [java.nio.file NoSuchFileException]
+           [java.nio.file.attribute BasicFileAttributes]))
 
 (def ^:private defaults
   {:command ["act"]
@@ -178,3 +182,120 @@
             (and (not mount-daemon-socket?) (not (contains? flags "container-daemon-socket")))
             (conj "--container-daemon-socket" "-"))
           argv)))
+
+;;; Checkout identity
+
+(defn- git-observation [root env & args]
+  @(proc/process (into ["git" "-C" (str root)] args)
+                 {:env (assoc env "LC_ALL" "C" "GIT_OPTIONAL_LOCKS" "0")
+                  :out :string :err :string}))
+
+(defn- path-kind [path]
+  (try
+    (let [{:keys [isDirectory isRegularFile]}
+          (fs/read-attributes path "basic:*" {:nofollow-links true})]
+      (cond isDirectory :directory, isRegularFile :file, :else :other))
+    (catch NoSuchFileException _ :absent)))
+
+(defn- absent-checkout? [root {:keys [exit out err]}]
+  (and (= 128 exit)
+       (= "" out)
+       (= "fatal: not a git repository (or any of the parent directories): .git\n" err)
+       ;; Git's absence diagnostic alone does not establish readable ancestors.
+       (every? #(and (fs/executable? %) (= :absent (path-kind (fs/path % ".git"))))
+               (take-while some? (iterate fs/parent root)))))
+
+(defn- checkout-paths [root env]
+  (git-observation root env "rev-parse" "--path-format=absolute"
+                   "--show-toplevel" "--absolute-git-dir" "--git-common-dir"
+                   "--git-path" "objects" "--git-path" "index"))
+
+(defn- matching-checkout? [root git-dir {:keys [exit out err]}]
+  (and (zero? exit)
+       (= "" err)
+       (= out (str root \newline git-dir \newline git-dir \newline
+                   (fs/path git-dir "objects") \newline
+                   (fs/path git-dir "index") \newline))))
+
+(defn- unsafe-config-entry? [entry]
+  (let [[key value] (str/split entry #"\n" 2)]
+    (cond
+      (= key "core.worktree")
+      (not= ".." value)
+
+      ;; An include may change meaning when act copies the checkout. A promisor
+      ;; remote can supply objects that aren't in the copy at all.
+      :else
+      (or (= key "include.path")
+          (str/starts-with? key "includeif.")
+          (= key "extensions.partialclone")
+          (and (str/starts-with? key "remote.")
+               (str/ends-with? key ".promisor"))))))
+
+(defn- local-config? [root env git-dir]
+  (every? (fn [name]
+            (let [path (fs/path git-dir name)]
+              (case (path-kind path)
+                :absent true
+                :file (let [{:keys [exit out err]}
+                            (git-observation root env "config" "--file" (str path)
+                                             "--no-includes" "--null" "--list")]
+                        (and (zero? exit) (= "" err)
+                             (not-any? unsafe-config-entry? (str/split out #"\u0000"))))
+                false)))
+          ["config" "config.worktree"]))
+
+(defn- local-metadata? [git-dir]
+  (and (every? #(= :absent (path-kind (fs/path git-dir %)))
+               ["commondir" "objects/info/alternates" "objects/info/http-alternates"])
+       ;; Walk without following links, including links inside objects or refs.
+       (let [readable? (volatile! true)
+             reject! (fn [_ _] (vreset! readable? false) :terminate)]
+         (fs/walk-file-tree
+          git-dir
+          {:pre-visit-dir (fn [path _]
+                            (if (and (fs/readable? path) (fs/executable? path))
+                              :continue
+                              (reject! path nil)))
+           :visit-file (fn [path attrs]
+                         (if (and (.isRegularFile ^BasicFileAttributes attrs)
+                                  (fs/readable? path))
+                           :continue
+                           (reject! path nil)))
+           :visit-file-failed reject!})
+         @readable?)))
+
+(defn- checkout-error [root env]
+  (try
+    (let [root-path (fs/real-path root)
+          git-dir (fs/path root-path ".git")
+          clean-env (into {"GIT_CONFIG_NOSYSTEM" "1" "GIT_CONFIG_GLOBAL" "/dev/null"}
+                          (remove (fn [[name _]] (str/starts-with? name "GIT_")))
+                          env)
+          kind (path-kind git-dir)
+          effective #(checkout-paths root-path env)
+          clean #(checkout-paths root-path clean-env)]
+      (case kind
+        :absent (when-not (and (absent-checkout? root-path (effective))
+                               (absent-checkout? root-path (clean)))
+                  "Git may be selecting a repository outside the project root.")
+        :directory (cond
+                     (not (local-metadata? git-dir))
+                     "The .git directory has redirected or unreadable metadata or object stores."
+
+                     (not (local-config? root-path clean-env git-dir))
+                     "The .git configuration is unreadable or may not survive relocation."
+
+                     (or (some #(contains? env %)
+                               ["GIT_ALTERNATE_OBJECT_DIRECTORIES" "GIT_SHALLOW_FILE"
+                                "GIT_GRAFT_FILE" "GIT_REPLACE_REF_BASE" "GIT_NO_REPLACE_OBJECTS"])
+                         (not (matching-checkout? root-path git-dir (effective)))
+                         (not (matching-checkout? root-path git-dir (clean))))
+                     "Git does not select the project's self-contained checkout.")
+        "The project root's .git is not a direct directory (linked worktrees are unsupported)."))
+    (catch Exception _
+      "Could not verify the project's Git checkout.")))
+
+(defn- check-checkout [root env]
+  (when-let [reason (checkout-error root env)]
+    (str reason " Run bb act from a regular clone with the intended edits.")))

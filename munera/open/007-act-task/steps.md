@@ -31,7 +31,7 @@ checks as unverified with the reason; continue independent work.
 
 ## 2. Checkout
 
-- [ ] **2.1** Implement and test the relocation check. Accept a symbolic-HEAD
+- [x] **2.1** Implement and test the relocation check. Accept a symbolic-HEAD
   clone and delegate confirmed absence. Refuse parent discovery, different
   `GIT_DIR` at identical HEAD, linked gitfiles, redirected/dangling links,
   absolute `core.worktree` naming today's root, external common directory or
@@ -48,6 +48,8 @@ checks as unverified with the reason; continue independent work.
   tools and Unix listeners for valid, malformed, failed and stalled probes.
   Verify fallback only where permitted, private streams, termination, reaping
   and peer closure with independent test deadlines and unconditional cleanup.
+  Reuse the bounded command runner for read-only Git observations and test a
+  stalled Git command as an uncertain checkout, before the launch wiring.
 - [ ] **3.3** Implement and test both Podman paths without Docker CLI. Assert exact
   macOS state then path inspections, running absolute endpoint, stopped R4
   lines versus transitional state. Check Linux rootless listener, invalid

@@ -42,7 +42,10 @@ still finds parents and follows redirections. Inspect path types before
 resolving links; check config origins, worktree paths, common directory and
 object dependencies for relocation. Distinguish absent repositories from
 failed observations. Exercise disposable repositories in `act_probe_test.clj`;
-compare host metadata and edits before/after, not just HEAD.
+compare host metadata and edits before/after, not just HEAD. Copy a fixture
+clone to a second path to verify relocation independently of act and defer
+runner-level proof to 5.3. Reuse the process deadline from 3.2 for Git reads
+before wiring the checkout check in 4.1.
 
 ## 3. Choose one reachable endpoint or honor a binding
 

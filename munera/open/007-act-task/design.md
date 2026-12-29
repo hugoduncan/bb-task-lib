@@ -63,6 +63,12 @@ project mappings in original-label sort order.
 3. Require [relocatable checkout identity](task-decisions.md#checkout-identity)
    before execution. Explain refusals; suggest a regular clone with intended edits.
    Let act copy edits; never reconstruct workspaces or rewrite Git metadata.
+   Compare Git's effective absolute paths (including objects and index) with
+   paths from discovery without Git environment overrides or global/system
+   configuration. Inspect the copied metadata separately without following links.
+   Refuse config includes, promisor object stores and `core.worktree` values
+   other than the literal `..` when set in copied configuration. Require Git
+   with `rev-parse --path-format=absolute` for execution; bypass does not need Git.
 4. Nonblank `:docker-host` string wins. Otherwise `:runtime` defaults to `:auto`:
    bind nonempty inherited `DOCKER_HOST` (even whitespace), else try Docker
    then Podman. Explicit `:docker`/`:podman` ignores inherited host and discovers
