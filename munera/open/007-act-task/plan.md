@@ -24,7 +24,8 @@ Start in `act.clj` and `act_test.clj`. Validate independently of precedence; exe
 1.1 and stderr routing through `run-task` in 4.1.
 Then scan invocation tokens once for prerequisites and conflicting defaults,
 not for events. Use a small table checked against act 0.2.99 root flags, not
-runtime help. Keep conversion failure distinct from final boolean state.
+runtime help. Preserve repeated flag values for platform precedence. Keep
+conversion failure distinct from final boolean state.
 Build the literal vector from these facts, validated settings and optional
 host architecture. Compare whole vectors: a consumed flag can otherwise
 both suppress a default and bypass execution checks. For label collisions

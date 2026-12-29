@@ -63,3 +63,29 @@
            (#'act/validate-invocation ["--help" "--" nul-value] {}))))
   (is (= {:status 2 :error "Supply argument 2 as a string."}
          (#'act/validate-invocation ["--help" :private-value] {}))))
+
+(deftest daemon-free-arguments-test
+  ;; Operations and malformed flags reach act without execution prerequisites.
+  (doseq [argv [["--help"] ["--version"] ["--list"] ["--graph"] ["--validate"]
+                ["--bug-report"] ["--man-page"] ["--list-options"] ["--dryrun"]
+                ["pull_request" "-l"] ["push" "-qh"] ["-n"] ["-g"]
+                ["--help=bad"] ["--help=bad" "--help=false"] ["--strict=TrUe"]
+                ["--list="] ["-W"] ["--network"] ["--unknown" "-l"] ["-Xl"]]]
+    (is (false? (:execution? (#'act/scan-argv argv))) (pr-str argv))))
+
+(deftest execution-arguments-test
+  ;; Operands and tokens beyond the separator cannot bypass prerequisites.
+  (doseq [argv [[] ["-h=F"] ["-W" "-l"] ["-W-l"] ["--workflows=-l"]
+                ["-l" "--list=false"] ["--" "-l" "--pull"]
+                ["-W" "--" "push"] ["-W" "--pull"] ["--unknown=-l"] ["-"]]]
+    (is (true? (:execution? (#'act/scan-argv argv))) (pr-str argv))))
+
+(deftest argv-override-facts-test
+  ;; Retain each mapping and distinguish flag-shaped values from real overrides.
+  (is (= {:execution? true
+          :flags {"workflows" ["--pull" "=" ""] "quiet" [true]
+                  "platform" ["runner=first" "runner=second" "runner=third"]
+                  "network" [""] "pull" [false]}}
+         (#'act/scan-argv ["-W" "--pull" "-W=" "--workflows=" "-qPrunner=first" "-P=runner=second"
+                           "--platform" "runner=third" "--network=" "-p=false"
+                           "--" "--pull" "-l"]))))

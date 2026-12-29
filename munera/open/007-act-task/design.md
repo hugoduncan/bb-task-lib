@@ -37,7 +37,9 @@ Observe operations and overrides in user argv alone (D11). Use act 0.2.99
 root arities, aliases and pflag boundaries; other versions may differ.
 Scan across positionals until unconsumed `--`, short clusters left-to-right.
 Value flags consume `=value`, remaining short suffix or next token even if
-flag-shaped. Unknown flags consume no separate value.
+flag-shaped. In short clusters a lone `=` suffix is not an attached empty
+value (`-W=` supplies `=`); long `--workflows=` supplies an empty value.
+Unknown flags consume no separate value.
 
 Booleans: bare true, `=value` per Go `strconv.ParseBool` (`-h=F`), last
 per flag wins. Any conversion failure (even across repeats) or known value

@@ -13,3 +13,8 @@
 
 - `bb test --nses hugoduncan.bb-task-lib.act-test`: 3 tests, 43 assertions; `bb test`: 48 tests, 301 assertions. Both passed without act or services.
 - `cljfmt check` passed on both changed Clojure files. `clj-kondo --lint` reported no errors and one unused-private-var warning for `validate-invocation`; recheck when 4.1 wires its production caller. No subprocess acceptance tests are unblocked yet.
+
+## Step 1.2 — User argument scan
+
+- Checked flag arities against act v0.2.99 and short attachment boundaries against pflag. Reviewed code and mock-free tests; added a regression assertion distinguishing short and long empty attachments.
+- Focused `bb test --nses hugoduncan.bb-task-lib.act-test`: 6 tests, 76 assertions; `bb test`: 51 tests, 334 assertions. Both passed. `cljfmt check` passed; `clj-kondo --lint` reported no errors and two unused-private-var warnings. Recheck as the request builder and orchestrator gain production callers (1.3 and 4.1). Subprocess acceptance remains in 4.1–4.3.

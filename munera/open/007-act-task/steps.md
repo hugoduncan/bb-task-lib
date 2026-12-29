@@ -16,7 +16,7 @@ checks as unverified with the reason; continue independent work.
   keywords other than `:native`, wrong types and nested NUL. Check status 2,
   corrective diagnostic without values, ignored unknown keys and absence defaults.
   Verify stderr routing through the orchestrator in 4.1.
-- [ ] **1.2** Scan user argv alone per design Request. Test all bypass flags,
+- [x] **1.2** Scan user argv alone per design Request. Test all bypass flags,
   `pull_request -l`, `push -qh`, `-h=F`, bad booleans even across repeats,
   lone `-W` and `--network`. Contrast execution for `-W -l`, `-l --list=false`
   and `-- -l --pull`. Cover short suffixes, unknowns and consumed `-W --pull`.
