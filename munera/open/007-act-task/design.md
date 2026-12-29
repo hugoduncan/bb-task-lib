@@ -13,8 +13,9 @@ from on-demand read-only discovery and launch.
 Before discovery validate all recognised settings, even overridden.
 Default only absent keys; ignore unknowns. Reject non-map options, nil, wrong forms
 and embedded NUL (including command entries and platform keys/values).
-Return 2; specify setting/argument and required form or NUL removal on
-stderr without echoing values.
+Validation is pure: return normalized settings or a status-2 diagnostic that
+`run-task` prints on stderr before any observations. Identify the setting or
+argument and required form or NUL removal without echoing values.
 
 ## Request (R1/R6–R7; D1/D2/D6)
 

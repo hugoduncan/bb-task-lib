@@ -10,11 +10,12 @@ checks as unverified with the reason; continue independent work.
 
 ## 1. Invocation and defaults
 
-- [ ] **1.1** Validate options and argv before any observations. Test every
+- [x] **1.1** Validate options and argv before any observations. Test every
   known setting including overridden invalid values, non-map, nil, `[]`
   command, blank host, invalid runtime alongside valid host, architecture
   keywords other than `:native`, wrong types and nested NUL. Check status 2,
-  corrective stderr without values, ignored unknown keys and absence defaults.
+  corrective diagnostic without values, ignored unknown keys and absence defaults.
+  Verify stderr routing through the orchestrator in 4.1.
 - [ ] **1.2** Scan user argv alone per design Request. Test all bypass flags,
   `pull_request -l`, `push -qh`, `-h=F`, bad booleans even across repeats,
   lone `-W` and `--network`. Contrast execution for `-W -l`, `-l --list=false`
@@ -54,8 +55,9 @@ checks as unverified with the reason; continue independent work.
 
 ## 4. Launch and subprocess proof
 
-- [ ] **4.1** Wire `run-task`. Assert zero calls on invalid input, prefix-only
-  executable check and the 1.2 cases through a fake starter. Verify bypass
+- [ ] **4.1** Wire `run-task`. Assert status 2, corrective stderr and zero
+  observations or launches on invalid input. Verify the prefix-only executable
+  check and the 1.2 cases through a fake starter. Verify bypass
   without Git/runtime probes (explicit host passed), refusal before daemon
   work, actionable status 1 setup errors and no launch on refusal. Verify one
   `launch/exit-status` call with prefix name, `:inherit true`, exact start

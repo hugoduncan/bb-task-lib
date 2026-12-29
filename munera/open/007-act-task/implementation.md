@@ -8,3 +8,8 @@
 - EVIDENCE_OBLIGATION PLANNED: Verify the library README guidance and the bb act recommendations in the Project Tooling Setup README and act skill. Step: steps.md 6.2.
 - EVIDENCE_OBLIGATION PLANNED: Compare native malformed-boolean diagnostics and status across PATH, explicit path and transparent wrapper using the same act and invocation. Step: steps.md 5.1.
 - EVIDENCE_OBLIGATION PLANNED: With a working local daemon in auto mode, demonstrate discovery with empty inherited DOCKER_HOST and rejection before discovery with empty explicit :docker-host. Step: steps.md 5.2.
+
+## Step 1.1 — Invocation validation
+
+- `bb test --nses hugoduncan.bb-task-lib.act-test`: 3 tests, 43 assertions; `bb test`: 48 tests, 301 assertions. Both passed without act or services.
+- `cljfmt check` passed on both changed Clojure files. `clj-kondo --lint` reported no errors and one unused-private-var warning for `validate-invocation`; recheck when 4.1 wires its production caller. No subprocess acceptance tests are unblocked yet.

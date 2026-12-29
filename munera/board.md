@@ -18,11 +18,11 @@ _(empty)_
 
 ## Plan
 
-- [ ] [007-act-task](open/007-act-task/)
+_(empty)_
 
 ## In Progress
 
-_(empty)_
+- [ ] [007-act-task](open/007-act-task/)
 
 ## Done
 

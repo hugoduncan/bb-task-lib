@@ -20,7 +20,8 @@ and fail on forbidden observations. Only subprocess tests invoke `run`.
 
 ## 1. Decide what act receives
 
-Start in `act.clj` and `act_test.clj`. Validate independently of precedence.
+Start in `act.clj` and `act_test.clj`. Validate independently of precedence; exercise the pure validation result in
+1.1 and stderr routing through `run-task` in 4.1.
 Then scan invocation tokens once for prerequisites and conflicting defaults,
 not for events. Use a small table checked against act 0.2.99 root flags, not
 runtime help. Keep conversion failure distinct from final boolean state.
