@@ -75,7 +75,10 @@ project mappings in original-label sort order.
    only that runtime. Reject other runtimes. Never probe bindings. Deliver
    bound/discovered `DOCKER_HOST` unchanged to act (D11).
 5. Follow [Docker candidate order](task-decisions.md#docker-candidates).
-   Never manage credentials.
+   Inspect the active context with `docker context inspect --format
+   "{{.Endpoints.docker.Host}}"`. Remove inherited `DOCKER_HOST` only from
+   the inspection environment; ping with the candidate as `DOCKER_HOST` and
+   preserve unrelated settings. Never manage credentials.
 6. Podman needs no Docker CLI. Linux: `unix://$XDG_RUNTIME_DIR/podman/podman.sock`.
    Diagnose missing or relative `XDG_RUNTIME_DIR`; advise an absolute runtime
    directory. macOS: inspect `{{.State}}` separately; only for `running` prefix

@@ -39,7 +39,7 @@ checks as unverified with the reason; continue independent work.
 
 ## 3. Runtime discovery
 
-- [ ] **3.1** Implement selection. Test explicit host over all alternatives, nonempty auto binding
+- [x] **3.1** Implement selection. Test explicit host over all alternatives, nonempty auto binding
   including whitespace, empty/unset inheritance, forced runtime isolation,
   Docker first, Podman fallback and exhaustion. No probing bindings or
   switching selected endpoints. Check context inspection without inherited

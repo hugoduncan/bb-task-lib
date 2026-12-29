@@ -36,3 +36,13 @@
   `bb test`: 60 tests, 407 assertions. Both passed. `cljfmt check` and
   `git diff --check` passed; clj-kondo found no errors and four unused private
   entry points awaiting 4.1.
+
+## Step 3.1 — Runtime selection
+
+- Reviewed the selection code and synthetic observation tests against R3.
+  Exact probe traces verify that bindings skip discovery and a failed Docker
+  context never triggers default Docker socket probes.
+- Focused `bb test --nses hugoduncan.bb-task-lib.act-test`: 14 tests, 124 assertions;
+  full `bb test`: 64 tests, 433 assertions. Both passed. `clj-kondo` found no
+  errors and five unused private entry points awaiting 4.1. Real probe tests
+  are next in 3.2; no task entry point is exposed yet.

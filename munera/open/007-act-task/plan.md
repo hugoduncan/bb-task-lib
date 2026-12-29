@@ -51,7 +51,9 @@ before wiring the checkout check in 4.1.
 
 Use the settings from 1; wire after 2 in slice 4. In `act.clj` and
 `act_test.clj` prove selection with competing observations before connecting
-real probes. Implement [Docker candidates](task-decisions.md#docker-candidates)
+real probes. Keep tool lookup, context inspection, API ping and Podman
+discovery as explicit observation boundaries. Selection returns one host or
+setup advice; auto exhaustion retains advice from both runtimes. Implement [Docker candidates](task-decisions.md#docker-candidates)
 and both Podman paths. Distinguish absent tooling from failed inspection,
 and unavailable runtimes from socket failures. Preserve child settings when
 pinging discovered sockets; a socket file or successful connect alone is not

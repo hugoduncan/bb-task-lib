@@ -162,3 +162,90 @@
                    argv)
              (command-for {:platforms {}} argv nil))
           (pr-str argv)))))
+
+(defn- runtime-fixture
+  "Run selection with synthetic context output, reachable sockets and Podman result."
+  [settings env {:keys [context reachable podman]}]
+  (let [observed (atom [])
+        result (#'act/select-runtime
+                settings env
+                {:find-tool (fn [name probe-env]
+                              (swap! observed conj [:find name probe-env])
+                              (when context "/fixture/docker"))
+                 :inspect (fn [cmd probe-env]
+                            (swap! observed conj [:inspect cmd probe-env])
+                            context)
+                 :ping (fn [probe-env]
+                         (swap! observed conj [:ping probe-env])
+                         (contains? reachable (get probe-env "DOCKER_HOST")))
+                 :discover-podman (fn [probe-env]
+                                    (swap! observed conj [:podman probe-env])
+                                    (or podman {:error "Podman unavailable."}))})]
+    [result @observed]))
+
+(deftest runtime-bindings-test
+  ;; Bindings are opaque and must not trigger any discovery, even if unreachable.
+  (doseq [runtime [:auto :docker :podman]]
+    (is (= [{:docker-host "tcp://unreachable:1234"} []]
+           (runtime-fixture {:runtime runtime :docker-host "tcp://unreachable:1234"}
+                            {"DOCKER_HOST" "unix:///other.sock"} {}))))
+  (doseq [inherited [" " "ssh://unreachable"]]
+    (is (= [{:docker-host inherited} []]
+           (runtime-fixture {:runtime :auto} {"DOCKER_HOST" inherited} {})))))
+
+(deftest runtime-discovery-precedence-test
+  ;; Forced runtimes are isolated; auto considers Podman only after Docker fails.
+  (let [docker "unix:///var/run/docker.sock"
+        podman {:docker-host "unix:///podman.sock"}
+        both {:reachable #{docker} :podman podman}]
+    (doseq [env [{} {"DOCKER_HOST" ""}]]
+      (is (= [{:docker-host docker}
+              [[:find "docker" env] [:ping (assoc env "DOCKER_HOST" docker)]]]
+             (runtime-fixture {:runtime :auto} env both))))
+    (let [env {"DOCKER_HOST" "inherited"}]
+      (is (= [podman [[:podman env]]]
+             (runtime-fixture {:runtime :podman} env both)))
+      (let [[result observed] (runtime-fixture {:runtime :docker} env {:podman podman})]
+        (is (re-find #"Docker is unavailable" (:error result)))
+        (is (= [[:find "docker" env] [:ping {"DOCKER_HOST" docker}]] observed))))
+    (let [observed [[:find "docker" {}] [:ping {"DOCKER_HOST" docker}] [:podman {}]]]
+      (is (= [podman observed] (runtime-fixture {:runtime :auto} {} {:podman podman})))
+      (let [[result actual] (runtime-fixture {:runtime :auto} {} {})]
+        (is (= observed actual))
+        (is (re-find #"Docker is unavailable.*\nPodman unavailable" (:error result)))))))
+
+(deftest docker-context-test
+  ;; Installed tooling supplies the sole Docker candidate, independently of inherited host.
+  (let [env {"DOCKER_HOST" "inherited" "DOCKER_CONTEXT" "local"}
+        endpoint "unix:///path with spaces/docker.sock "
+        observations [[:find "docker" env]
+                      [:inspect ["/fixture/docker" "context" "inspect" "--format"
+                                 "{{.Endpoints.docker.Host}}"]
+                       (dissoc env "DOCKER_HOST")]]
+        ping [:ping (assoc env "DOCKER_HOST" endpoint)]
+        context {:exit 0 :out (str endpoint "\n")}]
+    (is (= [{:docker-host endpoint} (conj observations ping)]
+           (runtime-fixture {:runtime :docker} env {:context context :reachable #{endpoint}})))
+    (doseq [[inspection expected] [[context (conj observations ping)]
+                                   [(assoc context :exit 1) observations]
+                                   [{:exit 0 :out "tcp://localhost:2375\n"} observations]
+                                   [{:exit 0 :out "unix://relative\n"} observations]
+                                   [{:exit 0 :out "unix:///one\nunix:///two\n"} observations]]]
+      (let [[result actual] (runtime-fixture {:runtime :docker} env
+                                             {:context inspection
+                                              :reachable #{"unix:///var/run/docker.sock"}})]
+        (is (re-find #"Docker is unavailable" (:error result)) (pr-str inspection))
+        (is (= expected actual) (pr-str inspection))))))
+
+(deftest docker-socket-order-test
+  ;; Without context tooling, only ordered absolute candidates are eligible.
+  (doseq [[env candidates] [[{"XDG_RUNTIME_DIR" "/run/user/42/" "HOME" "/home/user"}
+                             ["unix:///var/run/docker.sock" "unix:///run/user/42/docker.sock"
+                              "unix:///home/user/.docker/run/docker.sock"]]
+                            [{"XDG_RUNTIME_DIR" "relative" "HOME" ""}
+                             ["unix:///var/run/docker.sock"]]]]
+    (let [endpoint (peek candidates)]
+      (is (= [{:docker-host endpoint}
+              (into [[:find "docker" env]]
+                    (map #(vector :ping (assoc env "DOCKER_HOST" %))) candidates)]
+             (runtime-fixture {:runtime :docker} env {:reachable #{endpoint}}))))))

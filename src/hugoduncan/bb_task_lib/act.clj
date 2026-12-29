@@ -299,3 +299,57 @@
 (defn- check-checkout [root env]
   (when-let [reason (checkout-error root env)]
     (str reason " Run bb act from a regular clone with the intended edits.")))
+
+;;; Runtime selection
+
+(defn- absolute-unix-path? [path]
+  (and (string? path) (str/starts-with? path "/")
+       (not (re-find #"[\u0000\r\n]" path))))
+
+(defn- context-endpoint [{:keys [exit out]}]
+  (when (and (= 0 exit) (string? out))
+    (let [endpoint (str/replace out #"\r?\n\z" "")]
+      (when (and (str/starts-with? endpoint "unix://")
+                 (absolute-unix-path? (subs endpoint (count "unix://"))))
+        endpoint))))
+
+(defn- docker-socket-candidates [env]
+  (into ["unix:///var/run/docker.sock"]
+        (keep (fn [[base suffix]]
+                (when (absolute-unix-path? base)
+                  (str "unix://" (str/replace base #"/+$" "") suffix))))
+        [[(get env "XDG_RUNTIME_DIR") "/docker.sock"]
+         [(get env "HOME") "/.docker/run/docker.sock"]]))
+
+(defn- discover-docker
+  "Return the first reachable Docker endpoint, or an actionable setup error."
+  [env {:keys [find-tool inspect ping]}]
+  (let [candidates (if-let [docker (find-tool "docker" env)]
+                     (when-let [endpoint
+                                (context-endpoint
+                                 (inspect [docker "context" "inspect" "--format"
+                                           "{{.Endpoints.docker.Host}}"]
+                                          (dissoc env "DOCKER_HOST")))]
+                       [endpoint])
+                     (docker-socket-candidates env))]
+    (if-let [endpoint (some #(when (ping (assoc env "DOCKER_HOST" %)) %) candidates)]
+      {:docker-host endpoint}
+      {:error (str "Docker is unavailable. Start Docker and check local socket access, "
+                   "or configure a Unix Docker context or :docker-host.")})))
+
+(defn- select-runtime
+  "Honor a binding without discovery, or return one discovered host or setup error."
+  [{:keys [docker-host runtime]} env {:keys [discover-podman] :as observations}]
+  (if-let [binding (or docker-host (when (= :auto runtime)
+                                     (not-empty (get env "DOCKER_HOST"))))]
+    {:docker-host binding}
+    (case runtime
+      :docker (discover-docker env observations)
+      :podman (discover-podman env)
+      :auto (let [docker (discover-docker env observations)]
+              (if (:docker-host docker)
+                docker
+                (let [podman (discover-podman env)]
+                  (if (:docker-host podman)
+                    podman
+                    {:error (str (:error docker) "\n" (:error podman))})))))))
