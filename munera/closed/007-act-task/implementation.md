@@ -392,3 +392,30 @@ with it. Replaced diagnostic interpreters with direct expectations. Existing
 untimed wait retains cleanup ownership; ordinary reaping tests passed, no
 exceptional OS delay simulated. bb test: 97 tests, 891 assertions, zero failures
 or errors. Linux evidence and independent recheck remain open.
+
+### §§9, 12 — Enhanced Linux Docker matrix passed
+
+Seeded a disposable ordinary clone from library `c2dd555a5c59444e67ce849e4758c9752a47725c`
+with `fixtures/native.yml` installed as `.github/workflows/matrix.yml`.
+Lima `fslice-test`, Linux arm64, bb 1.13.229, act 0.2.99, temporary rootful
+Docker 29.10.2 (not the earlier rootless server), cached
+`ghcr.io/catthehacker/ubuntu:act-24.04`. Unchanged auto registration, fresh
+HOME, no Docker overrides, `unix:///var/run/docker.sock`, stdin closed.
+
+Host `git rev-parse HEAD`: `7032fa7a7d635f824bbe70ffc2988fae01cadded`;
+`git show HEAD:marker.txt`: `native-baseline`; `cat marker.txt`: `native-local-edit`.
+The detached linked worktree had the same HEAD and edit.
+
+`bb act -W .github/workflows/matrix.yml` and its `-j verify` variant each
+exited 0. Both emitted `native-need-ok` before verify printed
+`native-head=7032fa7a7d635f824bbe70ffc2988fae01cadded` and
+`native-edit=native-local-edit`. Only unrestricted emitted `native-independent-ok`.
+
+Before and after each run, SHA-256 manifests of all clone `.git` files
+(including linked metadata), the linked `.git` pointer and both working
+markers compared byte-identical. All three manifest SHA-256 values were
+`15539bd86f66f52b30e84d3335792c1ca78273676bcc3773e5525368b153f24a`.
+Stopped the daemon, removed temporary files and confirmed Lima `Stopped`.
+
+### Closure — independent §14 review of c2dd555
+Git trace controls, D13 and D14 cleared; bb test passed 97 tests / 891 assertions. No blocking regressions. Enhanced Linux evidence completes acceptance.

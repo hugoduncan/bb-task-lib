@@ -75,6 +75,6 @@ Task 007 substantive corrections verified: Git relocation and prerequisite check
 bounded probes, validation, discovery and guidance. D12 accepted; see steps.md §9.
 Enhanced Apple silicon Podman verified the committed marker versus the working
 edit, matching host and runner HEAD and edit, prerequisite execution and exclusion
-of the independent job with `-j verify`. Enhanced Linux Docker execution and
-independent correction recheck remain pending.
+of the independent job with `-j verify`. Enhanced Linux Docker also passed both contrasts with unchanged snapshots (§§9, 12).
+Independent recheck passed at c2dd555. Task 007 closed.
 D13–14 adopted; Git trace and diagnostic corrections applied. See steps §14.

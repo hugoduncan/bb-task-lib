@@ -22,7 +22,7 @@ _(empty)_
 
 ## In Progress
 
-- [ ] [007-act-task](open/007-act-task/)
+_(empty)_
 
 ## Done
 

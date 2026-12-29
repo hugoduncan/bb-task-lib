@@ -201,19 +201,19 @@ checks as unverified with the reason; continue independent work.
 ## 9. Held — Advisory (locations at 6d26cb1)
 
 - [x] Advisory `review-task-implementation-05`: D12 accepted. Numeric operands retain execution checks; regression cases cover both reported options.
-- [ ] Advisory `review-task-implementation-15` — plan.md:87–92, fixtures/native.yml:12–18,
+- [x] Advisory `review-task-implementation-15` — plan.md:87–92, fixtures/native.yml:12–18,
   implementation.md:180–184,257–261 lack committed marker baselines; historical
   disposable clones cannot supply them. Next step 5.3 on Apple silicon Podman
   and Linux Docker: append `git show HEAD:marker.txt` (must differ from
   `native-local-edit`), host working marker and unrestricted and `-j verify`
   outputs (all three `native-local-edit`), matching HEAD and intact snapshots.
-- [ ] Advisory `task-test-review-17` — matching edits alone in implementation.md:180–184,257–261
+- [x] Advisory `task-test-review-17` — matching edits alone in implementation.md:180–184,257–261
   do not distinguish committed content from an edit (plan.md:87–92,
   fixtures/native.yml:12–18). Historical baselines cannot be inferred. Next
   step 5.3 on Apple silicon Podman and Linux Docker: append `git show HEAD:marker.txt`
   distinct from `native-local-edit`, host working marker and both unrestricted
   and `-j verify` runner markers equal to that edit, matching HEAD and unchanged snapshots.
-- [ ] Advisory `test-shaper-U10-01` (native execution only) — fixtures/native.yml:3–18,
+- [x] Advisory `test-shaper-U10-01` (native execution only) — fixtures/native.yml:3–18,
   steps.md:90–96 and implementation.md:175–176,252–253 previously had only
   prerequisite and verify, so exclusion is unproven. Next step 5.3 on Apple
   silicon Podman and Linux Docker: run `-W .github/workflows/matrix.yml`
@@ -312,9 +312,8 @@ checks as unverified with the reason; continue independent work.
 
 - [x] `code-shaper-U5-05`: D14 retains synchronous reaping; see implementation log.
 
-Step 5.3 Linux Docker evidence below is blocked: only a stopped `fslice-test`
-VM and no host Docker CLI were recorded (`implementation.md:331–347`). Enhanced
-Apple silicon Podman passed both contrasts; historical E1 MET at line 269 stands.
+Enhanced Linux Docker passed alongside Apple silicon Podman. See
+`implementation.md` §§9, 12 for the rerun covering all Linux rows below.
 For **each** Linux item, append evidence in `implementation.md` from the same
 controlled ordinary clone, native configuration and `fixtures/native.yml`:
 record `git rev-parse HEAD`, `git show HEAD:marker.txt` distinct from working
@@ -324,15 +323,15 @@ host HEAD and `native-edit=native-local-edit` in both, `native-independent-ok`
 only unrestricted. Compare pre/post clone `.git` files including linked metadata,
 linked `.git` pointer and both working markers; all must be unchanged.
 
-- [ ] Advisory `review-task-implementation-U10-01` — `plan.md:87–92`, `fixtures/native.yml:12–18`, `implementation.md:257–261`: historical Linux edit lacks a committed baseline. Record the Linux marker contrast above.
-- [ ] Advisory `task-test-review-U10-01` — same plan, fixture and Linux record: matching edits could be committed content. Verify both runners against the distinct committed marker above.
-- [ ] Advisory `test-shaper-U10-01` (marker contrast) — `fixtures/native.yml:12–18`, `implementation.md:257–261,331–347`: Podman cannot prove Linux edit fidelity. Append both Linux marker results above.
-- [ ] Advisory `review-task-implementation-15` (§9) — `plan.md:87–92`, `implementation.md:180–184,257–261,331–347`: historical baselines cannot be recovered. Supply the remaining enhanced Linux marker observations above.
-- [ ] Advisory `task-test-review-17` (§9) — `fixtures/native.yml:12–18`, `implementation.md:257–261,331–347`: historical Linux HEAD and edit alone do not prove copy of uncommitted content. Verify the Linux baseline, edits and snapshots above.
-- [ ] Advisory `review-task-implementation-U10-02` — `steps.md:90–96,216–223`, `fixtures/native.yml:3–22`, `implementation.md:251–253`: historical Linux ran a two-job fixture. Verify unrestricted-only independent output in the enhanced Linux pair above.
-- [ ] Advisory `task-test-review-U10-02` — `implementation.md:175–176,251–253,331–347`, `fixtures/native.yml:3–22`: running every original job was indistinguishable from selection. Verify the Linux dependency and exclusion contrast above.
-- [ ] Advisory `test-shaper-U10-01` (native exclusion, §9) — `act_test.clj:542–552`, `fixtures/native.yml:3–22`, `implementation.md:331–347`: argv and Podman do not prove Linux selection. Record both Linux runs above with the existing needs edge and independent job.
-- [ ] Advisory independent recheck (existing record, no new ID) — `implementation.md:349–356`, `steps.md` §§7–8 and `mementum/state.md:77`: implementation checks are not independent clearance. The responsible verification stage must independently check relocation, link and case safety, diagnostic identity, equivalent advice and confidentiality, D12 numeric cases and all current corrections and evidence.
+- [x] Advisory `review-task-implementation-U10-01` — `plan.md:87–92`, `fixtures/native.yml:12–18`, `implementation.md:257–261`: historical Linux edit lacks a committed baseline. Record the Linux marker contrast above.
+- [x] Advisory `task-test-review-U10-01` — same plan, fixture and Linux record: matching edits could be committed content. Verify both runners against the distinct committed marker above.
+- [x] Advisory `test-shaper-U10-01` (marker contrast) — `fixtures/native.yml:12–18`, `implementation.md:257–261,331–347`: Podman cannot prove Linux edit fidelity. Append both Linux marker results above.
+- [x] Advisory `review-task-implementation-15` (§9) — `plan.md:87–92`, `implementation.md:180–184,257–261,331–347`: historical baselines cannot be recovered. Supply the remaining enhanced Linux marker observations above.
+- [x] Advisory `task-test-review-17` (§9) — `fixtures/native.yml:12–18`, `implementation.md:257–261,331–347`: historical Linux HEAD and edit alone do not prove copy of uncommitted content. Verify the Linux baseline, edits and snapshots above.
+- [x] Advisory `review-task-implementation-U10-02` — `steps.md:90–96,216–223`, `fixtures/native.yml:3–22`, `implementation.md:251–253`: historical Linux ran a two-job fixture. Verify unrestricted-only independent output in the enhanced Linux pair above.
+- [x] Advisory `task-test-review-U10-02` — `implementation.md:175–176,251–253,331–347`, `fixtures/native.yml:3–22`: running every original job was indistinguishable from selection. Verify the Linux dependency and exclusion contrast above.
+- [x] Advisory `test-shaper-U10-01` (native exclusion, §9) — `act_test.clj:542–552`, `fixtures/native.yml:3–22`, `implementation.md:331–347`: argv and Podman do not prove Linux selection. Record both Linux runs above with the existing needs edge and independent job.
+- [x] Advisory independent recheck (existing record, no new ID) — `implementation.md:349–356`, `steps.md` §§7–8 and `mementum/state.md:77`: implementation checks are not independent clearance. The responsible verification stage must independently check relocation, link and case safety, diagnostic identity, equivalent advice and confidentiality, D12 numeric cases and all current corrections and evidence.
 
 ## 13. Mechanical corrections on 6c1bcb5
 
