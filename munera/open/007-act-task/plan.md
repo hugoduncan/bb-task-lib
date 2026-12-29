@@ -1,0 +1,97 @@
+# 007 — Plan for `bb act`
+
+Follow [steps.md](steps.md) in order. Build and test each decision before
+exposing `run`. [Design](design.md) defines exact flags, observation order,
+diagnostics and statuses. Keep consumer names and workflows out of library code.
+
+## Artifacts and verification
+
+Under `src/hugoduncan/bb_task_lib/`, add `act.clj` (`hugoduncan.bb-task-lib.act`,
+alias `act`). Keep settings, argv analysis, read-only observations, request
+construction and orchestration separate and internal. Reuse `launch` unchanged.
+Under the matching `test/` path add `act_test.clj` (`act-test`) for decisions
+and injected observations, `act_probe_test.clj` (`act-probe-test`) for real
+local fixtures and `act_invocation_test.clj` (`act-invocation-test`) for bb
+subprocesses. Test namespace suffixes double as aliases under the same prefix.
+
+For slices 1–4 run affected tests then `bb test` without act or services.
+Use private vars as in `lychee_test.clj`; record calls, including their order,
+and fail on forbidden observations. Only subprocess tests invoke `run`.
+
+## 1. Decide what act receives
+
+Start in `act.clj` and `act_test.clj`. Validate independently of precedence.
+Then scan invocation tokens once for prerequisites and conflicting defaults,
+not for events. Use a small table checked against act 0.2.99 root flags, not
+runtime help. Keep conversion failure distinct from final boolean state.
+Build the literal vector from these facts, validated settings and optional
+host architecture. Compare whole vectors: a consumed flag can otherwise
+both suppress a default and bypass execution checks. For label collisions
+use simple code-point lowercase, not locale-sensitive whole-string folding.
+
+## 2. Protect the source before execution
+
+For execution identified in 1, implement [checkout identity](task-decisions.md#checkout-identity)
+in `act.clj`. Compare effective Git paths with an independent inspection of
+the root and its metadata. Repeating Git discovery with a clean environment
+still finds parents and follows redirections. Inspect path types before
+resolving links; check config origins, worktree paths, common directory and
+object dependencies for relocation. Distinguish absent repositories from
+failed observations. Exercise disposable repositories in `act_probe_test.clj`;
+compare host metadata and edits before/after, not just HEAD.
+
+## 3. Choose one reachable endpoint or honor a binding
+
+Use the settings from 1; wire after 2 in slice 4. In `act.clj` and
+`act_test.clj` prove selection with competing observations before connecting
+real probes. Implement [Docker candidates](task-decisions.md#docker-candidates)
+and both Podman paths. Distinguish absent tooling from failed inspection,
+and unavailable runtimes from socket failures. Preserve child settings when
+pinging discovered sockets; a socket file or successful connect alone is not
+an API response. Test real process and Unix socket lifetimes in
+`act_probe_test.clj`. Probe deadlines and the ping implementation are left
+open: verify bounded cleanup independently of the chosen timeout. Do not
+bound the act child.
+
+## 4. Register and launch once
+
+Join 1–3 in private `run-task` in design order. Test its early returns and
+launch boundary in `act_test.clj` before adding both `run` arities and the
+[scope registration](scope.md#consumer-boundary) to `bb.edn`. Verify actual
+wiring in `act_invocation_test.clj`: start bb by absolute path, use isolated
+PATH tools, temporary consumers and a synthetic endpoint. For empty PATH use
+copied `src` with relative `:paths`. Record cwd, NUL-separated arguments,
+selected environment and stdin separately from output. Missing records must
+show the subprocess failure, not a fixture read error.
+
+## 5. Check native behavior
+
+After 4, use a controlled ordinary clone and known act binary. Separate
+parser equivalence and host selection from the two-platform workflow matrix.
+Use a tracked edit with a unique marker and a workflow that reports Git HEAD
+and marker inside the runner. A green job alone proves neither. Use a real
+`needs` edge, not the consumer's independent `verify` job.
+
+## 6. Adoption and guidance
+
+After 4, verify the consumer and documentation independently of the fixture
+runs. Confirm access to the external projects and library resolution before
+claiming adoption. Record file locations, revisions and results; a prior
+clean-clone report cannot substitute for runs with this task.
+
+## Coverage and evidence
+
+| [Acceptance](requirements.md) and [decisions](task-decisions.md) | Steps |
+|---|---|
+| R1 invocation; D1, D5 | 1.2–1.3, 4.1–4.2 |
+| R2 executable; D3, D7, D11 | 1.1–1.2, 4.1–4.3, 5.1 |
+| R3 selection and bypass; D3, D7, D9; Docker candidates | 1.1–1.2, 3.1–3.3, 4.1–4.2, 5.2 |
+| R4–R5 Podman; D3, D9 | 3.2–3.3, 5.3 |
+| R6–R7 defaults and overrides; D1, D2, D6, D8 | 1.1–1.3, 4.3, 5.3 |
+| R8 checkout identity; D4, D10 | 1.3, 2.1, 4.1, 5.3 |
+| R9 failures and lifecycle; D5 | 1.1, 2.1, 3.1–3.3, 4.1–4.3 |
+| R10 automated, real and adoption evidence; D5 | 1–4, 5, 6 respectively |
+
+No acceptance criterion is deferred. No evidence is due at plan. The five
+[implementation obligations](implementation.md) map individually to 5.1–6.2.
+External access is not assumed. Keep unavailable checks unverified and open.

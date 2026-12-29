@@ -69,4 +69,4 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
 Registered api-docs with default Quickdoc and custom JVM generator support. Verified both sibling references with --check.
 
 ## Task 007 — bb act
-D11 adopted: PATH or opaque prefix only; no tool-manager integration. Design re-review pending.
+D11 adopted: PATH or opaque prefix only; no tool-manager integration. Plan and checklist in `munera/open/007-act-task/`; steps 5.1–6.2 cover five open implementation evidence obligations.

@@ -14,11 +14,11 @@ _(empty)_
 
 ## Design
 
-- [ ] [007-act-task](open/007-act-task/)
+_(empty)_
 
 ## Plan
 
-_(empty)_
+- [ ] [007-act-task](open/007-act-task/)
 
 ## In Progress
 

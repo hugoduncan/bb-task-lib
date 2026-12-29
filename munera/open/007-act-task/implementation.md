@@ -3,3 +3,8 @@
 - EVIDENCE_OBLIGATION (due: implementation): Verify the library README guidance and the bb act recommendations in the Project Tooling Setup README and act skill. Source: scope.md Evidence and adoption; requirements.md R10.
 - EVIDENCE_OBLIGATION (due: implementation): Compare native malformed-boolean diagnostics and status across PATH, explicit path and transparent wrapper using the same act and invocation. Source: requirements.md R2 acceptance.
 - EVIDENCE_OBLIGATION (due: implementation): With a working local daemon in auto mode, demonstrate discovery with empty inherited DOCKER_HOST and rejection before discovery with empty explicit :docker-host. Source: requirements.md R3 acceptance.
+- EVIDENCE_OBLIGATION PLANNED: Record real act results on Linux Docker and Apple silicon Podman for listing without runner startup, success, deliberate failure, selected job with dependencies and R8 clone and linked-worktree Git, revision, edit and refusal checks. Mark unavailable environments unverified. Step: steps.md 5.3.
+- EVIDENCE_OBLIGATION PLANNED: Verify Aitiograph registration, the five specified commands and both quality checks and API reference workflow passes. Step: steps.md 6.1.
+- EVIDENCE_OBLIGATION PLANNED: Verify the library README guidance and the bb act recommendations in the Project Tooling Setup README and act skill. Step: steps.md 6.2.
+- EVIDENCE_OBLIGATION PLANNED: Compare native malformed-boolean diagnostics and status across PATH, explicit path and transparent wrapper using the same act and invocation. Step: steps.md 5.1.
+- EVIDENCE_OBLIGATION PLANNED: With a working local daemon in auto mode, demonstrate discovery with empty inherited DOCKER_HOST and rejection before discovery with empty explicit :docker-host. Step: steps.md 5.2.
