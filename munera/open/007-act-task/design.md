@@ -84,6 +84,8 @@ project mappings in original-label sort order.
    directory. macOS: inspect `{{.State}}` separately; only for `running` prefix
    scope's inspected absolute socket path with `unix://`. Only confirmed stopped
    gets exactly R4's two lines; starting/unknown means ordinary unavailability.
+   Pass the host OS name into discovery; Linux does not look up any CLI.
+   Other platforms need a binding for Podman.
 
 Discovery requires Docker API ping using prospective act settings (D9).
 Use a two-second deadline per command or Unix API probe, not for the act

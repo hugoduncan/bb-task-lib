@@ -395,17 +395,22 @@
             (finally (future-cancel probe)))))
       (catch java.io.IOException _ false))))
 
-(defn- context-endpoint [{:keys [exit out]}]
+(defn- inspection-output [{:keys [exit out]}]
   (when (and (= 0 exit) (string? out))
-    (let [endpoint (str/replace out #"\r?\n\z" "")]
-      (when (unix-endpoint-path endpoint)
-        endpoint))))
+    (str/replace out #"\r?\n\z" "")))
+
+(defn- context-endpoint [result]
+  (let [endpoint (inspection-output result)]
+    (when (unix-endpoint-path endpoint) endpoint)))
+
+(defn- runtime-socket [base suffix]
+  (when (absolute-unix-path? base)
+    (str "unix://" (str/replace base #"/+$" "") suffix)))
 
 (defn- docker-socket-candidates [env]
   (into ["unix:///var/run/docker.sock"]
         (keep (fn [[base suffix]]
-                (when (absolute-unix-path? base)
-                  (str "unix://" (str/replace base #"/+$" "") suffix))))
+                (runtime-socket base suffix)))
         [[(get env "XDG_RUNTIME_DIR") "/docker.sock"]
          [(get env "HOME") "/.docker/run/docker.sock"]]))
 
@@ -424,6 +429,38 @@
       {:docker-host endpoint}
       {:error (str "Docker is unavailable. Start Docker and check local socket access, "
                    "or configure a Unix Docker context or :docker-host.")})))
+
+(defn- podman-socket-result [endpoint env ping remedy]
+  (if (and endpoint (ping (assoc env "DOCKER_HOST" endpoint)))
+    {:docker-host endpoint}
+    {:error (str "Podman socket is unavailable. " remedy)}))
+
+(defn- discover-podman-machine [env {:keys [find-tool inspect ping]}]
+  (if-let [podman (find-tool "podman" env)]
+    (let [inspect-field (fn [field]
+                          (inspection-output
+                           (inspect [podman "machine" "inspect" "--format" field] env)))]
+      (case (inspect-field "{{.State}}")
+        "stopped" {:error "Podman machine is not running.\nStart it with: podman machine start"}
+        "running" (let [path (inspect-field "{{.ConnectionInfo.PodmanSocket.Path}}")]
+                    (podman-socket-result
+                     (when (absolute-unix-path? path) (str "unix://" path)) env ping
+                     "Check the machine's socket path and access, or configure :docker-host."))
+        {:error (str "Podman machine is unavailable. Check that a machine exists and is running, "
+                     "or configure :docker-host.")}))
+    {:error "Podman is unavailable. Install Podman or configure :docker-host."}))
+
+(defn- discover-podman
+  "Discover and ping a local Podman socket without administering Podman."
+  [os env {:keys [ping] :as observations}]
+  (case os
+    "Mac OS X" (discover-podman-machine env observations)
+    "Linux" (if-let [endpoint (runtime-socket (get env "XDG_RUNTIME_DIR") "/podman/podman.sock")]
+              (podman-socket-result
+               endpoint env ping
+               "Check socket access or start it with: systemctl --user start podman.socket")
+              {:error "Podman discovery requires an absolute XDG_RUNTIME_DIR; set it or configure :docker-host."})
+    {:error "Podman discovery is unsupported on this platform. Configure :docker-host."}))
 
 (defn- select-runtime
   "Honor a binding without discovery, or return one discovered host or setup error."

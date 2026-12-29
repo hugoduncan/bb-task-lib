@@ -236,3 +236,65 @@
         (is (string? (:error (#'act/discover-docker (assoc env "ENDPOINT" candidate) observations)))))
       (executable! dir "docker" "printf 'private error' >&2\nexit 7\n")
       (is (string? (:error (#'act/discover-docker env observations)))))))
+
+(def ^:private runtime-probes
+  {:find-tool #'act/find-tool :inspect #'act/inspect-command :ping #'act/ping})
+
+(deftest rootless-podman-probe-test
+  ;; Linux discovery works with no tools on PATH, but needs a responsive API.
+  (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
+    (fs/create-dir (fs/path dir "podman"))
+    (let [path (str (fs/path dir "podman/podman.sock"))
+          env {"PATH" "" "XDG_RUNTIME_DIR" (str dir "/") "DOCKER_HOST" "inherited"}]
+      (with-open [listener (ServerSocketChannel/open StandardProtocolFamily/UNIX)]
+        (.bind listener (UnixDomainSocketAddress/of path))
+        (let [peer (future (listen-for-ping listener "HTTP/1.1 200 OK\r\n\r\n"))]
+          (try
+            (is (= {:docker-host (str "unix://" path)}
+                   (#'act/discover-podman "Linux" env runtime-probes)))
+            (is (= {:request "HEAD /_ping HTTP/1.1" :closed? true}
+                   (deref peer 3000 ::timeout)))
+            (finally (future-cancel peer)))))
+      (is (str/includes? (:error (#'act/discover-podman "Linux" env runtime-probes))
+                         "systemctl --user start podman.socket")))))
+
+(deftest podman-machine-probe-test
+  ;; The machine's state gates socket inspection; only read-only commands are allowed.
+  (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
+    (let [path (str (fs/path dir "machine socket"))
+          trace (fs/file dir "trace")
+          env {"PATH" (str dir) "TRACE" (str trace) "SOCKET" path}
+          discover (fn [state socket]
+                     (spit trace "")
+                     (#'act/discover-podman "Mac OS X"
+                                            (assoc env "STATE" state "SOCKET" socket)
+                                            runtime-probes))]
+      (is (str/includes? (:error (#'act/discover-podman "Mac OS X" env runtime-probes))
+                         "Install Podman"))
+      (executable! dir "podman"
+                   (str "printf '%s\\n' \"$*\" >> \"$TRACE\"\n"
+                        "[ \"$#\" = 4 ] || exit 9\n"
+                        "case \"$*\" in\n"
+                        "'machine inspect --format {{.State}}') printf '%s\\n' \"$STATE\";;\n"
+                        "'machine inspect --format {{.ConnectionInfo.PodmanSocket.Path}}') "
+                        "printf '%s\\n' \"$SOCKET\";;\n"
+                        "*) exit 9;;\nesac\n"))
+      (is (= {:error "Podman machine is not running.\nStart it with: podman machine start"}
+             (discover "stopped" path)))
+      (is (= "machine inspect --format {{.State}}\n" (slurp trace)))
+      (doseq [state ["starting" "unknown" "stopped\nnoise"]]
+        (is (str/starts-with? (:error (discover state path)) "Podman machine is unavailable."))
+        (is (= "machine inspect --format {{.State}}\n" (slurp trace))))
+      (is (str/starts-with? (:error (discover "running" "relative")) "Podman socket is unavailable."))
+      (is (str/starts-with? (:error (discover "running" path)) "Podman socket is unavailable."))
+      (with-open [listener (ServerSocketChannel/open StandardProtocolFamily/UNIX)]
+        (.bind listener (UnixDomainSocketAddress/of path))
+        (let [peer (future (listen-for-ping listener "HTTP/1.1 200 OK\r\n\r\n"))]
+          (try
+            (is (= {:docker-host (str "unix://" path)} (discover "running" path)))
+            (is (= (str "machine inspect --format {{.State}}\n"
+                        "machine inspect --format {{.ConnectionInfo.PodmanSocket.Path}}\n")
+                   (slurp trace)))
+            (is (= {:request "HEAD /_ping HTTP/1.1" :closed? true}
+                   (deref peer 3000 ::timeout)))
+            (finally (future-cancel peer))))))))

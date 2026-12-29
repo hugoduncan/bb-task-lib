@@ -50,14 +50,14 @@ checks as unverified with the reason; continue independent work.
   and peer closure with independent test deadlines and unconditional cleanup.
   Reuse the bounded command runner for read-only Git observations and test a
   stalled Git command as an uncertain checkout, before the launch wiring.
-- [ ] **3.3** Implement and test both Podman paths without Docker CLI. Assert exact
+- [x] **3.3** Implement and test both Podman paths without Docker CLI. Assert exact
   macOS state then path inspections, running absolute endpoint, stopped R4
   lines versus transitional state. Check Linux rootless listener, invalid
   runtime directory, inaccessible socket, R5 advice and no administration.
 
 ## 4. Launch and subprocess proof
 
-- [ ] **4.1** Wire `run-task`. Assert status 2, corrective stderr and zero
+- [ ] **4.1** Wire `run-task`, including the OS name for Podman discovery. Assert status 2, corrective stderr and zero
   observations or launches on invalid input. Verify the prefix-only executable
   check and the 1.2 cases through a fake starter. Verify bypass
   without Git/runtime probes (explicit host passed), and observe host architecture

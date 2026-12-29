@@ -55,3 +55,15 @@ output, Git timeout and reaping, and peer closure after a silent ping.
 Targeted formatting and `git diff --check` passed. Targeted clj-kondo had
 no errors; six private helpers remain unused in production until launch
 wiring. Native daemon evidence remains open.
+
+### 3.3 — Podman discovery
+
+Controlled command and Unix socket fixtures verified both OS paths without
+Docker or Podman installed, including exact stopped-machine advice and
+state-before-path inspection. Real machine and runner behavior remains
+unverified in 5.3; the public task is not wired yet.
+
+`bb test`: 71 tests, 478 assertions, no failures or errors. Reviewed code and
+tests and added a running-machine case with an inaccessible socket. Targeted
+formatting and `git diff --check` passed. Targeted clj-kondo reported no errors
+and seven unused private entry points awaiting 4.1.

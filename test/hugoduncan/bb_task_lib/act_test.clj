@@ -249,3 +249,10 @@
               (into [[:find "docker" env]]
                     (map #(vector :ping (assoc env "DOCKER_HOST" %))) candidates)]
              (runtime-fixture {:runtime :docker} env {:reachable #{endpoint}}))))))
+
+(deftest linux-podman-runtime-directory-test
+  ;; Invalid runtime directories must not reach any probe.
+  (doseq [dir [nil "" "relative" "/bad\npath" "/bad\u0000path"]]
+    (is (= {:error "Podman discovery requires an absolute XDG_RUNTIME_DIR; set it or configure :docker-host."}
+           (#'act/discover-podman "Linux" {"XDG_RUNTIME_DIR" dir} {}))
+        (pr-str dir))))
