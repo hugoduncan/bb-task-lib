@@ -87,7 +87,7 @@ checks as unverified with the reason; continue independent work.
   status 2 before discovery or act. Use the same real observation functions
   and starter with call recording around them in `run-task`; capture the
   discovered host at launch. A passing job alone may reflect native discovery.
-- [ ] **5.3** EVIDENCE_OBLIGATION (implementation.md:1, R8/R10): on Linux
+- [x] **5.3** EVIDENCE_OBLIGATION (implementation.md:1, R8/R10): on Linux
   Docker and Apple silicon Podman record versions, native configuration,
   listing without runner starts (check runtime events), noninteractive default
   success without `.actrc`, deliberate failure and selected job plus `needs`
@@ -96,7 +96,7 @@ checks as unverified with the reason; continue independent work.
   host edits and metadata in both layouts.
 
   - [x] Apple silicon Podman matrix; see implementation.md § 5.3.
-  - [ ] Linux Docker matrix using the same fixtures.
+  - [x] Linux Docker matrix; see implementation.md § 5.3.
 
 ## 6. Adoption and documentation
 

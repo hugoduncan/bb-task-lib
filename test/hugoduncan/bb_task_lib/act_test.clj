@@ -228,6 +228,12 @@
         context {:exit 0 :out (str endpoint "\n")}]
     (is (= [{:docker-host endpoint} (conj observations ping)]
            (runtime-fixture {:runtime :docker} env {:context context :reachable #{endpoint}})))
+    (testing "an empty inherited host allows auto to select the rootless Docker context"
+      (let [rootless "unix:///run/user/501/docker.sock"]
+        (is (= {:docker-host rootless}
+               (first (runtime-fixture {:runtime :auto} {"DOCKER_HOST" ""}
+                                       {:context {:exit 0 :out (str rootless "\n")}
+                                        :reachable #{rootless}}))))))
     (doseq [[inspection expected] [[context (conj observations ping)]
                                    [(assoc context :exit 1) observations]
                                    [{:exit 0 :out "tcp://localhost:2375\n"} observations]

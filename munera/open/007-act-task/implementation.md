@@ -231,3 +231,39 @@ unit case was needed for these documentation changes. `bb test`: 87 tests,
 647 assertions, no failures or errors.
 
 - EVIDENCE_OBLIGATION MET: Verify the library README guidance and the bb act recommendations in the Project Tooling Setup README and act skill. Evidence: implementation.md § 6.2 — Library documentation and Project Tooling Setup guidance.
+
+### 5.3 — Linux Docker matrix
+
+Used a disposable Ubuntu 26.04 arm64 Lima Docker VM with Docker client and
+rootless server 29.10.2, act 0.2.99 and Babashka 1.13.232. Used an ordinary
+clone of a fixture Git repository seeded from library `f48f52c`, installing
+the same matrix and failure workflows as on Podman. Used the repository
+registration unchanged (auto runtime), no inherited host or context
+override, and no project, home or XDG actrc. Act reported the rootless
+context host `unix:///run/user/501/docker.sock` and daemon socket `-`.
+The cached `ghcr.io/catthehacker/ubuntu:act-24.04` ran on `linux/arm64`
+with `bridge` networking and `forcePull=false`.
+
+All commands used `bb act` with closed stdin:
+
+| Arguments | Expected and observed |
+|---|---|
+| `-W .github/workflows/matrix.yml -l` | 0; listed `prerequisite` and `verify`. `docker events --since <before> --until <after>` was empty. |
+| `-W .github/workflows/matrix.yml` | 0; no prompt; both jobs ran successfully. |
+| `-W .github/workflows/matrix.yml -j verify` | 0; prerequisite emitted `native-need-ok` before verify reported HEAD and edit. |
+| `-W .github/workflows/failure.yml` | 1; emitted `native-deliberate-failure` and reported step exit 23. |
+| `-W .github/workflows/matrix.yml` in the linked worktree | 1; advised a regular clone with the intended edits; a recording PATH wrapper did not launch. |
+
+Both successful runs printed HEAD `6b8084a96e282909f2521af4f0f53bbe5ff3eb08`
+and `native-local-edit`, matching the host clone. The linked worktree was
+created at the same HEAD with the same edit. Before and after checksums
+matched for clone `.git` files (including linked metadata), the linked
+`.git` pointer and both edited files. The unchanged fixtures cover the
+required runner behavior; no production changes were needed.
+
+Added and reviewed a mock-free selection assertion for an empty inherited
+host and a reachable rootless Docker context in auto mode. `bb test`: 87
+tests, 648 assertions, no failures or errors. Targeted cljfmt and clj-kondo
+passed.
+
+- EVIDENCE_OBLIGATION MET: Record real act results on Linux Docker and Apple silicon Podman for listing without runner startup, success, deliberate failure, selected job with dependencies and R8 clone and linked-worktree Git, revision, edit and refusal checks. Evidence: implementation.md § 5.3 — Apple silicon Podman matrix and Linux Docker matrix.
