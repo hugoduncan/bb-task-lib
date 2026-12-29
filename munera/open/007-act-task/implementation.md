@@ -124,3 +124,33 @@ followed by a valid value. `bb test`: 85 tests, 645 assertions, no failures
 or errors. Targeted cljfmt, clj-kondo and `git diff --check` passed.
 
 - EVIDENCE_OBLIGATION MET: Compare native malformed-boolean diagnostics and status across PATH, explicit path and transparent wrapper using the same act and invocation. Evidence: implementation.md § 5.1 — Native malformed-boolean equivalence.
+
+### 5.2 — Native empty-host selection
+
+On macOS arm64, started the existing rootless Podman 6.2.1 machine, which
+forwarded its local API on `/var/run/docker.sock`; stopped it after the
+check. Used act 0.2.99 and a disposable ordinary clone of `1988f19`.
+Ran `DOCKER_HOST= XDG_CONFIG_HOME="$root/config" bb -cp src "$root/trace.clj" "$bin"`
+with a fresh config directory. The trace harness forwarded calls to the
+real `local-observations` functions and `babashka.process/process`, recording
+results and launch host without replacing them. Both calls to `run-task`
+used `-W .github/workflows/empty-host.yml -j empty-host` with a local
+`docker.io/library/debian:bookworm-slim` runner mapping and a single
+`echo empty-host-runner-ok` step.
+
+- Auto (no project host): expected discovery and one successful launch.
+  Observed inherited `""`, accepted checkout, no `docker` executable, a
+  successful API ping at `unix:///var/run/docker.sock` and one launch with
+  that exact host. Act reported the same host; the job printed
+  `empty-host-runner-ok` and returned 0. This exercised the no-Docker-CLI
+  socket path against Podman forwarding, not Podman machine discovery.
+- Explicit `:docker-host ""`: expected validation before any observations
+  or launch. Observed status 2, `Set :docker-host to a nonblank string.` on
+  stderr and an empty call trace.
+
+Refined and reviewed the mock-free validation test to use execution argv
+for the explicit empty host. No production change was needed. `bb test`:
+85 tests, 645 assertions, no failures or errors. Targeted cljfmt and
+clj-kondo passed. The two-platform matrix in 5.3 remains open.
+
+- EVIDENCE_OBLIGATION MET: With a working local daemon in auto mode, demonstrate discovery with empty inherited DOCKER_HOST and rejection before discovery with empty explicit :docker-host. Evidence: implementation.md § 5.2 — Native empty-host selection.

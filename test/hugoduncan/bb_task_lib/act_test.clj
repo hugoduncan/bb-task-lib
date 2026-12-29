@@ -271,9 +271,10 @@
 
 (deftest task-validates-before-observing-test
   ;; Validation must not even read the environment or print on stdout.
-  (doseq [opts [{:docker-host ""} {:docker-host "secret" :runtime :invalid}]]
+  (doseq [[argv opts] [[[] {:docker-host ""}]
+                       [["--help"] {:docker-host "secret" :runtime :invalid}]]]
     (let [{:keys [status err out]}
-          (task-result ["--help"] opts {:environment unexpected} unexpected)]
+          (task-result argv opts {:environment unexpected} unexpected)]
       (is (= 2 status))
       (is (re-find #"^Set :(docker-host|runtime) to .+\n$" err))
       (is (not (re-find #"secret|:invalid" err)))

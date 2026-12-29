@@ -81,7 +81,7 @@ checks as unverified with the reason; continue independent work.
 - [x] **5.1** EVIDENCE_OBLIGATION (implementation.md:4, R2): compare real
   `--help=bad` stderr and status against native act and across all three
   dispatches using the same binary, invocation, directory and environment.
-- [ ] **5.2** EVIDENCE_OBLIGATION (implementation.md:5, R3): with a working
+- [x] **5.2** EVIDENCE_OBLIGATION (implementation.md:5, R3): with a working
   local daemon in auto mode, trace discovery and successful execution with
   empty inherited `DOCKER_HOST`; show empty explicit `:docker-host` gives
   status 2 before discovery or act. Use the same real observation functions
