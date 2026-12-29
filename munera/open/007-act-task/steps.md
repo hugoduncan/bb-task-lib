@@ -71,7 +71,7 @@ checks as unverified with the reason; continue independent work.
   without host. Exercise clone execution, literal spaces/metacharacters,
   explicit/inherited/discovered child hosts, unrelated environment, stdin,
   raw stdout/stderr and statuses 0 and 7. Test missing commands, no fallback.
-- [ ] **4.3** Distinguish PATH, explicit path and wrapper consuming its own
+- [x] **4.3** Distinguish PATH, explicit path and wrapper consuming its own
   `--` by records. Compare daemon-free listing, architecture override and fake
   `--help=bad` bytes/status. Check one failing wrapper call, exact missing-tool
   stderr and 127. Record full suite totals.

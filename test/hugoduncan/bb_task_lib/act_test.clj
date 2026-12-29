@@ -370,3 +370,12 @@
            (#'act/launch-settings {:docker-host "explicit"} scan env observations)))
     (is (= {:docker-host nil}
            (#'act/launch-settings {:runtime :docker} scan env observations)))))
+
+(deftest command-wrapper-delimiter-test
+  ;; The wrapper's delimiter does not shield the user architecture override from scanning.
+  (let [prefix ["wrapper" "/path with spaces/act" "--"]
+        argv ["-l" "--container-architecture" "linux/arm64"]]
+    (is (= (into (into prefix ["--network=bridge" "--pull=false" "--container-daemon-socket" "-"])
+                 argv)
+           (command-for {:command prefix :platforms {} :architecture "linux/amd64"}
+                        argv nil)))))

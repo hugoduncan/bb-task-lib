@@ -85,3 +85,13 @@ assertion failures rather than missing-file errors. `bb test`: 82 tests,
 570 assertions, no failures or errors. Targeted cljfmt and clj-kondo checks
 and `git diff --check` passed. The synthetic socket result does not close the
 native empty-host obligation in 5.2.
+
+### 4.3 — Executable dispatch
+
+Reviewed the mock-free unit and subprocess tests; added child environment
+assertions to check the wrapper preserves an unset `DOCKER_HOST` and an
+unrelated variable. No production changes were needed. Focused unit and
+invocation suites passed (23 tests/179 assertions and 6 tests/116 assertions).
+`bb test`: 85 tests, 644 assertions, no failures or errors. Targeted cljfmt,
+clj-kondo and `git diff --check` passed. The malformed-boolean output here
+came from a fixture; native equivalence remains open in 5.1.

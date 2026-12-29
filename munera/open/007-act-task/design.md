@@ -131,7 +131,8 @@ transformations; inject observations and starters.
   for discovery, use a fixture Docker context and a Unix listener that answers
   the API ping while inherited `DOCKER_HOST` is empty.
 - Distinguish PATH, explicit path and transparent wrapper (consuming its own
-  `--`) by invocation records. Compare daemon-free `-l`, CLI architecture
+  `--`) by executable and wrapper records. The wrapper consumes its delimiter
+  without shielding the user flags from the adapter’s scan. Compare daemon-free `-l`, CLI architecture
   precedence and fake `--help=bad` diagnostic bytes and status. Separately
   assert one failing wrapper invocation, exact missing-tool stderr and exit 127.
 

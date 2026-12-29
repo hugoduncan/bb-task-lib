@@ -22,7 +22,14 @@
     (executable! bin "act"
                  (str "printf '%s\\0' \"$@\" > \"$RECORD/argv\"\n"
                       "printf '%s\\0' \"$PWD\" \"${DOCKER_HOST-unset}\" \"$SENTINEL\" > \"$RECORD/env\"\n"
+                      "printf '%s\\0' \"$0\" > \"$RECORD/executable\"\n"
                       "/bin/cat > \"$RECORD/stdin\"\n"
+                      "for arg do\n"
+                      "  if [ \"$arg\" = --help=bad ]; then\n"
+                      "    printf 'invalid boolean: bad\\000\\376\\n' >&2\n"
+                      "    exit 9\n"
+                      "  fi\n"
+                      "done\n"
                       "printf 'out\\000\\377'; printf 'err\\000\\376' >&2\n"
                       "exit \"${ACT_STATUS-0}\"\n"))
     {:bin bin :record-dir record-dir
@@ -158,3 +165,60 @@
             (is (= (str "Executable not found: " program ". Install act or correct :command.\n")
                    (String. ^bytes (:err result) "UTF-8")))
             (is (empty? (:records result)))))))))
+
+(deftest command-dispatch-test
+  ;; All dispatches forward identical act arguments; only the wrapper consumes its delimiter.
+  (fs/with-temp-dir [base {}]
+    (let [{:keys [bin] :as fixture} (fixture! base)
+          path-act (fs/path bin "act")
+          explicit-act (fs/path base "explicit act")
+          wrapper (executable! base "wrapper"
+                               (str "test \"$2\" = --\n"
+                                    "printf '%s\\0' \"$1\" \"$2\" >> \"$RECORD/wrapper\"\n"
+                                    "target=$1; shift 2; exec \"$target\" \"$@\"\n"))
+          architecture "--container-architecture=linux/amd64"
+          defaults [architecture "--network=bridge" "--pull=false"
+                    "--container-daemon-socket" "-"]]
+      (fs/copy path-act explicit-act {:copy-attributes true})
+      ;; No Git executable or daemon binding is available to the consumer.
+      (doseq [[dispatch command target] [[:path nil path-act]
+                                         [:explicit [(str explicit-act)] explicit-act]
+                                         [:wrapper [(str wrapper) (str explicit-act) "--"] explicit-act]]]
+        (consumer! base (list 'act/run (cond-> {:platforms {} :architecture "linux/amd64"}
+                                         command (assoc :command command))))
+        (doseq [[argv flags] [[["-l"] defaults]
+                              [["-l" "--container-architecture" "linux/arm64"]
+                               (subvec defaults 1)]
+                              [["--help=bad"] defaults]]]
+          (testing (pr-str [dispatch argv])
+            (let [result (invoke base fixture argv)]
+              (is (= [(str target)] (nul-record result "executable")))
+              (is (= (when (= :wrapper dispatch) [(str target) "--"])
+                     (nul-record result "wrapper")))
+              (is (= (into flags argv) (nul-record result "argv")))
+              (is (= [(str (fs/real-path base)) "unset" "preserve me"]
+                     (nul-record result "env")))
+              (if (= ["--help=bad"] argv)
+                (do (is (= 9 (:exit result)))
+                    (is (empty? (:out result)))
+                    (is (= (into (mapv int "invalid boolean: bad") [0 -2 10])
+                           (vec (:err result)))))
+                (assert-streams result 0)))))))))
+
+(deftest failing-wrapper-test
+  ;; A wrapper's missing-tool failure is not an adapter start error or a reason to retry.
+  (fs/with-temp-dir [base {}]
+    (let [fixture (fixture! base)
+          wrapper (executable! base "wrapper"
+                               (str "printf '%s\\0' \"$1\" >> \"$RECORD/wrapper\"\n"
+                                    "if ! command -v \"$1\" >/dev/null; then\n"
+                                    "  printf 'wrapper: %s not found\\n' \"$1\" >&2\n"
+                                    "  exit 127\n"
+                                    "fi\n"
+                                    "exec \"$@\"\n"))]
+      (consumer! base (list 'act/run {:command [(str wrapper) "missing-act"]}))
+      (let [result (invoke base fixture ["-l"])]
+        (is (= 127 (:exit result)))
+        (is (empty? (:out result)))
+        (is (= (mapv int "wrapper: missing-act not found\n") (vec (:err result))))
+        (is (= {"wrapper" "missing-act\u0000"} (:records result)))))))

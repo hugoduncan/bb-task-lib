@@ -76,7 +76,9 @@ PATH tools, temporary consumers and a synthetic endpoint. Use copied `src`
 with relative `:paths` for the consumer fixtures so registration does not
 require resolving dependencies through external tools. Record cwd, NUL-separated arguments,
 selected environment and stdin separately from output. Missing records must
-show the subprocess failure, not a fixture read error.
+show the subprocess failure, not a fixture read error. For 4.3 use separate
+fixture executable paths to detect unintended fallback, and append wrapper
+records so a retry cannot overwrite evidence of the first call.
 
 ## 5. Check native behavior
 
