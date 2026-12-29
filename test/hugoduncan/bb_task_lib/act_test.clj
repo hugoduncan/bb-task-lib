@@ -391,3 +391,14 @@
                   "--network=bridge" "--pull=false" "--container-daemon-socket" "-"]
                  argv)
            (command-for {:runtime :podman} argv "aarch64")))))
+
+(deftest project-podman-emulation-example-test
+  ;; The registration example selects amd64 even on an arm64 host.
+  (let [argv ["-j" "verify"]
+        opts {:runtime :podman :architecture "linux/amd64"}]
+    (is (= (into ["act"
+                  "--platform=ubuntu-latest=ghcr.io/catthehacker/ubuntu:act-24.04"
+                  "--container-architecture=linux/amd64"
+                  "--network=bridge" "--pull=false" "--container-daemon-socket" "-"]
+                 argv)
+           (command-for opts argv "aarch64")))))

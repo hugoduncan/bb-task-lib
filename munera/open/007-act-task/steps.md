@@ -111,3 +111,6 @@ checks as unverified with the reason; continue independent work.
   for D8–D11. Check examples against the task. Add and verify the `bb act`
   recommendation where provided in Project Tooling Setup README and act skill.
   Cite all three locations.
+
+  - [x] Library README guidance and registration smoke check.
+  - [ ] Project Tooling Setup README and act skill recommendation and verification.

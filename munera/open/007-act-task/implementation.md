@@ -192,3 +192,20 @@ failures or errors. Targeted cljfmt and clj-kondo passed.
 Linux Docker is unverified: the host is macOS with no Docker CLI, and the
 available stopped Lima VM is not configured for Docker. The combined
 obligation stays open; repeat the same fixtures on Linux Docker.
+
+### 6.2 — Library documentation
+
+Reviewed [library README](../../../README.md#local-github-actions) against
+D8–D11 and the task registration. In a disposable consumer with copied
+`src` and the native matrix fixture installed as `ci.yml`, used the README
+registration verbatim. With act 0.2.99 on PATH, fresh HOME and XDG config,
+unset `DOCKER_HOST`, closed stdin and the Podman machine stopped,
+`bb act -l` listed `prerequisite` and `verify` and exited 0, as expected.
+The mock-free unit test verifies the documented Podman/amd64 registration
+produces the expected runner arguments on arm64. Reviewed the test and
+examples; no production changes. `bb test`: 87 tests, 647 assertions, no
+failures or errors. Targeted cljfmt and clj-kondo passed.
+
+The Linux Docker matrix (5.3) remains unverified; `limactl list` still
+shows only the stopped non-Docker VM and the host has no Docker CLI.
+Aitiograph adoption and external guidance remain open.

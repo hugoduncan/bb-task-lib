@@ -40,6 +40,62 @@ the `:git/sha` map with `{:local/root "/path/to/bb-task-lib"}`.
 Task implementations live in `src/hugoduncan/bb_task_lib/` and are wired up as
 babashka tasks via bb's own dependency resolution mechanisms.
 
+## Local GitHub Actions
+
+`bb act` runs GitHub Actions locally with [act](https://nektosact.com/).
+Install act yourself (the adapter was tested with 0.2.99). To run jobs, you
+also need Git with `rev-parse --path-format=absolute`, a reachable Docker or
+Podman API, and a local runner image. From the project root, add this entry
+to `:tasks` after installing a version of this library that includes `act`:
+
+```clojure
+act {:doc "Run GitHub Actions locally"
+     :requires ([hugoduncan.bb-task-lib.act :as act])
+     :task (act/run)}
+```
+
+```sh
+bb act -l                              # List jobs without a daemon
+bb act                                 # Run the default push event
+bb act pull_request                    # Run the pull_request event
+bb act -j verify                       # Run verify and its dependencies
+bb act -W .github/workflows/ci.yml      # Select a workflow
+```
+
+The defaults map `ubuntu-latest` to
+`ghcr.io/catthehacker/ubuntu:act-24.04`, select the native runner architecture
+on arm64 and amd64, use bridge networking, skip image pulls and suppress the
+daemon socket mount. Preload the image or pass `--pull` to fetch it. Pass
+native flags such as `--container-architecture=linux/amd64` to override a
+default, or set project defaults in the registration, for example
+`(act/run {:runtime :podman :architecture "linux/amd64"})`. Other settings
+include `:network`, `:pull?`, `:mount-daemon-socket?` and `:platforms`.
+A `:platforms` map replaces the default map; `{}` supplies no mappings and
+may let act prompt for an image.
+
+A nonblank project `:docker-host` takes precedence. In the default `:auto`
+mode, a nonempty inherited `DOCKER_HOST` binds the endpoint; otherwise the
+task tries Docker, then Podman. Set `:runtime` to `:docker` or `:podman` to
+ignore the inherited host and discover only that runtime. Docker discovery
+uses the active context's local Unix socket, or checks standard local
+sockets if the Docker CLI is absent. For rootless Podman on Linux, set an
+absolute `XDG_RUNTIME_DIR` and make `podman/podman.sock` available there
+(`systemctl --user start podman.socket`). On macOS, start the configured
+machine with `podman machine start`. Probing can trigger existing socket
+activation; the task does not administer services or retry a bound endpoint.
+
+Act is resolved on `PATH` unless you set `:command` to a vector such as
+`["/opt/tools/act"]`. You own installation and version pinning. If using a
+wrapper or shim, preserve act's operation, argument parsing, argv and supplied
+environment (including `DOCKER_HOST`); do not embed act options or install or
+update tools from the wrapper.
+
+Run jobs from an ordinary, self-contained clone. Linked worktrees and other
+non-relocatable Git layouts are refused before launch. Use a regular clone
+with the intended local edits instead. The task leaves source copying to act;
+checkout overrides in CLI flags or `.actrc`, or source changes made by the
+workflow, can produce a successful run that does not include your edits.
+
 ## Path-taking tasks
 
 `cljfmt`, `clj-kondo`, `file-lengths` and `trailing-newline` operate on paths:
