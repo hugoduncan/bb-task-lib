@@ -292,13 +292,11 @@
 
 (defn- unsafe-config-entry? [entry]
   (let [[key value] (str/split entry #"\n" 2)]
-    (cond
-      (= key "core.worktree")
+    (if (= key "core.worktree")
       (not= ".." value)
 
       ;; An include may change meaning when act copies the checkout. A promisor
       ;; remote can supply objects that aren't in the copy at all.
-      :else
       (or (= key "include.path")
           (str/starts-with? key "includeif.")
           (= key "extensions.partialclone")
@@ -343,7 +341,7 @@
       :visit-file-failed reject!})
     @safe?))
 
-(defn- checkout-error [root env]
+(defn- checkout-refusal-reason [root env]
   (try
     (let [root-path (fs/real-path root)
           git-dir (fs/path root-path ".git")
@@ -377,7 +375,7 @@
 (defn- check-checkout [root env]
   (if-not (find-tool "git" env)
     "Git executable not found. Install Git or add git to PATH."
-    (when-let [reason (checkout-error root env)]
+    (when-let [reason (checkout-refusal-reason root env)]
       (str reason " Run bb act from a regular clone with the intended edits."))))
 
 ;;; Runtime selection
@@ -446,8 +444,8 @@
         [[(get env "XDG_RUNTIME_DIR") "/docker.sock"]
          [(get env "HOME") "/.docker/run/docker.sock"]]))
 
-(defn- docker-candidates [env {:keys [find-tool inspect]}]
-  (if-let [docker (find-tool "docker" env)]
+(defn- docker-candidates [env {lookup-tool :find-tool :keys [inspect]}]
+  (if-let [docker (lookup-tool "docker" env)]
     (when-let [endpoint (context-endpoint
                          (inspect [docker "context" "inspect" "--format"
                                    "{{.Endpoints.docker.Host}}"]
@@ -457,20 +455,20 @@
 
 (defn- discover-docker
   "Return the first reachable Docker endpoint, or an actionable setup error."
-  [env {:keys [ping] :as observations}]
-  (if-let [endpoint (some #(when (ping (assoc env "DOCKER_HOST" %)) %)
+  [env {probe-socket :ping :as observations}]
+  (if-let [endpoint (some #(when (probe-socket (assoc env "DOCKER_HOST" %)) %)
                           (docker-candidates env observations))]
     {:docker-host endpoint}
     {:error (str "Docker is unavailable. Start Docker and check local socket access, "
                  "or configure a Unix Docker context or :docker-host.")}))
 
-(defn- podman-socket-result [endpoint env ping remedy]
-  (if (and endpoint (ping (assoc env "DOCKER_HOST" endpoint)))
+(defn- podman-socket-result [endpoint env probe-socket remedy]
+  (if (and endpoint (probe-socket (assoc env "DOCKER_HOST" endpoint)))
     {:docker-host endpoint}
     {:error (str "Podman socket is unavailable. " remedy)}))
 
-(defn- discover-podman-machine [env {:keys [find-tool inspect ping]}]
-  (if-let [podman (find-tool "podman" env)]
+(defn- discover-podman-machine [env {lookup-tool :find-tool probe-socket :ping :keys [inspect]}]
+  (if-let [podman (lookup-tool "podman" env)]
     (let [inspect-field (fn [field]
                           (inspection-output
                            (inspect [podman "machine" "inspect" "--format" field] env)))]
@@ -478,7 +476,7 @@
         "stopped" {:error "Podman machine is not running.\nStart it with: podman machine start"}
         "running" (let [path (inspect-field "{{.ConnectionInfo.PodmanSocket.Path}}")]
                     (podman-socket-result
-                     (when (absolute-unix-path? path) (str "unix://" path)) env ping
+                     (when (absolute-unix-path? path) (str "unix://" path)) env probe-socket
                      "Check the machine's socket path and access, or configure :docker-host."))
         {:error (str "Podman machine is unavailable. Check that a machine exists and is running, "
                      "or configure :docker-host.")}))
@@ -486,29 +484,29 @@
 
 (defn- discover-podman
   "Discover and ping a local Podman socket without administering Podman."
-  [os env {:keys [ping] :as observations}]
+  [os env {probe-socket :ping :as observations}]
   (case os
     "Mac OS X" (discover-podman-machine env observations)
     "Linux" (if-let [endpoint (runtime-socket (get env "XDG_RUNTIME_DIR") "/podman/podman.sock")]
               (podman-socket-result
-               endpoint env ping
+               endpoint env probe-socket
                "Check socket access or start it with: systemctl --user start podman.socket")
               {:error "Podman discovery requires an absolute XDG_RUNTIME_DIR; set it or configure :docker-host."})
     {:error "Podman discovery is unsupported on this platform. Configure :docker-host."}))
 
 (defn- select-runtime
   "Honor a binding without discovery, or return one discovered host or setup error."
-  [{:keys [docker-host runtime]} env {:keys [discover-podman] :as observations}]
-  (if-let [binding (or docker-host (when (= :auto runtime)
-                                     (not-empty (get env "DOCKER_HOST"))))]
-    {:docker-host binding}
+  [{:keys [docker-host runtime]} env {select-podman :discover-podman :as observations}]
+  (if-let [bound-host (or docker-host (when (= :auto runtime)
+                                        (not-empty (get env "DOCKER_HOST"))))]
+    {:docker-host bound-host}
     (case runtime
       :docker (discover-docker env observations)
-      :podman (discover-podman env observations)
+      :podman (select-podman env observations)
       :auto (let [docker (discover-docker env observations)]
               (if (:docker-host docker)
                 docker
-                (let [podman (discover-podman env observations)]
+                (let [podman (select-podman env observations)]
                   (if (:docker-host podman)
                     podman
                     {:error (str (:error docker) "\n" (:error podman))})))))))
@@ -542,13 +540,14 @@
 
 (defn- run-task
   "Validate, prepare and launch act at most once, returning its exit status."
-  [argv opts {:keys [environment find-tool host-architecture] :as observations} start-process]
+  [argv opts {lookup-tool :find-tool :keys [environment host-architecture] :as observations}
+   start-process]
   (let [{:keys [settings status error]} (validate-invocation argv opts)]
     (if error
       (report-error status error)
       (let [program (first (:command settings))
             env (environment)]
-        (if-not (find-tool program env)
+        (if-not (lookup-tool program env)
           (report-error 1 (str "Executable not found: " program
                                ". Install act or correct :command."))
           (let [scan (scan-argv argv)

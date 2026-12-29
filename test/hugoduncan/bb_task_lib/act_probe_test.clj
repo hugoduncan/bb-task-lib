@@ -6,7 +6,6 @@
             [hugoduncan.bb-task-lib.act :as act])
   (:import [java.io BufferedReader InputStreamReader]
            [java.lang ProcessHandle]
-
            [java.net StandardProtocolFamily UnixDomainSocketAddress]
            [java.nio ByteBuffer]
            [java.nio.channels Channels ServerSocketChannel]))
@@ -108,10 +107,11 @@
         (is (= gitfile (slurp (fs/file linked ".git"))))
         (is (= "linked edit\n" (slurp (fs/file linked "tracked"))))
         (doseq [target [(fs/path clone ".git") (fs/path base "missing")]]
-          (fs/create-sym-link link target)
-          (is (re-find #"not a direct directory" (refusal redirected git-env)))
-          (is (= target (fs/read-link link)))
-          (fs/delete link))
+          (testing (pr-str (str target))
+            (fs/create-sym-link link target)
+            (is (re-find #"not a direct directory" (refusal redirected git-env)))
+            (is (= target (fs/read-link link)))
+            (fs/delete link)))
         (is (= before (snapshot clone)))))))
 
 (defn- assert-execution-refused [clone reason]
@@ -354,12 +354,14 @@
                      (deref peer 3000 ::timeout)))
               (finally (future-cancel peer)))))))))
 
+(def ^:private runtime-probes
+  {:find-tool #'act/find-tool :inspect #'act/inspect-command :ping #'act/ping})
+
 (deftest docker-context-probe-test
   ;; Docker tooling owns its candidate: broken output never switches Docker sockets.
   (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
     (let [path (str (fs/path dir "socket"))
           endpoint (str "unix://" path)
-          observations {:find-tool #'act/find-tool :inspect #'act/inspect-command :ping #'act/ping}
           env {"PATH" (str dir) "DOCKER_HOST" "inherited" "ENDPOINT" endpoint}]
       (executable! dir "docker" (str "[ -z \"${DOCKER_HOST+x}\" ] && "
                                      "[ \"$*\" = 'context inspect --format {{.Endpoints.docker.Host}}' ] || exit 9\n"
@@ -368,19 +370,17 @@
         (.bind listener (UnixDomainSocketAddress/of path))
         (let [peer (future (listen-for-ping listener "HTTP/1.1 200 OK\r\n\r\n"))]
           (try
-            (is (= {:docker-host endpoint} (#'act/discover-docker env observations)))
+            (is (= {:docker-host endpoint} (#'act/discover-docker env runtime-probes)))
             (is (= {:request "HEAD /_ping HTTP/1.1" :closed? true}
                    (deref peer 3000 ::timeout)))
             (finally (future-cancel peer)))))
       (doseq [candidate ["unix://relative" "tcp://localhost:2375" (str endpoint "\nnoise") endpoint]]
-        (is (re-find #"(?i)start Docker|check .*socket access|configure .*:docker-host"
-                     (:error (#'act/discover-docker (assoc env "ENDPOINT" candidate) observations)))))
+        (testing (pr-str candidate)
+          (is (re-find #"(?i)start Docker|check .*socket access|configure .*:docker-host"
+                       (:error (#'act/discover-docker (assoc env "ENDPOINT" candidate) runtime-probes))))))
       (executable! dir "docker" "printf 'private error' >&2\nexit 7\n")
       (is (re-find #"(?i)start Docker|check .*socket access|configure .*:docker-host"
-                   (:error (#'act/discover-docker env observations)))))))
-
-(def ^:private runtime-probes
-  {:find-tool #'act/find-tool :inspect #'act/inspect-command :ping #'act/ping})
+                   (:error (#'act/discover-docker env runtime-probes)))))))
 
 (defn- forbidden-probe [& _]
   (throw (AssertionError. "Unexpected runtime probe")))
@@ -438,8 +438,9 @@
              (discover "stopped" path)))
       (is (= "machine inspect --format {{.State}}\n" (slurp trace)))
       (doseq [state ["starting" "unknown" "stopped\nnoise"]]
-        (is (str/starts-with? (:error (discover state path)) "Podman machine is unavailable."))
-        (is (= "machine inspect --format {{.State}}\n" (slurp trace))))
+        (testing (pr-str state)
+          (is (str/starts-with? (:error (discover state path)) "Podman machine is unavailable."))
+          (is (= "machine inspect --format {{.State}}\n" (slurp trace)))))
       (doseq [socket ["relative" path]]
         (testing socket
           (let [error (:error (discover "running" socket))]

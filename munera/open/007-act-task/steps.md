@@ -228,3 +228,22 @@ checks as unverified with the reason; continue independent work.
   selection; both must show `native-need-ok`, matching host and runner HEAD
   and `native-local-edit`. Append real outcomes or mark unavailable platforms
   unverified; fixture structure and argv tests cannot establish this.
+
+## 10. Assessment — Mechanical
+
+- [x] Mechanical `test-shaper-U1-02` — Label non-map and nested NUL cases.
+- [x] Mechanical `test-shaper-U4-04` — Label both root link destinations.
+- [x] Mechanical `test-shaper-U5-05` — Distinguish malformed and inaccessible Docker candidates.
+- [x] Mechanical `test-shaper-U6-04` — Label explicit and inherited binding cases.
+- [x] Mechanical `test-shaper-U6-05` — Label absent and empty host discovery.
+- [x] Mechanical `test-shaper-U7-03` — Identify each machine state for error and trace checks.
+- [x] Mechanical `test-shaper-U5-04` — Reuse the shared probe configuration.
+- [x] Mechanical `code-shaper-U5-04` — Move runtime-probes before Docker context coverage.
+- [x] Mechanical `code-shaper-U6-04` — Eliminate duplicate Docker test observations.
+- [x] Mechanical `code-shaper-U4-04` — Use if for the two configuration branches.
+- [x] Mechanical `code-shaper-U4-05` — Rename the private checkout-refusal-reason helper.
+- [x] Mechanical `code-shaper-U6-03` — Name bound-host and alias injected callbacks.
+- [x] Mechanical `review-task-implementation-17` — Remove the extra Java import blank line.
+- [x] Mechanical `task-test-review-18` — Keep Java imports contiguous.
+- [x] Mechanical `test-shaper-U5-06` — Align ProcessHandle and java.net imports.
+- [x] Mechanical `review-task-docs-11` — Align the workflow example comment.

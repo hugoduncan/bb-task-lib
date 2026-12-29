@@ -59,7 +59,7 @@ bb act -l                              # List jobs without a daemon
 bb act                                 # Run the default push event
 bb act pull_request                    # Run the pull_request event
 bb act -j verify                       # Run verify and its dependencies
-bb act -W .github/workflows/ci.yml      # Select a workflow
+bb act -W .github/workflows/ci.yml     # Select a workflow
 ```
 
 The defaults map `ubuntu-latest` to

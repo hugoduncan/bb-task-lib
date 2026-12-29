@@ -318,3 +318,12 @@ exit-7 Docker fixture (rejected test-shaper-U5-03).
 Focused `bb test --nses` (act, probe, invocation, launch): 51 tests / 740
 assertions. Full `bb test`: 93 / 991. Zero failures or errors. Targeted
 cljfmt, clj-kondo and `git diff --check` passed.
+
+### Assessment corrections — mechanical batch on 25d9e8a
+
+Verified case labels, shared probes with Linux rejections intact, contiguous
+imports, the renamed checkout helper versus injected callback, configuration
+branches and observation aliases. All five README comments start in column 40.
+Focused act, probe, invocation and launch suites passed (51 tests / 740
+assertions); full `bb test` passed (93 / 991), zero failures or errors.
+Targeted cljfmt, clj-kondo and diff checks passed. No additional holds.

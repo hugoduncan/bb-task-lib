@@ -48,7 +48,8 @@
 (deftest invalid-settings-test
   ;; Invalid recognized settings fail even when a host or CLI flag would win.
   (doseq [opts [nil [] "private-options"]]
-    (assert-invalid (#'act/validate-invocation [] opts) #"(?i)options" [#"(?i)\bmap\b"]))
+    (testing (pr-str opts)
+      (assert-invalid (#'act/validate-invocation [] opts) #"(?i)options" [#"(?i)\bmap\b"])))
   (doseq [[setting invalid-values guidance]
           [[:command [[] '("act") [123]] [#"(?i)non[- ]?empty|at least one" #"vector" #"string"]]
            [:runtime [:private-runtime "docker"] runtime-values]
@@ -78,7 +79,8 @@
                              [:docker-host nul-value]
                              [:architecture nul-value]
                              [:network nul-value]]]
-      (assert-invalid (#'act/validate-invocation [] {setting value}) setting remove-nul))
+      (testing (str "NUL in " (str/replace (pr-str [setting value]) "\u0000" "\\u0000"))
+        (assert-invalid (#'act/validate-invocation [] {setting value}) setting remove-nul)))
     (assert-invalid (#'act/validate-invocation ["--help" "--" nul-value] {})
                     #"(?i)argument 3\b" remove-nul))
   (assert-invalid (#'act/validate-invocation ["--help" :private-value] {})
@@ -224,12 +226,14 @@
 (deftest runtime-bindings-test
   ;; Bindings are opaque and must not trigger any discovery, even if unreachable.
   (doseq [runtime [:auto :docker :podman]]
-    (is (= [{:docker-host "tcp://unreachable:1234"} []]
-           (runtime-fixture {:runtime runtime :docker-host "tcp://unreachable:1234"}
-                            {"DOCKER_HOST" "unix:///other.sock"} {}))))
+    (testing (pr-str runtime)
+      (is (= [{:docker-host "tcp://unreachable:1234"} []]
+             (runtime-fixture {:runtime runtime :docker-host "tcp://unreachable:1234"}
+                              {"DOCKER_HOST" "unix:///other.sock"} {})))))
   (doseq [inherited [" " "ssh://unreachable"]]
-    (is (= [{:docker-host inherited} []]
-           (runtime-fixture {:runtime :auto} {"DOCKER_HOST" inherited} {})))))
+    (testing (pr-str inherited)
+      (is (= [{:docker-host inherited} []]
+             (runtime-fixture {:runtime :auto} {"DOCKER_HOST" inherited} {}))))))
 
 (defn- docker-remedy? [error]
   (and (re-find #"(?i)Docker" error)
@@ -242,9 +246,10 @@
         podman {:docker-host "unix:///podman.sock"}
         both {:reachable #{docker} :podman podman}]
     (doseq [env [{} {"DOCKER_HOST" ""}]]
-      (is (= [{:docker-host docker}
-              [[:find "docker" env] [:ping (assoc env "DOCKER_HOST" docker)]]]
-             (runtime-fixture {:runtime :auto} env both))))
+      (testing (pr-str env)
+        (is (= [{:docker-host docker}
+                [[:find "docker" env] [:ping (assoc env "DOCKER_HOST" docker)]]]
+               (runtime-fixture {:runtime :auto} env both)))))
     (let [env {"DOCKER_HOST" "inherited"}]
       (is (= [podman [[:podman env]]]
              (runtime-fixture {:runtime :podman} env both)))
