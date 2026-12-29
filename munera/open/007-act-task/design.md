@@ -127,7 +127,9 @@ transformations; inject observations and starters.
 - Compare repository `bb.edn` and consumer `(run)`/`(run {})` via `bb act --help`
   with fake PATH act, no host. Exercise an ordinary clone with synthetic
   `:docker-host`. Compare literal argv, environment, stdin, raw stdout/stderr
-  and statuses including 7. Check explicit/inherited/discovered hosts at fake act.
+  and statuses including 7. Check explicit and inherited bindings at fake act;
+  for discovery, use a fixture Docker context and a Unix listener that answers
+  the API ping while inherited `DOCKER_HOST` is empty.
 - Distinguish PATH, explicit path and transparent wrapper (consuming its own
   `--`) by invocation records. Compare daemon-free `-l`, CLI architecture
   precedence and fake `--help=bad` diagnostic bytes and status. Separately

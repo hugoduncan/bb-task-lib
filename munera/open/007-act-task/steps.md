@@ -66,7 +66,7 @@ checks as unverified with the reason; continue independent work.
   `launch/exit-status` call with prefix name, `:inherit true`, exact start
   diagnostic and status 1 versus escaping wait exception and unchanged child
   failure. Check no retries even for an unreachable bound host.
-- [ ] **4.2** Register both arities via `run` and the repository task. Compare
+- [x] **4.2** Register both arities via `run` and the repository task. Compare
   repo and consumer `(act/run)`/`(act/run {})` via `bb act --help` with fake PATH act
   without host. Exercise clone execution, literal spaces/metacharacters,
   explicit/inherited/discovered child hosts, unrelated environment, stdin,

@@ -76,3 +76,12 @@ lookup was previously skipped when PATH was absent. Targeted formatting and
 `git diff --check` passed. Targeted clj-kondo found no errors; the two private
 entry points are awaiting the public adapter in 4.2. No native act or daemon
 verification was attempted in this slice.
+
+### 4.2 — Public entry point and registration
+
+Reviewed the adapter and mock-free unit and subprocess tests. Isolated Git
+configuration and kept child records optional so launch failures surface as
+assertion failures rather than missing-file errors. `bb test`: 82 tests,
+570 assertions, no failures or errors. Targeted cljfmt and clj-kondo checks
+and `git diff --check` passed. The synthetic socket result does not close the
+native empty-host obligation in 5.2.

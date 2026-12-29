@@ -360,3 +360,13 @@
     (let [started (deref request 0 nil)]
       (is (= env (:env started)))
       (is (some #{"--container-architecture=linux/386"} (:cmd started))))))
+
+(deftest bypass-launch-settings-test
+  ;; A bypass can supply an explicit child binding but never selects a runtime.
+  (let [scan (#'act/scan-argv ["--help"])
+        env {"DOCKER_HOST" "inherited"}
+        observations {:checkout-error unexpected :find-tool unexpected}]
+    (is (= {:docker-host "explicit"}
+           (#'act/launch-settings {:docker-host "explicit"} scan env observations)))
+    (is (= {:docker-host nil}
+           (#'act/launch-settings {:runtime :docker} scan env observations)))))

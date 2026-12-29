@@ -1,6 +1,7 @@
 (ns hugoduncan.bb-task-lib.act
   "Run GitHub Actions locally with act."
   (:require [babashka.fs :as fs]
+            [babashka.process :as proc]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [hugoduncan.bb-task-lib.launch :as launch])
@@ -531,3 +532,14 @@
                          (assoc env "DOCKER_HOST" host)
                          env)}
                  program start-process)))))))))
+
+(defn run
+  "Run GitHub Actions locally with act and exit with its status.
+
+   Forward command-line arguments literally. The optional map configures
+   :command (an executable and fixed arguments), :docker-host, :runtime
+   (:auto, :docker or :podman), :platforms, :architecture, :network,
+   :pull? and :mount-daemon-socket?."
+  ([] (run {}))
+  ([opts]
+   (System/exit (run-task *command-line-args* opts (local-observations) proc/process))))

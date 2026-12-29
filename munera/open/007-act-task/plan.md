@@ -72,8 +72,9 @@ launch boundary in `act_test.clj`, including an absolute-path subprocess
 without `PATH`, before adding both `run` arities and the
 [scope registration](scope.md#consumer-boundary) to `bb.edn`. Verify actual
 wiring in `act_invocation_test.clj`: start bb by absolute path, use isolated
-PATH tools, temporary consumers and a synthetic endpoint. For empty PATH use
-copied `src` with relative `:paths`. Record cwd, NUL-separated arguments,
+PATH tools, temporary consumers and a synthetic endpoint. Use copied `src`
+with relative `:paths` for the consumer fixtures so registration does not
+require resolving dependencies through external tools. Record cwd, NUL-separated arguments,
 selected environment and stdin separately from output. Missing records must
 show the subprocess failure, not a fixture read error.
 
