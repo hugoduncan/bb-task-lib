@@ -46,3 +46,12 @@
   full `bb test`: 64 tests, 433 assertions. Both passed. `clj-kondo` found no
   errors and five unused private entry points awaiting 4.1. Real probe tests
   are next in 3.2; no task entry point is exposed yet.
+
+### 3.2 — Bounded probes
+
+`bb test`: 68 tests, 456 assertions, no failures or errors. Controlled
+commands and Unix listeners verified context selection, private command
+output, Git timeout and reaping, and peer closure after a silent ping.
+Targeted formatting and `git diff --check` passed. Targeted clj-kondo had
+no errors; six private helpers remain unused in production until launch
+wiring. Native daemon evidence remains open.

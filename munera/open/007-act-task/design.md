@@ -86,7 +86,11 @@ project mappings in original-label sort order.
    gets exactly R4's two lines; starting/unknown means ordinary unavailability.
 
 Discovery requires Docker API ping using prospective act settings (D9).
-Bound only probes. Close connections, terminate stalled processes and reap privately.
+Use a two-second deadline per command or Unix API probe, not for the act
+child. Inspect commands with closed stdin and private output; reject captures
+larger than 1 MiB per stream. Reap stalled commands. Ping `HEAD /_ping` over
+the selected Unix socket; require complete HTTP 200 headers within 8 KiB and
+close the socket on every outcome.
 Missing discovery prerequisites, errors, nonzero exits, malformed results
 and timeouts disable only the affected path. Exhausted alternatives, missing
 selected executable or checkout refusal: stderr, status 1. Give R4/R5/R9

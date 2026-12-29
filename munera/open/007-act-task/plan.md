@@ -58,9 +58,9 @@ and both Podman paths. Distinguish absent tooling from failed inspection,
 and unavailable runtimes from socket failures. Preserve child settings when
 pinging discovered sockets; a socket file or successful connect alone is not
 an API response. Test real process and Unix socket lifetimes in
-`act_probe_test.clj`. Probe deadlines and the ping implementation are left
-open: verify bounded cleanup independently of the chosen timeout. Do not
-bound the act child.
+`act_probe_test.clj`. Reuse the bounded command runner for Git and context
+inspection, and for Podman machine inspection in 3.3. Verify cleanup with test
+deadlines independent of the production deadline. Do not bound the act child.
 
 ## 4. Register and launch once
 

@@ -1,10 +1,15 @@
 (ns hugoduncan.bb-task-lib.act
   "Run GitHub Actions locally with act."
   (:require [babashka.fs :as fs]
-            [babashka.process :as proc]
+            [clojure.java.io :as io]
             [clojure.string :as str])
-  (:import [java.nio.file NoSuchFileException]
-           [java.nio.file.attribute BasicFileAttributes]))
+  (:import [java.lang ProcessBuilder]
+           [java.net StandardProtocolFamily UnixDomainSocketAddress]
+           [java.nio ByteBuffer]
+           [java.nio.channels Channels SocketChannel]
+           [java.nio.file NoSuchFileException]
+           [java.nio.file.attribute BasicFileAttributes]
+           [java.util.concurrent TimeUnit]))
 
 (def ^:private defaults
   {:command ["act"]
@@ -183,12 +188,57 @@
             (conj "--container-daemon-socket" "-"))
           argv)))
 
+;;; Bounded observations
+
+(def ^:private probe-timeout-ms 2000)
+
+(defn- find-tool [name env]
+  (when-let [path (get env "PATH")]
+    (some-> (fs/which name {:paths (str/split path #":" -1)}) str)))
+
+(defn- reap-probe! [process]
+  (when (.isAlive process)
+    (try
+      (with-open [descendants (.descendants (.toHandle process))]
+        (doseq [child (iterator-seq (.iterator descendants))]
+          (.destroyForcibly child)))
+      (finally
+        (.destroyForcibly process)
+        (.waitFor process)))))
+
+(defn- probe-output [file]
+  (with-open [input (io/input-stream file)]
+    (let [limit (* 1024 1024)
+          bytes (.readNBytes input (inc limit))]
+      (when (<= (alength bytes) limit)
+        (String. bytes "UTF-8")))))
+
+(defn- inspect-command [cmd env]
+  (try
+    ;; Files keep inherited pipes from extending the deadline during stream capture.
+    (fs/with-temp-dir [dir {}]
+      (let [out (fs/file dir "out")
+            err (fs/file dir "err")
+            builder (doto (ProcessBuilder. ^java.util.List cmd)
+                      (.redirectInput (fs/file "/dev/null"))
+                      (.redirectOutput out)
+                      (.redirectError err))]
+        (doto (.environment builder) (.clear) (.putAll env))
+        (let [process (.start builder)]
+          (try
+            (when (.waitFor process probe-timeout-ms TimeUnit/MILLISECONDS)
+              (when-let [stdout (probe-output out)]
+                (when-let [stderr (probe-output err)]
+                  {:exit (.exitValue process) :out stdout :err stderr})))
+            (finally (reap-probe! process))))))
+    (catch java.io.IOException _ nil)))
+
 ;;; Checkout identity
 
 (defn- git-observation [root env & args]
-  @(proc/process (into ["git" "-C" (str root)] args)
-                 {:env (assoc env "LC_ALL" "C" "GIT_OPTIONAL_LOCKS" "0")
-                  :out :string :err :string}))
+  (when-let [git (find-tool "git" env)]
+    (inspect-command (into [git "-C" (str root)] args)
+                     (assoc env "LC_ALL" "C" "GIT_OPTIONAL_LOCKS" "0"))))
 
 (defn- path-kind [path]
   (try
@@ -306,11 +356,49 @@
   (and (string? path) (str/starts-with? path "/")
        (not (re-find #"[\u0000\r\n]" path))))
 
+(defn- unix-endpoint-path [endpoint]
+  (when (and (string? endpoint) (str/starts-with? endpoint "unix://"))
+    (let [path (subs endpoint (count "unix://"))]
+      (when (absolute-unix-path? path) path))))
+
+(def ^:private successful-ping-headers
+  (re-pattern (str "HTTP/1\\.[01] 200 [^\r\n]*\r\n"
+                   "(?:[!#$%&'*+.^_`|~0-9A-Za-z-]+:[^\r\n]*\r\n)*\r\n")))
+
+(defn- ping-response? [input]
+  ;; HEAD /_ping has no body. Require a complete, bounded HTTP header block.
+  (let [headers (StringBuilder.)]
+    (loop []
+      (when (< (.length headers) 8192)
+        (let [byte (.read input)]
+          (when-not (= -1 byte)
+            (.append headers (char byte))
+            (if (and (= 10 byte) (str/ends-with? (str headers) "\r\n\r\n"))
+              (boolean (re-matches successful-ping-headers (str headers)))
+              (recur))))))))
+
+(defn- ping [env]
+  (when-let [path (unix-endpoint-path (get env "DOCKER_HOST"))]
+    (try
+      (with-open [socket (SocketChannel/open StandardProtocolFamily/UNIX)]
+        (let [probe (future
+                      (try
+                        (.connect socket (UnixDomainSocketAddress/of ^String path))
+                        (let [request (ByteBuffer/wrap
+                                       (.getBytes "HEAD /_ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+                                                  "US-ASCII"))]
+                          (while (.hasRemaining request) (.write socket request)))
+                        (ping-response? (Channels/newInputStream socket))
+                        (catch java.io.IOException _ false)))]
+          (try
+            (true? (deref probe probe-timeout-ms false))
+            (finally (future-cancel probe)))))
+      (catch java.io.IOException _ false))))
+
 (defn- context-endpoint [{:keys [exit out]}]
   (when (and (= 0 exit) (string? out))
     (let [endpoint (str/replace out #"\r?\n\z" "")]
-      (when (and (str/starts-with? endpoint "unix://")
-                 (absolute-unix-path? (subs endpoint (count "unix://"))))
+      (when (unix-endpoint-path endpoint)
         endpoint))))
 
 (defn- docker-socket-candidates [env]

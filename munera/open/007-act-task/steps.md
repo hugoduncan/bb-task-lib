@@ -44,7 +44,7 @@ checks as unverified with the reason; continue independent work.
   Docker first, Podman fallback and exhaustion. No probing bindings or
   switching selected endpoints. Check context inspection without inherited
   host, Unix-only candidates and ordered no-tool sockets with invalid bases.
-- [ ] **3.2** Implement bounded discovery commands and API ping. Use controlled
+- [x] **3.2** Implement bounded discovery commands and API ping. Use controlled
   tools and Unix listeners for valid, malformed, failed and stalled probes.
   Verify fallback only where permitted, private streams, termination, reaping
   and peer closure with independent test deadlines and unconditional cleanup.

@@ -3,7 +3,13 @@
             [babashka.process :as proc]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
-            [hugoduncan.bb-task-lib.act :as act]))
+            [hugoduncan.bb-task-lib.act :as act])
+  (:import [java.io BufferedReader InputStreamReader]
+           [java.lang ProcessHandle]
+
+           [java.net StandardProtocolFamily UnixDomainSocketAddress]
+           [java.nio ByteBuffer]
+           [java.nio.channels Channels ServerSocketChannel]))
 
 (def ^:private git-env
   (-> (into {} (remove (fn [[name _]] (str/starts-with? name "GIT_"))) (System/getenv))
@@ -136,3 +142,97 @@
     (is (#'act/unsafe-config-entry? entry) (pr-str entry)))
   (doseq [entry ["core.worktree\n.." "core.bare\nfalse" "remote.origin.url\n../origin"]]
     (is (not (#'act/unsafe-config-entry? entry)) (pr-str entry))))
+
+(defn- executable! [dir name script]
+  (let [path (fs/path dir name)]
+    (spit (fs/file path) (str "#!/bin/sh\n" script))
+    (fs/set-posix-file-permissions path "rwx------")
+    (str path)))
+
+(deftest command-observation-test
+  ;; Preserve exit and private streams, with only the supplied environment.
+  (let [result (#'act/inspect-command
+                ["/bin/sh" "-c" "read unused || printf '%s' \"$MARKER\"; printf private >&2; exit 7"]
+                {"MARKER" "observed"})]
+    (is (= {:exit 7 :out "observed" :err "private"} result)))
+  (is (nil? (#'act/inspect-command ["/nonexistent/act-probe"] {}))))
+
+(deftest stalled-git-observation-test
+  ;; A stalled Git command is uncertain and must be reaped before the check returns.
+  (fs/with-temp-dir [dir {}]
+    (let [root (fs/create-dir (fs/path dir "root"))
+          pid-file (fs/file dir "pids")
+          _ (executable! dir "git" "printf '%s' \"$$\" > \"$PID_FILE\"\nexec /bin/sleep 30\n")
+          env (assoc git-env "PATH" (str dir) "PID_FILE" (str pid-file))
+          check (future (#'act/check-checkout root env))]
+      (try
+        (let [result (deref check 6000 ::timeout)]
+          (is (string? result))
+          (is (str/includes? (str result) "regular clone"))
+          (is (fs/exists? pid-file))
+          (when (fs/exists? pid-file)
+            (let [pid (parse-long (slurp pid-file))]
+              (is (not (.isPresent (ProcessHandle/of pid))) (str "probe PID " pid " survived")))))
+        (finally
+          (future-cancel check)
+          (when (fs/exists? pid-file)
+            (when-let [pid (parse-long (slurp pid-file))]
+              (when-let [handle (.orElse (ProcessHandle/of pid) nil)]
+                (.destroyForcibly handle)))))))))
+
+(defn- listen-for-ping [listener reply]
+  (with-open [peer (.accept listener)]
+    (let [reader (BufferedReader. (InputStreamReader. (Channels/newInputStream peer) "US-ASCII"))
+          request (.readLine reader)]
+      (loop [line (.readLine reader)]
+        (when (seq line) (recur (.readLine reader))))
+      (when reply
+        (let [response (ByteBuffer/wrap (.getBytes reply "US-ASCII"))]
+          (while (.hasRemaining response) (.write peer response)))
+        (.shutdownOutput peer))
+      {:request request :closed? (= -1 (.read reader))})))
+
+(deftest unix-ping-test
+  ;; A live listener counts only if it answers the API request with valid HTTP 200.
+  (doseq [[reply expected] [["HTTP/1.1 200 OK\r\nApi-Version: 1.43\r\n\r\n" true]
+                            ["HTTP/1.1 503 Unavailable\r\n\r\n" false]
+                            ["HTTP/1.1 200 OK\r\nnot-a-header\r\n\r\n" false]
+                            ["HTTP/1.1 200 OK\r\n" false]
+                            [nil false]]]
+    (testing (or reply "silent peer")
+      (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
+        (let [path (str (fs/path dir "socket"))]
+          (with-open [listener (ServerSocketChannel/open StandardProtocolFamily/UNIX)]
+            (.bind listener (UnixDomainSocketAddress/of path))
+            (let [peer (future (listen-for-ping listener reply))
+                  ping (future (#'act/ping {"DOCKER_HOST" (str "unix://" path)}))]
+              (try
+                (is (= expected (deref ping 6000 ::timeout)))
+                (is (= {:request "HEAD /_ping HTTP/1.1" :closed? true}
+                       (deref peer 3000 ::timeout)))
+                (finally
+                  (future-cancel ping)
+                  (future-cancel peer))))))))))
+
+(deftest docker-context-probe-test
+  ;; Docker tooling owns its candidate: broken output never switches Docker sockets.
+  (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
+    (let [path (str (fs/path dir "socket"))
+          endpoint (str "unix://" path)
+          observations {:find-tool #'act/find-tool :inspect #'act/inspect-command :ping #'act/ping}
+          env {"PATH" (str dir) "DOCKER_HOST" "inherited" "ENDPOINT" endpoint}]
+      (executable! dir "docker" (str "[ -z \"${DOCKER_HOST+x}\" ] && "
+                                     "[ \"$*\" = 'context inspect --format {{.Endpoints.docker.Host}}' ] || exit 9\n"
+                                     "printf '%s\\n' \"$ENDPOINT\"\n"))
+      (with-open [listener (ServerSocketChannel/open StandardProtocolFamily/UNIX)]
+        (.bind listener (UnixDomainSocketAddress/of path))
+        (let [peer (future (listen-for-ping listener "HTTP/1.1 200 OK\r\n\r\n"))]
+          (try
+            (is (= {:docker-host endpoint} (#'act/discover-docker env observations)))
+            (is (= {:request "HEAD /_ping HTTP/1.1" :closed? true}
+                   (deref peer 3000 ::timeout)))
+            (finally (future-cancel peer)))))
+      (doseq [candidate ["unix://relative" "tcp://localhost:2375" (str endpoint "\nnoise") endpoint]]
+        (is (string? (:error (#'act/discover-docker (assoc env "ENDPOINT" candidate) observations)))))
+      (executable! dir "docker" "printf 'private error' >&2\nexit 7\n")
+      (is (string? (:error (#'act/discover-docker env observations)))))))
