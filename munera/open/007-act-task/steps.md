@@ -105,7 +105,7 @@ checks as unverified with the reason; continue independent work.
   host and in runners. Record `bb act -l`, `bb act push`, `bb act pull_request`,
   `bb act -j verify`, `bb act -W .github/workflows/api-docs.yml` and verify
   both quality checks and API reference workflows actually ran and passed.
-- [ ] **6.2** EVIDENCE_OBLIGATION (implementation.md:3, R10): update and
+- [x] **6.2** EVIDENCE_OBLIGATION (implementation.md:3, R10): update and
   verify library `README.md` prerequisites, registration, examples, runtime
   selection, overrides, worktree limitations, remedies and design guidance
   for D8–D11. Check examples against the task. Add and verify the `bb act`
@@ -113,4 +113,4 @@ checks as unverified with the reason; continue independent work.
   Cite all three locations.
 
   - [x] Library README guidance and registration smoke check.
-  - [ ] Project Tooling Setup README and act skill recommendation and verification.
+  - [x] Project Tooling Setup README and act skill recommendation and verification.

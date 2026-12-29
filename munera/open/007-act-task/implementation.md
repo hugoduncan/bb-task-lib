@@ -209,3 +209,25 @@ failures or errors. Targeted cljfmt and clj-kondo passed.
 The Linux Docker matrix (5.3) remains unverified; `limactl list` still
 shows only the stopped non-Docker VM and the host has no Docker CLI.
 Aitiograph adoption and external guidance remain open.
+
+### 6.2 — Project Tooling Setup guidance
+
+COMMIT: bf32a20 Recommend bb act where the project provides it
+
+In Project Tooling Setup, updated `README.md` § Code Projects and
+`skills/act/SKILL.md` § act to prefer `bb act` where registered and retain
+native `act` as the fallback. Reviewed both documents against the
+[library README](../../../README.md#local-github-actions) and D8–D11.
+`lychee --offline --include-fragments README.md skills/act/SKILL.md` and
+`git diff --check` passed, as did the consumer repository's commit hooks.
+With native act 0.2.99, a disposable registered consumer and the push
+matrix fixture installed as `.github/workflows/ci.yml`, the documented
+`bb act push -l` command exited 0 and listed `prerequisite` and `verify`
+as expected, even with `DOCKER_HOST=unix:///nonexistent-act.sock`, fresh
+HOME and XDG configuration, and closed stdin. The workflow execution
+example uses the same form exercised in § 5.3, with an explicit `push`
+event and a `ci.yml` workflow path. No production behavior changed or new
+unit case was needed for these documentation changes. `bb test`: 87 tests,
+647 assertions, no failures or errors.
+
+- EVIDENCE_OBLIGATION MET: Verify the library README guidance and the bb act recommendations in the Project Tooling Setup README and act skill. Evidence: implementation.md § 6.2 — Library documentation and Project Tooling Setup guidance.
