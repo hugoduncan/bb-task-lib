@@ -30,6 +30,8 @@ Build the literal vector from these facts, validated settings and optional
 host architecture. Compare whole vectors: a consumed flag can otherwise
 both suppress a default and bypass execution checks. For label collisions
 use simple code-point lowercase, not locale-sensitive whole-string folding.
+Keep the builder pure: pass in the host architecture from orchestration only
+when an unsuppressed `:native` setting needs it.
 
 ## 2. Protect the source before execution
 

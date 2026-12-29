@@ -49,7 +49,8 @@ Matching scalars (even `-p=false`) suppress task flags. Only `label=image`
 with exactly one `=` participates in mapping precedence. Still emit entries
 like `--platform=runner=image=extra` without validating images. Compare labels
 by Go `strings.ToLower` without rewriting. CLI `-P`/`--platform` occurrences
-suppress matches; lexicographically greatest original project label wins ties.
+suppress matches; lexicographically greatest original project label wins ties. Emit surviving
+project mappings in original-label sort order.
 
 ## Preconditions (R2–R5/R8; D3/D4/D7)
 

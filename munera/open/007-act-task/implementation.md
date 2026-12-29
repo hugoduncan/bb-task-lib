@@ -18,3 +18,8 @@
 
 - Checked flag arities against act v0.2.99 and short attachment boundaries against pflag. Reviewed code and mock-free tests; added a regression assertion distinguishing short and long empty attachments.
 - Focused `bb test --nses hugoduncan.bb-task-lib.act-test`: 6 tests, 76 assertions; `bb test`: 51 tests, 334 assertions. Both passed. `cljfmt check` passed; `clj-kondo --lint` reported no errors and two unused-private-var warnings. Recheck as the request builder and orchestrator gain production callers (1.3 and 4.1). Subprocess acceptance remains in 4.1–4.3.
+
+## Step 1.3 — Literal command construction
+
+- Reviewed the builder and mock-free tests; simplified platform selection to normalize each project mapping once. Exact command vectors exercise the validator, scanner and builder together. Subprocess acceptance still requires task wiring in 4.1–4.3.
+- Focused `bb test --nses hugoduncan.bb-task-lib.act-test`: 10 tests, 98 assertions. Full `bb test`: 55 tests, 356 assertions. Both passed. `cljfmt check` and `git diff --check` passed. `clj-kondo --lint` found no errors and three unused-private-var warnings for the entry points awaiting 4.1.

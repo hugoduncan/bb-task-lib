@@ -89,3 +89,76 @@
          (#'act/scan-argv ["-W" "--pull" "-W=" "--workflows=" "-qPrunner=first" "-P=runner=second"
                            "--platform" "runner=third" "--network=" "-p=false"
                            "--" "--pull" "-l"]))))
+
+(defn- command-for [opts argv host-arch]
+  (#'act/command-argv (:settings (#'act/validate-invocation argv opts))
+                      (#'act/scan-argv argv) argv host-arch))
+
+(deftest command-preserves-invocation-test
+  ;; Only the task's own flags are added; act still chooses the implicit event.
+  (doseq [argv [[] ["-j" "verify"] ["-W" ".github/workflows/ci.yml"]
+                ["push"] ["pull_request" "-l"]
+                ["schedule" "-W" "space ; workflow.yml" "" "" "--no-skip-checkout"]]]
+    (is (= (into ["/path with spaces/act" "--" ""
+                  "--platform=ubuntu-latest=ghcr.io/catthehacker/ubuntu:act-24.04"
+                  "--container-architecture=linux/arm64" "--network=bridge"
+                  "--pull=false" "--container-daemon-socket" "-"]
+                 argv)
+           (command-for {:command ["/path with spaces/act" "--" ""]} argv "arm64"))
+        (pr-str argv))))
+
+(deftest command-runner-settings-test
+  ;; Host aliases select the native runner only when the project delegates architecture.
+  (doseq [[host flags] [["arm64" ["--container-architecture=linux/arm64"]]
+                        ["aarch64" ["--container-architecture=linux/arm64"]]
+                        ["amd64" ["--container-architecture=linux/amd64"]]
+                        ["x86_64" ["--container-architecture=linux/amd64"]]
+                        ["unknown" []]]]
+    (is (= (into ["act"] (concat flags ["--network=bridge" "--pull=false"
+                                        "--container-daemon-socket" "-"]))
+           (command-for {:platforms {}} [] host))
+        host))
+  (doseq [arch ["linux/amd64" "unfamiliar/architecture" "--trust-project-actrc"]]
+    (is (= ["act" (str "--container-architecture=" arch)
+            "--network=--trust-project-actrc" "--pull=true"]
+           (command-for {:platforms {} :architecture arch :network "--trust-project-actrc"
+                         :pull? true :mount-daemon-socket? true}
+                        [] "arm64"))
+        arch)))
+
+(deftest command-scalar-overrides-test
+  ;; Only parsed CLI flags suppress settings; consumed and post-delimiter tokens do not.
+  (doseq [argv [["--container-architecture" "linux/arm64" "--network" "host"
+                 "--pull" "--container-daemon-socket" "/tmp/docker.sock"]
+                ["--container-architecture=linux/arm64" "--network=host"
+                 "--pull=false" "--container-daemon-socket=/tmp/docker.sock"]
+                ["--container-architecture=linux/arm64" "--network=host"
+                 "-p=false" "--container-daemon-socket=-"]]]
+    (is (= (into ["act"] argv)
+           (command-for {:platforms {} :architecture "linux/amd64" :network "custom"}
+                        argv "arm64"))
+        (pr-str argv)))
+  (doseq [argv [["-W" "--pull"] ["--" "--pull" "--network=host"]]]
+    (is (= (into ["act" "--network=bridge" "--pull=false" "--container-daemon-socket" "-"]
+                 argv)
+           (command-for {:platforms {}} argv nil))
+        (pr-str argv))))
+
+(deftest command-platform-overrides-test
+  ;; Preserve malformed multi-equals mappings without letting them win precedence.
+  (let [opts {:platforms {"Runner" "old" "runner" "new" "İ" "project"
+                          "Linux" "project" "Extra" "image=tag"
+                          "other" "untouched" "Other" "loses"}
+              :mount-daemon-socket? true}
+        argv ["-P" "linux=first" "--platform=LINUX=second" "-Pi=chosen"
+              "-P" "RUNNER=image=extra" "--platform=Extra=cli"]]
+    (is (= (into ["act" "--platform=Extra=image=tag" "--platform=other=untouched"
+                  "--platform=runner=new" "--network=bridge" "--pull=false"]
+                 argv)
+           (command-for opts argv nil))))
+  (testing "an empty map leaves platform choice entirely to act"
+    (doseq [argv [[] ["-P" "custom=image"]]]
+      (is (= (into ["act" "--network=bridge" "--pull=false" "--container-daemon-socket" "-"]
+                   argv)
+             (command-for {:platforms {}} argv nil))
+          (pr-str argv)))))

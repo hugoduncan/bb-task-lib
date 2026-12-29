@@ -20,7 +20,7 @@ checks as unverified with the reason; continue independent work.
   `pull_request -l`, `push -qh`, `-h=F`, bad booleans even across repeats,
   lone `-W` and `--network`. Contrast execution for `-W -l`, `-l --list=false`
   and `-- -l --pull`. Cover short suffixes, unknowns and consumed `-W --pull`.
-- [ ] **1.3** Assert exact prefix, task flags and unchanged argv for implicit
+- [x] **1.3** Assert exact prefix, task flags and unchanged argv for implicit
   push (empty, `-j verify`, `-W .github/workflows/ci.yml`), explicit events, duplicates and empty arguments.
   Check design defaults, all host aliases and unknown, explicit emulation and
   unfamiliar strings, pull/mount switches, network and safe `=` attachment.
@@ -58,7 +58,8 @@ checks as unverified with the reason; continue independent work.
 - [ ] **4.1** Wire `run-task`. Assert status 2, corrective stderr and zero
   observations or launches on invalid input. Verify the prefix-only executable
   check and the 1.2 cases through a fake starter. Verify bypass
-  without Git/runtime probes (explicit host passed), refusal before daemon
+  without Git/runtime probes (explicit host passed), and observe host architecture
+  only for unsuppressed `:native`. Verify refusal before daemon
   work, actionable status 1 setup errors and no launch on refusal. Verify one
   `launch/exit-status` call with prefix name, `:inherit true`, exact start
   diagnostic and status 1 versus escaping wait exception and unchanged child

@@ -133,3 +133,48 @@
             {:flags flags :execution? false})
 
           :else (recur tail suffix flags invalid?))))))
+
+(defn- mapping-label [mapping]
+  (let [[label image extra] (str/split mapping #"=" 3)]
+    (when (and (some? image) (nil? extra))
+      ;; Go lowers individual code points without locale rules or expansions.
+      (let [lower (StringBuilder.)]
+        (doseq [cp (.. ^String label codePoints toArray)]
+          (.appendCodePoint lower (Character/toLowerCase (int cp))))
+        (str lower)))))
+
+(defn- platform-args [platforms cli-mappings]
+  (let [cli-labels (into #{} (keep mapping-label) cli-mappings)
+        mappings (mapv (fn [[label image]]
+                         (let [mapping (str label "=" image)]
+                           [(mapping-label mapping) mapping]))
+                       (sort-by key platforms))
+        ;; Overwrite in original label order so the greatest spelling wins.
+        winners (into {} mappings)]
+    (into [] (keep (fn [[label mapping]]
+                     (when (or (nil? label)
+                               (and (not (contains? cli-labels label))
+                                    (= mapping (get winners label))))
+                       (str "--platform=" mapping))))
+          mappings)))
+
+(def ^:private native-architectures
+  {"aarch64" "linux/arm64" "arm64" "linux/arm64"
+   "amd64" "linux/amd64" "x86_64" "linux/amd64"})
+
+(defn- command-argv
+  "Build the literal child command from validated settings and scanned user argv.
+   Host architecture is only needed for an unsuppressed :native setting."
+  [{:keys [command platforms architecture network pull? mount-daemon-socket?]}
+   {:keys [flags]} argv host-arch]
+  (let [runner-arch (when-not (contains? flags "container-architecture")
+                      (if (= :native architecture)
+                        (get native-architectures host-arch)
+                        architecture))]
+    (into (cond-> (into command (platform-args platforms (get flags "platform")))
+            runner-arch (conj (str "--container-architecture=" runner-arch))
+            (not (contains? flags "network")) (conj (str "--network=" network))
+            (not (contains? flags "pull")) (conj (str "--pull=" pull?))
+            (and (not mount-daemon-socket?) (not (contains? flags "container-daemon-socket")))
+            (conj "--container-daemon-socket" "-"))
+          argv)))
