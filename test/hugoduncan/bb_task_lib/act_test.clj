@@ -41,15 +41,19 @@
                     message))))
 
 (defn- diagnostic? [message subject guidance rejected]
-  ;; A keyword may end at sentence punctuation, but not inside :docker-host.
-  (let [tokens (re-seq #"(?<!\S):[^\s,;]+?(?=[,;]|\.?(?:$|\s))" message)
-        expected (filter keyword? (cons subject guidance))
-        prose (reduce #(str/replace %1 (str %2) " ") message expected)]
-    (and (= (set (map str expected)) (set tokens))
+  (let [keyword-token #"(?<![\w:/-]):[\w?/-]+(?=$|[\s,;:!()\[\]'\"`]|\.(?!\w))"
+        [setting & choices] (re-seq keyword-token message)
+        prose (str/replace message keyword-token " ")
+        ;; A pair of permitted choices isn't a disclosure of a rejected string.
+        prose-without-choices (if (#{:pull? :mount-daemon-socket?} subject)
+                                (str/replace prose #"(?i)\btrue\s+(?:or|and)\s+false\b" " ")
+                                prose)]
+    (and (= (when (keyword? subject) (str subject)) setting)
+         (= (into #{} (comp (filter keyword?) (map str)) guidance) (set choices))
          (every? #(re-find % message) (remove keyword? (cons subject guidance)))
          (not (str/includes? message (pr-str rejected)))
          (or (not (string? rejected)) (empty? rejected)
-             (not (str/includes? prose rejected))))))
+             (not (str/includes? prose-without-choices rejected))))))
 
 (defn- assert-invalid [{:keys [status error]} setting guidance rejected]
   (is (= 2 status))
@@ -78,10 +82,12 @@
     (testing (pr-str opts)
       (assert-invalid (#'act/validate-invocation [] opts) #"(?i)options" [#"(?i)\bmap\b"] opts)))
   (doseq [[setting invalid-values guidance]
-          [[:command [[] '("act") [123]] [#"(?i)non[- ]?empty|at least one" #"vector" #"string"]]
+          [[:command [[] '("act") [123] ["act" 123]] [#"(?i)non[- ]?empty|at least one" #"vector" #"string"]]
            [:runtime [:private-runtime "docker"] runtime-values]
            [:docker-host ["" " \t" 123] nonblank-string]
-           [:platforms [[] {123 "image"} {"label" :private-image}]
+           [:platforms [[] {123 "image"} {"label" :private-image}
+                        (array-map "valid" "image" 123 "image")
+                        (array-map "valid" "image" "label" :private-image)]
             [#"(?i)map" #"(?i)string.*string|string (?:keys and values|keys and vals)"]]
            [:architecture ["" " \t" :amd64 :linux/amd64 123] (conj nonblank-string :native)]
            [:network [:private-network] [#"(?i)string"]]
@@ -120,12 +126,14 @@
                 ["pull_request" "-l"] ["push" "-qh"] ["-n"] ["-g"]
                 ["--help=bad"] ["--help=bad" "--help=false"] ["--strict=TrUe"]
                 ["--pull=bad" "--pull=false"] ["-W" "--" "-l"] ["--help" "--list=false"]
+                ["--list=1"] ["--list=false" "--list=True"]
                 ["--list="] ["-W"] ["--network"] ["--unknown" "-l"] ["-Xl"]]]
     (is (false? (:execution? (#'act/scan-argv argv))) (pr-str argv))))
 
 (deftest execution-arguments-test
   ;; Operands and tokens beyond the separator cannot bypass prerequisites.
   (doseq [argv [[] ["-h=F"] ["-W" "-l"] ["-W-l"] ["--workflows=-l"]
+                ["--list=1" "--list=false"] ["--list=True" "--list=false"]
                 ["-l" "--list=false"] ["--" "-l" "--pull"]
                 ["-qW" "-l"] ["-W" "--pull"] ["--unknown=-l"] ["-"]]]
     (is (true? (:execution? (#'act/scan-argv argv))) (pr-str argv))))
@@ -134,7 +142,7 @@
   ;; D12: act owns numeric conversion; a separate operation still bypasses setup.
   (doseq [argv [["--concurrent-jobs=bad"] ["--cache-server-port=65536"]
                 ["--concurrent-jobs" "bad"] ["--cache-server-port" "65536"]
-                ["--concurrent-jobs" "-l"]]]
+                ["--concurrent-jobs" "-l"] ["--cache-server-port" "-l"]]]
     (testing (pr-str argv)
       (is (true? (:execution? (#'act/scan-argv argv))))
       (is (false? (:execution? (#'act/scan-argv (conj argv "--list"))))))))
@@ -202,14 +210,15 @@
            ["--container-daemon-socket=/tmp/docker.sock"
             ["act" "--container-architecture=linux/arm64" "--network=bridge" "--pull=false"]]]]
     (is (= (conj expected flag) (command-for {:platforms {}} [flag] "arm64")) flag))
-  (doseq [argv [["--container-architecture" "linux/arm64" "--network" "host"
-                 "--pull" "--container-daemon-socket" "/tmp/docker.sock"]
-                ["--container-architecture=linux/arm64" "--network=host"
-                 "--pull=false" "--container-daemon-socket=/tmp/docker.sock"]
-                ["--container-architecture=linux/arm64" "--network=host"
-                 "-p=false" "--container-daemon-socket=-"]]]
+  (doseq [[pull? argv]
+          [[false ["--container-architecture" "linux/arm64" "--network" "host"
+                   "--pull" "--container-daemon-socket" "/tmp/docker.sock"]]
+           [true ["--container-architecture=linux/arm64" "--network=host"
+                  "--pull=false" "--container-daemon-socket=/tmp/docker.sock"]]
+           [true ["--container-architecture=linux/arm64" "--network=host"
+                  "-p=false" "--container-daemon-socket=-"]]]]
     (is (= (into ["act"] argv)
-           (command-for {:platforms {} :architecture "linux/amd64" :network "custom"}
+           (command-for {:platforms {} :architecture "linux/amd64" :network "custom" :pull? pull?}
                         argv "arm64"))
         (pr-str argv)))
   (doseq [argv [["-W" "--pull"] ["--" "--pull" "--network=host"]]]
@@ -221,11 +230,13 @@
 (deftest command-platform-overrides-test
   ;; Preserve malformed multi-equals mappings without letting them win precedence.
   (let [opts {:platforms {"Runner" "old" "runner" "new" "İ" "project"
+                          "Short" "project" "Long" "project"
                           "Linux" "project" "Extra" "image=tag"
                           "Zulu" "kept" "alpha" "kept"
                           "other" "untouched" "Other" "loses"}
               :mount-daemon-socket? true}
         argv ["-P" "linux=first" "--platform=LINUX=second" "-Pi=chosen"
+              "-P" "short=cli" "--platform=long=cli"
               "-P" "RUNNER=image=extra" "--platform=Extra=cli"]]
     (is (= (into ["act" "--platform=Extra=image=tag" "--platform=Zulu=kept"
                   "--platform=alpha=kept" "--platform=other=untouched"
@@ -241,13 +252,13 @@
 
 (defn- runtime-fixture
   "Run selection with synthetic context output, reachable sockets and Podman result."
-  [settings env {:keys [context reachable podman]}]
+  [settings env {:keys [context reachable podman] :as fixture}]
   (let [observed (atom [])
         result (#'act/select-runtime
                 settings env
                 {:find-tool (fn [name probe-env]
                               (swap! observed conj [:find name probe-env])
-                              (when context "/fixture/docker"))
+                              (when (contains? fixture :context) "/fixture/docker"))
                  :inspect (fn [cmd probe-env]
                             (swap! observed conj [:inspect cmd probe-env])
                             context)
@@ -272,9 +283,11 @@
              (runtime-fixture {:runtime :auto} {"DOCKER_HOST" inherited} {}))))))
 
 (defn- docker-remedy? [error]
-  (and (re-find #"(?i)Docker" error)
-       (re-find #"(?i)start Docker|check .*socket access|configure (?:a Unix Docker context|:docker-host)"
-                (first (str/split-lines error)))))
+  (let [docker (str/join "\n" (remove #(re-find #"(?i)\bPodman\b" %) (str/split-lines error)))]
+    (and (re-find #"(?i)(?<![:\w-])Docker(?: daemon)? (?:is )?(?:unavailable|not available|not running|unreachable)\b"
+                  docker)
+         (re-find #"(?i)start Docker|check [^.\n]*socket access|configure (?:a Unix Docker context|:docker-host)"
+                  docker))))
 
 (deftest runtime-discovery-precedence-test
   ;; Forced runtimes are isolated; auto considers Podman only after Docker fails.
@@ -297,7 +310,7 @@
       (let [[result actual] (runtime-fixture {:runtime :auto} {} {})]
         (is (= observed actual))
         (is (docker-remedy? (:error result)))
-        (is (re-find #"\nPodman unavailable" (:error result)))))))
+        (is (re-find #"(?i)\bPodman (?:is )?unavailable" (:error result)))))))
 
 (deftest docker-context-test
   ;; Installed tooling supplies the sole Docker candidate, independently of inherited host.
@@ -322,6 +335,7 @@
                                 {:context {:exit 0 :out (str rootless "\n")}
                                  :reachable #{rootless}})))))
     (doseq [[inspection expected] [[context (conj observations ping)]
+                                   [nil observations]
                                    [(assoc context :exit 1) observations]
                                    [{:exit 0 :out "tcp://localhost:2375\n"} observations]
                                    [{:exit 0 :out "unix://relative\n"} observations]
@@ -342,11 +356,14 @@
                                          [env #{xdg home} [system xdg]]
                                          [env #{home} [system xdg home]]
                                          [{"XDG_RUNTIME_DIR" "relative" "HOME" ""}
-                                          #{system} [system]]]]
-      (is (= [{:docker-host (peek candidates)}
-              (into [[:find "docker" base]]
-                    (map #(vector :ping (assoc base "DOCKER_HOST" %))) candidates)]
-             (runtime-fixture {:runtime :docker} base {:reachable reachable}))))))
+                                          #{} [system]]]]
+      (let [[result trace] (runtime-fixture {:runtime :docker} base {:reachable reachable})]
+        (if (seq reachable)
+          (is (= {:docker-host (peek candidates)} result))
+          (is (docker-remedy? (:error result))))
+        (is (= (into [[:find "docker" base]]
+                     (map #(vector :ping (assoc base "DOCKER_HOST" %))) candidates)
+               trace))))))
 
 (deftest podman-observations-test
   ;; Production selection must use the current observations, even after a Docker failure.
@@ -447,17 +464,27 @@
 
 (deftest task-setup-failure-test
   ;; Missing commands and unsafe checkouts fail before discovery, without a launch.
-  (let [result (task-result ["-l"] {:command ["runner-xyz"]}
-                            (assoc (launch-fixture {}) :find-tool (constantly nil)) unexpected)]
-    (is (= {:status 1 :out ""} (dissoc result :err)))
-    (assert-advice (:err result) #"Executable not found: runner-xyz\b"
-                   [#"(?i)not found|cannot find|unavailable|missing executable"
-                    #"(?i)install|(?:correct|configure|set|check)\s+:command"]))
-  (doseq [argv [["-W" "-l"] ["-l" "--list=false"] ["--" "-l" "--pull"] ["-h=F"]
-                ["--concurrent-jobs=bad"] ["--cache-server-port=65536"]]]
+  (doseq [argv [["-l"] ["push"]]]
+    (testing (pr-str argv)
+      (let [{:keys [lookups] :as obs} (launch-fixture {})
+            missing (fn [name _] (swap! lookups conj name) nil)
+            result (task-result argv {:command ["runner-xyz"]}
+                                (assoc obs :find-tool missing) unexpected)]
+        (is (= ["runner-xyz"] @lookups))
+        (is (= {:status 1 :out ""} (dissoc result :err)))
+        (let [diagnosis (some #(when (re-find #"(?i)not found|cannot find|unavailable|missing executable" %)
+                                 %)
+                              (str/split (:err result) #"[.;]\s+|\r?\n"))]
+          (is (re-find #"(?<![\w./-])runner-xyz(?![\w/-]|\.\S)" (or diagnosis ""))))
+        (assert-advice (:err result) #"(?i)not found|cannot find|unavailable|missing executable"
+                       [#"(?i)\binstall\b|(?:correct|configure|set|check)\s+:command\b"]))))
+  (doseq [[argv opts] [[["-W" "-l"] {}] [["-l" "--list=false"] {}]
+                       [["--" "-l" "--pull"] {}] [["-h=F"] {}]
+                       [["--concurrent-jobs=bad"] {}] [["--cache-server-port=65536"] {}]
+                       [["push"] {:docker-host "unix:///explicit.sock"}]]]
     (let [obs (assoc (launch-fixture {}) :checkout-error (constantly "Use a regular clone."))]
       (is (= {:status 1 :out "" :err "Use a regular clone.\n"}
-             (task-result argv {:command ["wrapper"]} obs unexpected)) argv)
+             (task-result argv (assoc opts :command ["wrapper"]) obs unexpected)) argv)
       (is (= ["wrapper"] @(:lookups obs)) argv)))
   (let [obs (assoc (#'act/local-observations)
                    :environment (constantly {}) :os-name (constantly "Linux")

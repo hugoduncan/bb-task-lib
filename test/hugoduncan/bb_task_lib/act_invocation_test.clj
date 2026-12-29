@@ -109,8 +109,14 @@
        (re-find #"(?i)\badd git to path\b" error)))
 
 (defn- missing-command? [program error]
-  (and (= (str "Executable not found: " program) (first (str/split error #"[.\n;]")))
-       (re-find #"(?i)install act|correct :command" error)))
+  ;; The remedy may mention act even if a different executable is missing.
+  (let [identity-pattern (re-pattern (str "(?<![\\w./-])" (java.util.regex.Pattern/quote program)
+                                          "(?![\\w/-]|\\.\\S)"))
+        clauses (str/split error #"[.;]\s+|\r?\n")]
+    (and (some #(and (re-find identity-pattern %)
+                     (re-find #"(?i)not found|cannot find|unavailable|missing executable" %))
+               clauses)
+         (re-find #"(?i)\binstall\b|(?:correct|configure|set|check)\s+:command\b" error))))
 
 (deftest diagnostic-negative-controls-test
   ;; Advice alone must not identify the missing executable.

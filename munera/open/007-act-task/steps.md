@@ -240,3 +240,101 @@ checks as unverified with the reason; continue independent work.
 - [x] Mechanical `task-test-review-18` — Keep Java imports contiguous.
 - [x] Mechanical `test-shaper-U5-06` — Align ProcessHandle and java.net imports.
 - [x] Mechanical `review-task-docs-11` — Align the workflow example comment.
+
+## 11. Assessment at d8c7fbf — substantive corrections
+
+- [x] Blocking `review-task-implementation-U4-01` — Refuse custom-basename promisor packs before discovery; verify real archive pack, index and marker.
+- [x] Material `review-task-implementation-U4-02` — Strip Git tracing only for observations; verify snapshots, mismatches and child environment.
+- [x] Material `review-task-implementation-U5-01` — Reject invalid and conflicting HTTP content lengths before binding.
+- [x] Material `task-test-review-U4-01` — Contrast matching effective paths with failed isolated checkout discovery.
+- [x] Advisory `test-shaper-U4-01` — Prove the isolated comparison independently necessary.
+- [x] Advisory `review-task-implementation-U1-01` — Accept punctuation around complete setting keywords.
+- [x] Advisory `test-shaper-U1-01` — Distinguish setting subjects from allowed values.
+- [x] Advisory `task-test-review-U1-01` — Allow boolean choices without permitting input disclosure.
+- [x] Advisory `test-shaper-U1-02` — Discriminate boolean guidance from quoted, raw and numeric echoes.
+- [x] Advisory `test-shaper-U1-03` — Reject later non-string command and platform entries.
+- [x] Advisory `code-shaper-U1-01` — Keep nested NUL traversal with validation.
+- [x] Advisory `U1-CS-01` — Supply collection string extractors and retain a scalar default.
+- [x] Advisory `task-test-review-U2-01` — Distinguish accepted 1 from malformed boolean conversion.
+- [x] Advisory `test-shaper-U2-01` — Contrast True and false in both repeat orders.
+- [x] Advisory `task-test-review-U2-02` — Prove cache port consumes -l.
+- [x] Advisory `test-shaper-U2-02` — Contrast an appended independent --list.
+- [x] Advisory `code-shaper-U2-02` — Separate boolean arity and enforce the bypass subset.
+- [x] Advisory `review-task-implementation-U3-01` — Suppress enabled project pulling with --pull=false.
+- [x] Advisory `test-shaper-U3-02` — Check both false spellings against true.
+- [x] Advisory `task-test-review-U3-01` — Give attached --platform an independent match.
+- [x] Advisory `test-shaper-U3-01` — Give separate -P an independent match.
+- [x] Advisory `code-shaper-U3-02` — Extract simple code-point lowercase from mapping eligibility.
+- [x] Advisory `task-test-review-U4-02` — Refuse alternate objects despite matching paths.
+- [x] Advisory `test-shaper-U4-02` — Exercise canonical http-alternates unconditionally.
+- [x] Advisory `code-shaper-U4-06` — Handle absent path/config observations without exceptions.
+- [x] Advisory `code-shaper-U4-07` — Isolate the single non-following walk before canonical lookups.
+- [x] Advisory `task-test-review-U5-01` — Supply readable input to the enclosing process.
+- [x] Advisory `task-test-review-U5-02` — Capture both full streams in one command.
+- [x] Advisory `test-shaper-U5-01` — Distinguish independent budgets from a shared limit.
+- [x] Advisory `review-task-implementation-U5-02` — Check only the overflow retention ceiling.
+- [x] Advisory `task-test-review-U5-03` — Permit detection without storing the extra byte.
+- [x] Advisory `task-test-review-U5-04` — Observe real automatic fallback with controlled tooling and two Unix listeners.
+- [x] Advisory `code-shaper-U5-06` — Check the terminator locally and convert the completed block once.
+- [x] Advisory `review-task-implementation-U6-01` — Exhaust Docker with invalid socket bases.
+- [x] Advisory `task-test-review-U6-01` — Verify only the system socket is tried.
+- [x] Advisory `test-shaper-U6-01` — Remove early success masking invalid bases.
+- [x] Advisory `code-shaper-U6-05` — Check the complete invalid-base trace and advice.
+- [x] Advisory `task-test-review-U6-02` — Separate available Docker tooling from nil inspection.
+- [x] Advisory `test-shaper-U6-03` — Verify no ping after unavailable inspection.
+- [x] Advisory `review-task-implementation-U6-02` — Allow reordered, multiline Docker guidance.
+- [x] Advisory `test-shaper-U6-02` — Reject Podman-only guidance mentioning :docker-host.
+- [x] Advisory `review-task-implementation-U7-01` — Check Podman tooling and machine guidance by meaning.
+- [x] Advisory `task-test-review-U7-02` — Require an actionable indeterminate-state remedy.
+- [x] Advisory `test-shaper-U7-01` — Reject stopped advice for unconfirmed states.
+- [x] Advisory `code-shaper-U7-02` — Ignore plausible state or path from unsuccessful inspection.
+- [x] Advisory `test-shaper-U8-01` — Record missing lookup on push and bypass before prerequisites.
+- [x] Advisory `task-test-review-U8-01` — Refuse checkout even with a bound host.
+- [x] Advisory `review-task-implementation-U8-01` — Accept equivalent missing-program diagnoses.
+- [x] Advisory `review-task-implementation-U9-01` — Preserve actionable missing executable guidance in dispatch.
+- [x] Advisory `task-test-review-U8-02` — Check named executable, absence and remedy independently.
+- [x] Advisory `task-test-review-U9-02` — Keep dotted paths intact in the missing-program diagnosis.
+- [x] Advisory `test-shaper-U8-02` — Reject incomplete or wrong runner identities.
+- [x] Advisory `test-shaper-U9-01` — Do not identify the missing executable from the remedy.
+- [x] Advisory `code-shaper-U8-02` — Extract pure request assembly while retaining lazy observation and single launch.
+- [x] Advisory `review-task-docs-12` / `U1-review-task-docs-01` — Explain recognised keywords, ignored keys and omission versus nil.
+- [x] Advisory `review-task-docs-13` / `U1-review-task-docs-02` / `U9-01` — Explain collection shapes and path or PATH lookup.
+- [x] Advisory `review-task-docs-14` / `U3-01` — Explain eligible mappings, simple lowercase, ties and literal emission.
+- [x] Advisory `review-task-docs-15` / `U3-02` / `U11-02` (initial) — Distinguish removing suppression from choosing a mount.
+- [x] Advisory `review-task-docs-16` / `U4-review-task-docs-01` / `U4-review-task-docs-02` — Explain inherited Git selections and filesystem links versus symbolic HEAD.
+- [x] Advisory `review-task-implementation-U11-01` / `review-task-docs-17` / `U5-01` / `U11-01` (both examinations) — Qualify deadlines and explain stream and complete-header limits.
+- [x] Advisory `review-task-docs-18` / `U6-01` — Explain context exclusivity and no-CLI Docker order.
+- [x] Advisory `review-task-docs-19` / `U7-01` — Explain Podman platform limits and explicit bindings.
+- [x] Advisory `review-task-docs-20` / `U8-DOC-01` — Distinguish enabled flags from consumed, disabled and post-delimiter tokens.
+- [x] Advisory `review-task-docs-21` / `U11-02` (retry) — Explain native numeric validation after adapter setup.
+
+## 12. Held — Advisory (locations at d8c7fbf; current status of §9 included)
+
+- [ ] Advisory `code-shaper-U5-05` — `act.clj:212–220,231–256`, `design.md:91–101`:
+  forced termination uses an untimed wait after the observation deadline. A
+  timeout alone can abandon the process. Design must decide the wait limit,
+  expiry behaviour, caller result and eventual cleanup owner. Then verify
+  delayed termination against an independent deadline and eventual reaping;
+  retain ordinary writer and stalled-Git controls (`act_probe_test.clj:255–311`).
+
+Step 5.3 Linux Docker evidence below is blocked: only a stopped `fslice-test`
+VM and no host Docker CLI were recorded (`implementation.md:331–347`). Enhanced
+Apple silicon Podman passed both contrasts; historical E1 MET at line 269 stands.
+For **each** Linux item, append evidence in `implementation.md` from the same
+controlled ordinary clone, native configuration and `fixtures/native.yml`:
+record `git rev-parse HEAD`, `git show HEAD:marker.txt` distinct from working
+`native-local-edit`, then `bb act -W .github/workflows/matrix.yml` and the same
+command with `-j verify`. Require exit 0, `native-need-ok`, `native-head=` matching
+host HEAD and `native-edit=native-local-edit` in both, `native-independent-ok`
+only unrestricted. Compare pre/post clone `.git` files including linked metadata,
+linked `.git` pointer and both working markers; all must be unchanged.
+
+- [ ] Advisory `review-task-implementation-U10-01` — `plan.md:87–92`, `fixtures/native.yml:12–18`, `implementation.md:257–261`: historical Linux edit lacks a committed baseline. Record the Linux marker contrast above.
+- [ ] Advisory `task-test-review-U10-01` — same plan, fixture and Linux record: matching edits could be committed content. Verify both runners against the distinct committed marker above.
+- [ ] Advisory `test-shaper-U10-01` (marker contrast) — `fixtures/native.yml:12–18`, `implementation.md:257–261,331–347`: Podman cannot prove Linux edit fidelity. Append both Linux marker results above.
+- [ ] Advisory `review-task-implementation-15` (§9) — `plan.md:87–92`, `implementation.md:180–184,257–261,331–347`: historical baselines cannot be recovered. Supply the remaining enhanced Linux marker observations above.
+- [ ] Advisory `task-test-review-17` (§9) — `fixtures/native.yml:12–18`, `implementation.md:257–261,331–347`: historical Linux HEAD and edit alone do not prove copy of uncommitted content. Verify the Linux baseline, edits and snapshots above.
+- [ ] Advisory `review-task-implementation-U10-02` — `steps.md:90–96,216–223`, `fixtures/native.yml:3–22`, `implementation.md:251–253`: historical Linux ran a two-job fixture. Verify unrestricted-only independent output in the enhanced Linux pair above.
+- [ ] Advisory `task-test-review-U10-02` — `implementation.md:175–176,251–253,331–347`, `fixtures/native.yml:3–22`: running every original job was indistinguishable from selection. Verify the Linux dependency and exclusion contrast above.
+- [ ] Advisory `test-shaper-U10-01` (native exclusion, §9) — `act_test.clj:542–552`, `fixtures/native.yml:3–22`, `implementation.md:331–347`: argv and Podman do not prove Linux selection. Record both Linux runs above with the existing needs edge and independent job.
+- [ ] Advisory independent recheck (existing record, no new ID) — `implementation.md:349–356`, `steps.md` §§7–8 and `mementum/state.md:77`: implementation checks are not independent clearance. The responsible verification stage must independently check relocation, link and case safety, diagnostic identity, equivalent advice and confidentiality, D12 numeric cases and all current corrections and evidence.

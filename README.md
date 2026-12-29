@@ -72,9 +72,16 @@ still fetch a missing image.
 CLI flags such as `--container-architecture=linux/amd64` override project
 settings, which override task defaults. For example, register with
 `(act/run {:runtime :podman :architecture "linux/amd64"})` for emulation.
-Project `:platforms` replaces the whole default map; `{}` supplies no
-mappings and may let act prompt for an image. CLI `-P` or `--platform`
-overrides matching labels only.
+Use keyword keys for the settings described here. Unknown keys, including
+strings such as `"runtime"`, are ignored. Omit a setting to use its default;
+explicit `nil` is invalid for every recognised setting.
+
+`:platforms` is a string-to-string map that replaces the whole default map.
+`{}` supplies no mappings and may let act prompt for an image. CLI `-P` or
+`--platform` overrides matching labels only. Labels match by simple lowercase
+conversion. Among matching project labels, the lexicographically greatest
+original spelling wins. Only mappings with exactly one `=` take part in
+precedence. Others pass through literally; labels are never rewritten.
 
 Invalid project settings exit with status 2 before overrides, informational
 operations, host observations or launch:
@@ -86,33 +93,54 @@ operations, host observations or launch:
   like `"linux/amd64"`, not `:amd64` or `:linux/amd64`. Unknown native
   architectures omit the generated flag.
 - Use booleans for `:pull?` and `:mount-daemon-socket?`, not `"false"` or
-  `"true"`. Use a string for `:network`. Omit `:command` for PATH lookup;
-  `:command []` is invalid.
+  `"true"`. Use a string for `:network`. `:command []` is invalid.
+- Strings in settings (including collection entries) and arguments must not
+  contain NUL characters.
+
+`:mount-daemon-socket? true` removes the generated `--container-daemon-socket -`;
+it neither selects nor guarantees a mount. An explicit CLI daemon-socket
+option also suppresses this default.
 
 For job execution, a project `:docker-host` takes precedence. In the default
 `:auto` mode, a nonempty inherited `DOCKER_HOST` binds the endpoint; if
 unset or empty, the task tries Docker, then Podman. `:runtime` values
 `:docker` and `:podman` ignore the inherited host and select a discovery
 path, not a guaranteed provider. A Docker socket can forward to Podman.
-Docker discovery uses the active context's local Unix socket, or checks
-standard local sockets if the Docker CLI is absent.
 
-Neither Podman path needs the Docker CLI. On Linux, set an absolute
+With the Docker CLI, the active context's absolute Unix socket is the only
+Docker candidate. Failed inspection, unsupported transport or a failed ping
+ends Docker discovery. Without the CLI, the task tries `/var/run/docker.sock`,
+`$XDG_RUNTIME_DIR/docker.sock`, then `$HOME/.docker/run/docker.sock`, skipping
+unset or nonabsolute bases. The first successful ping wins. In `:auto`,
+Docker exhaustion still allows Podman discovery.
+
+Automatic Podman discovery supports Linux and macOS without the Docker CLI.
+On other platforms, set `:docker-host` explicitly. On Linux, set an absolute
 `XDG_RUNTIME_DIR`; the task probes `$XDG_RUNTIME_DIR/podman/podman.sock`
 directly. Make it available with `systemctl --user start podman.socket`.
 On macOS, machine discovery needs the Podman CLI; start the configured
 machine with `podman machine start`. Probing can trigger existing socket
 activation; the task does not administer services or retry a bound endpoint.
 
-`--help`, `-l` and `-n` bypass adapter checkout checks and runtime discovery.
-An explicit project host still passes through. Listing does not verify a
-daemon, and act handles its own dry-run prerequisites. Each Git observation,
-Docker context inspection, Podman machine inspection and Unix API ping has
-a two-second deadline. Slow probes can cause checkout refusal or make an
-endpoint appear unavailable. This deadline does not apply to act itself.
+When enabled, `--help`, `-l` and `-n` bypass adapter checkout checks and
+runtime discovery. A disabled flag, an operand or a token after `--` does
+not: for example, `-W -l` consumes `-l` as a workflow path. An explicit
+project host still passes through. Listing does not verify a daemon, and
+act handles its own dry-run prerequisites. Act also checks numeric syntax
+and ranges, so setup errors can appear before an invalid `--concurrent-jobs`
+or `--cache-server-port` value is reported.
 
-Act is resolved on `PATH` unless you set `:command` to a vector such as
-`["/opt/tools/act"]`. You own installation and version pinning. If using a
+Each Git inspection command, Docker context inspection, Podman machine
+inspection and Unix API ping has a two-second deadline. Command output is
+limited to 1 MiB each for stdout and stderr. Complete HTTP headers, including
+the terminator, must fit in 8 KiB. Slow or oversized responses can cause
+checkout refusal or make an endpoint appear unavailable. The deadline does
+not cover direct metadata traversal, process cleanup or act itself.
+
+Omit `:command` to find `act` on `PATH`. Otherwise supply a nonempty vector
+of strings: an executable resolved by path or `PATH`, followed by optional
+fixed wrapper arguments. For example, `["/opt/tools/act"]` needs no `PATH`.
+You own installation and version pinning. If using a
 wrapper or shim, preserve act's operation, argument parsing, argv and supplied
 environment (including `DOCKER_HOST`); do not embed act options or install or
 update tools from the wrapper.
@@ -129,6 +157,11 @@ with the intended local edits instead. Even an ordinary clone can be refused
 for local `include.path` or `includeIf` entries, `core.worktree` set to
 anything other than literal `..`, promisor packs or partial-clone settings
 (`extensions.partialclone`, `remote.*.promisor`, `remote.*.partialclonefilter`).
+Check whether inherited `GIT_DIR`, `GIT_INDEX_FILE` or `GIT_OBJECT_DIRECTORY`
+selects metadata outside the clone, even at the same revision. Filesystem
+symlinks inside `.git` (including under `refs` or at `objects` or `objects/info`)
+are refused. An ordinary symbolic `HEAD` is a Git reference, not a filesystem
+symlink, and is supported.
 
 The task leaves source copying to act. If a workflow needs repository
 contents, include a checkout step such as `actions/checkout@v4`. Checkout

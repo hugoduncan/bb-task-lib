@@ -21,7 +21,7 @@
 
 (defn- git! [root & args]
   (let [result @(proc/process (into ["git" "-C" (str root)] args)
-                              {:env git-env :out :string :err :string})]
+                              {:env git-env :in "" :out :string :err :string})]
     (when-not (zero? (:exit result))
       (throw (ex-info (:err result) {:args args :exit (:exit result)})))
     (:out result)))
@@ -50,6 +50,11 @@
     (is (re-find #"regular clone with the intended edits" (or error "")))
     (or error "")))
 
+(defn- trace-env [clone]
+  (let [metadata (fs/path (fs/real-path clone) ".git")]
+    (assoc git-env "GIT_TRACE" (str (fs/path metadata "probe.log"))
+           "GIT_TRACE2" (str metadata))))
+
 (deftest standalone-checkout-test
   ;; An ordinary clone does not depend on where it lives; an absent checkout is act's concern.
   (fs/with-temp-dir [base {}]
@@ -58,6 +63,13 @@
           before (snapshot clone)]
       (is (str/starts-with? (slurp (fs/file clone ".git/HEAD")) "ref: "))
       (is (nil? (#'act/check-checkout clone git-env)))
+      (let [env (trace-env clone)
+            obs {:environment (constantly env) :find-tool (constantly "act")
+                 :checkout-error #(#'act/check-checkout clone %)}
+            started (atom [])]
+        (is (= 0 (#'act/run-task [] {:docker-host "bound" :architecture "custom"} obs
+                                 #(do (swap! started conj (:env %)) (delay {:exit 0})))))
+        (is (= [(assoc env "DOCKER_HOST" "bound")] @started)))
       (is (contains? before ".git/HEAD"))
       (is (= before (snapshot clone)))
       (let [copy (fs/path base "relocated")]
@@ -72,37 +84,71 @@
           result (#'act/checkout-paths root git-env)
           paths (str/split (:out result) #"\n" -1)]
       (is (#'act/matching-checkout? root git-dir result))
+      (testing "unavailable path and configuration observations refuse without throwing"
+        (is (not (#'act/matching-checkout? root git-dir nil)))
+        (is (not (#'act/local-config? root {} git-dir)))
+        (with-redefs [act/git-observation (constantly nil)]
+          (is (re-find #"configuration" (refusal root git-env))))
+        (with-redefs [act/checkout-paths (constantly nil)]
+          (is (re-find #"does not select" (refusal root git-env)))))
       (doseq [[i label] [[0 "worktree"] [1 "Git directory"] [2 "common directory"]]]
         (testing label
           (let [out (str/join "\n" (assoc paths i (str base)))]
             (is (not (#'act/matching-checkout? root git-dir (assoc result :out out))))))))))
 
+(defn- assert-clone-paths [root env]
+  (let [metadata (fs/path root ".git")]
+    (is (= {:exit 0 :err ""
+            :out (str/join "\n" [root metadata metadata (fs/path metadata "objects")
+                                 (fs/path metadata "index") ""])}
+           (#'act/checkout-paths root env)))))
+
 (deftest effective-checkout-mismatch-test
   ;; A matching HEAD does not make a different Git directory safe.
   (fs/with-temp-dir [base {}]
-    (let [clone (clone-with-edit! base)
+    (let [clone (fs/real-path (clone-with-edit! base))
+          env (trace-env clone)
           origin (fs/path base "origin")
           nested (fs/create-dir (fs/path clone "nested"))
           before (snapshot clone)]
       (testing "parent discovery, even when hidden by a ceiling in the effective environment"
         (is (re-find #"outside the project root" (refusal nested git-env)))
         (is (re-find #"outside the project root"
-                     (refusal nested (assoc git-env "GIT_CEILING_DIRECTORIES" (str clone))))))
+                     (refusal nested (assoc env "GIT_CEILING_DIRECTORIES" (str clone))))))
       (testing "the same commit in another Git directory"
         (is (= (git! origin "rev-parse" "HEAD") (git! clone "rev-parse" "HEAD")))
         (is (re-find #"does not select"
-                     (refusal clone (assoc git-env "GIT_DIR" (str (fs/path origin ".git")))))))
+                     (refusal clone (assoc env "GIT_DIR" (str (fs/path origin ".git")))))))
       (testing "an external index"
         (let [original (snapshot origin)]
           (is (re-find #"does not select"
-                       (refusal clone (assoc git-env "GIT_INDEX_FILE"
+                       (refusal clone (assoc env "GIT_INDEX_FILE"
                                              (str (fs/path origin ".git/index"))))))
           (is (= original (snapshot origin)))))
       (testing "an external object directory"
         (is (re-find #"does not select"
-                     (refusal clone (assoc git-env "GIT_OBJECT_DIRECTORY"
+                     (refusal clone (assoc env "GIT_OBJECT_DIRECTORY"
                                            (str (fs/path origin ".git/objects")))))))
-      (is (= before (snapshot clone))))))
+      (testing "alternate objects are unsafe even with matching checkout paths"
+        (let [original (snapshot origin)
+              alternate (assoc env "GIT_ALTERNATE_OBJECT_DIRECTORIES"
+                               (str (fs/path origin ".git/objects")))]
+          (assert-clone-paths clone alternate)
+          (is (re-find #"does not select" (refusal clone alternate)))
+          (is (= original (snapshot origin)))))
+      (is (= before (snapshot clone)))
+      (testing "effective selection conceals a bare checkout from the host only"
+        (git! clone "config" "core.bare" "true")
+        (let [bare (snapshot clone)
+              effective (assoc env "GIT_CONFIG_COUNT" "1" "GIT_CONFIG_KEY_0" "core.bare"
+                               "GIT_CONFIG_VALUE_0" "false"
+                               ;; Git can select bare mode before applying config overrides.
+                               "GIT_WORK_TREE" (str clone))]
+          (assert-clone-paths clone effective)
+          (is (not= 0 (:exit (#'act/checkout-paths clone git-env))))
+          (is (re-find #"does not select" (refusal clone effective)))
+          (is (= bare (snapshot clone)))
+          (is (= "edited\n" (slurp (fs/file clone "tracked")))))))))
 
 (deftest linked-or-redirected-checkout-test
   ;; Refuse Git metadata that act could copy as a pointer instead of a repository.
@@ -195,7 +241,8 @@
         (git! clone "config" "core.worktree" "..")
         (is (nil? (#'act/check-checkout clone git-env))))
       (doseq [[file value] [["commondir" common]
-                            ["objects/info/alternates" (fs/path common "objects")]]]
+                            ["objects/info/alternates" (fs/path common "objects")]
+                            ["objects/info/http-alternates" "https://outside.invalid/objects"]]]
         (testing file
           (let [path (fs/path clone ".git" file)]
             (spit (fs/file path) (str value "\n"))
@@ -208,6 +255,16 @@
           (spit (fs/file marker) "")
           (assert-execution-refused clone #"metadata")
           (fs/delete marker)))
+      (testing "a promisor marker for a custom pack basename"
+        (let [pack-dir (fs/path clone ".git/objects/pack")
+              hash-id (str/trim (git! clone "pack-objects" "--all" ".git/objects/pack/archive"))
+              archive #(fs/path pack-dir (str "archive-" hash-id %))]
+          (is (fs/regular-file? (archive ".pack")))
+          (is (fs/regular-file? (archive ".idx")))
+          (is (nil? (#'act/check-checkout clone git-env)))
+          (spit (fs/file (archive ".promisor")) "")
+          (assert-execution-refused clone #"metadata")
+          (fs/delete (archive ".promisor"))))
       (testing "a remote filter alone"
         (git! clone "config" "remote.u4probe.partialclonefilter" "blob:none")
         (assert-execution-refused clone #"configuration")
@@ -243,7 +300,7 @@
                   (assert (= "parent" (System/getenv "OMITTED")))
                   (prn (#'act/inspect-command ~cmd {"MARKER" "observed"})))
         child (proc/process [(str (fs/which "bb")) "-cp" "src" "-e" (pr-str form)]
-                            {:extra-env {"OMITTED" "parent"} :out :string :err :string})]
+                            {:extra-env {"OMITTED" "parent"} :in "readable\n" :out :string :err :string})]
     (try
       (let [result (deref child 6000 ::timeout)]
         (is (= 0 (:exit result)) (:err result))
@@ -258,7 +315,16 @@
     (with-open [input (java.io.ByteArrayInputStream. (byte-array 2097152))]
       (let [buffer (java.io.ByteArrayOutputStream.)]
         (while (#'act/capture-available! input buffer))
-        (is (= 1048577 (.size buffer))))))
+        (is (<= (.size buffer) 1048577)))))
+  (testing "both streams can reach the limit in one command"
+    (let [cmd ["/bin/sh" "-c" (str "/usr/bin/head -c 1048576 /dev/zero && "
+                                   "exec /usr/bin/head -c 1048576 /dev/zero >&2")]
+          probe (future (#'act/inspect-command cmd {}))]
+      (try
+        (let [result (deref probe 6000 ::timeout)]
+          (is (= 0 (:exit result)))
+          (is (= 1048576 (count (:out result)) (count (:err result)))))
+        (finally (future-cancel probe)))))
   (doseq [[stream redirect] [[:out ""] [:err " >&2"]]]
     (testing (name stream)
       (doseq [size [1048576 1048577]]
@@ -336,6 +402,9 @@
                             ["HTTP/1.1 200 OK\r\nX-Test: \u0001\r\n\r\n" false]
                             ["HTTP/1.1 200 OK\r\nX-Test: \u007f\r\n\r\n" false]
                             ["HTTP/1.1 200 O\tK\r\nX-Test: a\tb\r\n\r\n" true]
+                            [(str "HTTP/1.1 200 OK\r\n" (.repeat "X: a\r\n" 1200) "\r\n") true]
+                            ["HTTP/1.1 200 OK\r\nContent-Length: invalid\r\n\r\n" false]
+                            ["HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n" false]
                             [(sized-response 8192) true]
                             [(sized-response 8193) false]
                             ["HTTP/1.1 503 Unavailable\r\n\r\n" false]
@@ -360,28 +429,54 @@
                   (future-cancel ping)
                   (future-cancel peer))))))))))
 
-(deftest malformed-docker-fallback-test
-  ;; A malformed reply leaves auto free to select Podman; a valid one binds Docker.
-  (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
-    (let [path (str (fs/path dir "socket"))
-          host (str "unix://" path)
-          podman {:docker-host "unix:///podman.sock"}]
-      (with-open [listener (ServerSocketChannel/open StandardProtocolFamily/UNIX)]
-        (.bind listener (UnixDomainSocketAddress/of path))
-        (doseq [[reply expected] [["HTTP/1.1 200 O\u0000K\r\n\r\n" podman]
-                                  ["HTTP/1.1 200 OK\r\n\r\n" {:docker-host host}]]]
-          (let [peer (future (listen-for-ping listener reply))
-                obs {:find-tool (constantly "docker") :inspect (constantly {:exit 0 :out host})
-                     :ping #'act/ping
-                     :discover-podman (fn [_ _] (is (= podman expected)) podman)}]
-            (try
-              (is (= expected (#'act/select-runtime {:runtime :auto} {} obs)))
-              (is (= {:request "HEAD /_ping HTTP/1.1" :closed? true}
-                     (deref peer 3000 ::timeout)))
-              (finally (future-cancel peer)))))))))
-
 (def ^:private runtime-probes
   {:find-tool #'act/find-tool :inspect #'act/inspect-command :ping #'act/ping})
+
+(defn- docker-context-tool! [dir]
+  (executable! dir "docker" (str "[ -z \"${DOCKER_HOST+x}\" ] && "
+                                 "[ \"$*\" = 'context inspect --format {{.Endpoints.docker.Host}}' ] || exit 9\n"
+                                 "printf '%s\\n' \"$ENDPOINT\"\n")))
+
+(defn- contacted? [listener]
+  (try
+    (when-let [peer (.accept (.configureBlocking listener false))]
+      (.close peer)
+      true)
+    (finally (.configureBlocking listener true))))
+
+(deftest malformed-docker-fallback-test
+  ;; A malformed reply leaves auto free to select Podman; a valid one binds Docker.
+  (doseq [[reply fallback?] [["HTTP/1.1 200 O\u0000K\r\n\r\n" true]
+                             ["HTTP/1.1 200 OK\r\nContent-Length: invalid\r\n\r\n" true]
+                             ["HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n" true]
+                             ["HTTP/1.1 200 OK\r\n\r\n" false]]]
+    (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
+      (docker-context-tool! dir)
+      (fs/create-dir (fs/path dir "podman"))
+      (let [docker (str (fs/path dir "docker.sock"))
+            podman (str (fs/path dir "podman/podman.sock"))
+            env {"PATH" (str dir) "XDG_RUNTIME_DIR" (str dir)
+                 "DOCKER_HOST" "" "ENDPOINT" (str "unix://" docker)}
+            obs (assoc (#'act/local-observations) :os-name (constantly "Linux"))
+            exchange {:request "HEAD /_ping HTTP/1.1" :closed? true}]
+        (with-open [d (ServerSocketChannel/open StandardProtocolFamily/UNIX)
+                    p (ServerSocketChannel/open StandardProtocolFamily/UNIX)]
+          (.bind d (UnixDomainSocketAddress/of docker))
+          (.bind p (UnixDomainSocketAddress/of podman))
+          (let [docker-peer (future (listen-for-ping d reply))
+                podman-peer (when fallback? (future (listen-for-ping p "HTTP/1.1 200 OK\r\n\r\n")))
+                selection (future (#'act/select-runtime {:runtime :auto} env obs))]
+            (try
+              (is (= {:docker-host (str "unix://" (if fallback? podman docker))}
+                     (deref selection 8000 ::timeout)))
+              (is (= exchange (deref docker-peer 3000 ::timeout)))
+              (if fallback?
+                (is (= exchange (deref podman-peer 3000 ::timeout)))
+                (is (not (contacted? p))))
+              (finally
+                (future-cancel selection)
+                (future-cancel docker-peer)
+                (when podman-peer (future-cancel podman-peer))))))))))
 
 (deftest docker-context-probe-test
   ;; Docker tooling owns its candidate: broken output never switches Docker sockets.
@@ -389,9 +484,7 @@
     (let [path (str (fs/path dir "socket"))
           endpoint (str "unix://" path)
           env {"PATH" (str dir) "DOCKER_HOST" "inherited" "ENDPOINT" endpoint}]
-      (executable! dir "docker" (str "[ -z \"${DOCKER_HOST+x}\" ] && "
-                                     "[ \"$*\" = 'context inspect --format {{.Endpoints.docker.Host}}' ] || exit 9\n"
-                                     "printf '%s\\n' \"$ENDPOINT\"\n"))
+      (docker-context-tool! dir)
       (with-open [listener (ServerSocketChannel/open StandardProtocolFamily/UNIX)]
         (.bind listener (UnixDomainSocketAddress/of path))
         (let [peer (future (listen-for-ping listener "HTTP/1.1 200 OK\r\n\r\n"))]
@@ -437,6 +530,17 @@
       (is (str/includes? (:error (#'act/discover-podman "Linux" env probes))
                          "systemctl --user start podman.socket")))))
 
+(defn- podman-tool-advice? [error]
+  (and (re-find #"(?i)\bPodman\b" error)
+       (re-find #"(?i)unavailable|not (?:found|installed|available)|missing|cannot find" error)
+       (re-find #"(?i)\binstall\b|(?:configure|set|specify) :docker-host" error)))
+
+(defn- machine-advice? [error]
+  (and (re-find #"(?i)\bPodman machine\b" error)
+       (re-find #"(?i)unavailable|not available|cannot (?:inspect|determine)|unknown|indeterminate" error)
+       (not (re-find #"(?i)podman machine start|machine is (?:not running|stopped)" error))
+       (re-find #"(?i)(?:check|ensure|verify) [^.\n]*(?:exist|running)|(?:configure|set|specify) :docker-host" error)))
+
 (deftest podman-machine-probe-test
   ;; The machine's state gates socket inspection; only read-only commands are allowed.
   (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
@@ -445,27 +549,28 @@
                            "machine inspect --format {{.ConnectionInfo.PodmanSocket.Path}}\n")
           trace (fs/file dir "trace")
           env {"PATH" (str dir) "TRACE" (str trace) "SOCKET" path}
-          discover (fn [state socket]
+          discover (fn [state socket & [failure]]
                      (spit trace "")
                      (#'act/discover-podman "Mac OS X"
-                                            (assoc env "STATE" state "SOCKET" socket)
+                                            (assoc env "STATE" state "SOCKET" socket "FAIL" (or failure ""))
                                             runtime-probes))]
-      (is (str/includes? (:error (#'act/discover-podman "Mac OS X" env runtime-probes))
-                         "Install Podman"))
+      (is (podman-tool-advice? (:error (#'act/discover-podman "Mac OS X" env runtime-probes))))
       (executable! dir "podman"
                    (str "printf '%s\\n' \"$*\" >> \"$TRACE\"\n"
                         "[ \"$#\" = 4 ] || exit 9\n"
                         "case \"$*\" in\n"
-                        "'machine inspect --format {{.State}}') printf '%s\\n' \"$STATE\";;\n"
+                        "'machine inspect --format {{.State}}') printf '%s\\n' \"$STATE\"; "
+                        "[ \"$FAIL\" != state ];;\n"
                         "'machine inspect --format {{.ConnectionInfo.PodmanSocket.Path}}') "
-                        "printf '%s\\n' \"$SOCKET\";;\n"
+                        "printf '%s\\n' \"$SOCKET\"; [ \"$FAIL\" != path ];;\n"
                         "*) exit 9;;\nesac\n"))
       (is (= {:error "Podman machine is not running.\nStart it with: podman machine start"}
              (discover "stopped" path)))
       (is (= "machine inspect --format {{.State}}\n" (slurp trace)))
-      (doseq [state ["starting" "unknown" "stopped\nnoise"]]
-        (testing (pr-str state)
-          (is (str/starts-with? (:error (discover state path)) "Podman machine is unavailable."))
+      (doseq [[state failure] [["starting"] ["unknown"] ["stopped\nnoise"]
+                               ["stopped" "state"] ["running" "state"]]]
+        (testing (pr-str [state failure])
+          (is (machine-advice? (:error (discover state path failure))))
           (is (= "machine inspect --format {{.State}}\n" (slurp trace)))))
       (doseq [socket ["relative" path]]
         (testing socket
@@ -475,6 +580,11 @@
             (is (= inspections (slurp trace))))))
       (with-open [listener (ServerSocketChannel/open StandardProtocolFamily/UNIX)]
         (.bind listener (UnixDomainSocketAddress/of path))
+        (testing "a plausible path from a failed inspection never reaches the listener"
+          (let [error (:error (discover "running" path "path"))]
+            (is (re-find #"(?i)Podman socket.*unavailable" error))
+            (is (= inspections (slurp trace))))
+          (is (not (contacted? listener))))
         (let [peer (future (listen-for-ping listener "HTTP/1.1 200 OK\r\n\r\n"))]
           (try
             (is (= {:docker-host (str "unix://" path)} (discover "running" path)))

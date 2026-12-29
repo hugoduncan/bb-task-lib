@@ -354,3 +354,22 @@ canonical Git lookups; cover case variants and retain link controls.
 Implementation-13 and task-test-review-03: strengthened identity, rejected-value
 and equivalent advice controls. Added D12 regression cases without scanner changes.
 Full bb test: 98 tests, 952 assertions, zero failures/errors. Independent recheck pending.
+
+### Assessment at d8c7fbf — substantive corrections (§11)
+
+Focused `bb test --nses` (act, probe, invocation, launch) passed 56 tests /
+782 assertions; `bb test` passed 98 / 1033, no failures or errors. Targeted
+cljfmt, clj-kondo and diff checks passed. Compared the README against the
+settings, scanner, discovery, checkout and dispatch cases. Temporary controls
+accepted equivalent diagnostic wording and dotted paths, rejected wrong
+subjects, choices, disclosures and missing remedies. Local listeners verified
+HTTP limits, closure and fallback without installed runtimes.
+
+Git 2.98.0 and Apple Git 2.54.0 still treated the clone as bare with only
+the three config overrides. Added `GIT_WORK_TREE` pointing at that same clone
+in the fixture: all five effective paths matched, independent discovery failed.
+Closed fixture input for `pack-objects` after it waited for EOF. In disposable
+copies, omitting the clean comparison, inheriting readable stdin, keeping a
+second overflow byte and requiring `pack-` each broke the intended check.
+§12 records the open cleanup decision, Linux evidence and independent recheck;
+no native run or independent clearance claimed.

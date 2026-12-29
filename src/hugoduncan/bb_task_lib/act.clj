@@ -27,11 +27,11 @@
 
 (def ^:private setting-rules
   [[:command #(and (vector? %) (seq %) (every? string? %))
-    "a nonempty vector of strings"]
+    "a nonempty vector of strings" identity]
    [:runtime #{:auto :docker :podman} ":auto, :docker or :podman"]
    [:docker-host nonblank-string? "a nonblank string"]
    [:platforms #(and (map? %) (every? string? (keys %)) (every? string? (vals %)))
-    "a map from strings to strings"]
+    "a map from strings to strings" #(mapcat identity %)]
    [:architecture #(or (= :native %) (nonblank-string? %))
     ":native or a nonblank string"]
    [:network string? "a string"]
@@ -41,18 +41,12 @@
 (defn- contains-nul? [value]
   (and (string? value) (str/includes? value "\u0000")))
 
-(defn- setting-strings [setting value]
-  (case setting
-    :command value
-    :platforms (mapcat identity value)
-    [value]))
-
-(defn- setting-error [opts [setting valid? required-form]]
+(defn- setting-error [opts [setting valid? required-form strings]]
   (when (contains? opts setting)
     (let [value (get opts setting)]
       (cond
         (not (valid? value)) (str "Set " setting " to " required-form ".")
-        (some contains-nul? (setting-strings setting value))
+        (some contains-nul? ((or strings vector) value))
         (str "Remove NUL characters from " setting ".")))))
 
 (defn- argument-error [argv]
@@ -83,12 +77,14 @@
     "list-options" "dryrun"})
 
 (def ^:private boolean-flags
-  (into bypass-flags
-        ["watch" "strict" "reuse" "bind" "pull" "rebuild" "detect-event"
-         "privileged" "use-gitignore" "rm" "no-recurse" "verbose" "json"
-         "log-prefix-job-id" "quiet" "insecure-secrets" "no-skip-checkout"
-         "no-cache-server" "action-offline-mode" "use-new-action-cache"
-         "trust-project-actrc"]))
+  #{"help" "version" "list" "graph" "validate" "bug-report" "man-page"
+    "list-options" "dryrun" "watch" "strict" "reuse" "bind" "pull" "rebuild"
+    "detect-event" "privileged" "use-gitignore" "rm" "no-recurse" "verbose" "json"
+    "log-prefix-job-id" "quiet" "insecure-secrets" "no-skip-checkout"
+    "no-cache-server" "action-offline-mode" "use-new-action-cache"
+    "trust-project-actrc"})
+
+(assert (every? boolean-flags bypass-flags))
 
 (def ^:private value-flags
   #{"job" "remote-name" "secret" "var" "env" "input" "platform" "eventpath"
@@ -154,14 +150,17 @@
 
           :else (recur tail suffix flags invalid?))))))
 
+(defn- simple-lowercase [label]
+  ;; Go lowers individual code points without locale rules or expansions.
+  (let [lower (StringBuilder.)]
+    (doseq [cp (.. ^String label codePoints toArray)]
+      (.appendCodePoint lower (Character/toLowerCase (int cp))))
+    (str lower)))
+
 (defn- mapping-label [mapping]
   (let [[label image extra] (str/split mapping #"=" 3)]
     (when (and (some? image) (nil? extra))
-      ;; Go lowers individual code points without locale rules or expansions.
-      (let [lower (StringBuilder.)]
-        (doseq [cp (.. ^String label codePoints toArray)]
-          (.appendCodePoint lower (Character/toLowerCase (int cp))))
-        (str lower)))))
+      (simple-lowercase label))))
 
 (defn- platform-args [platforms cli-mappings]
   (let [cli-labels (into #{} (keep mapping-label) cli-mappings)
@@ -260,8 +259,10 @@
 
 (defn- git-observation [root env & args]
   (when-let [git (find-tool "git" env)]
-    (inspect-command (into [git "-C" (str root)] args)
-                     (assoc env "LC_ALL" "C" "GIT_OPTIONAL_LOCKS" "0"))))
+    ;; Inherited trace targets can write into the checkout itself.
+    (let [quiet (into {} (remove #(str/starts-with? (key %) "GIT_TRACE")) env)]
+      (inspect-command (into [git "-C" (str root)] args)
+                       (assoc quiet "LC_ALL" "C" "GIT_OPTIONAL_LOCKS" "0")))))
 
 (defn- path-kind [path]
   (try
@@ -284,7 +285,7 @@
                    "--git-path" "objects" "--git-path" "index"))
 
 (defn- matching-checkout? [root git-dir {:keys [exit out err]}]
-  (and (zero? exit)
+  (and (= 0 exit)
        (= "" err)
        (= out (str root \newline git-dir \newline git-dir \newline
                    (fs/path git-dir "objects") \newline
@@ -312,13 +313,12 @@
                 :file (let [{:keys [exit out err]}
                             (git-observation root env "config" "--file" (str path)
                                              "--no-includes" "--null" "--list")]
-                        (and (zero? exit) (= "" err)
+                        (and (= 0 exit) (= "" err)
                              (not-any? unsafe-config-entry? (str/split out #"\u0000"))))
                 false)))
           ["config" "config.worktree"]))
 
-(defn- local-metadata? [git-dir]
-  ;; Only resolve Git's own spellings after ruling out linked ancestors.
+(defn- readable-metadata? [git-dir]
   (let [safe? (volatile! true)
         reject! (fn [_ _] (vreset! safe? false) :terminate)]
     (fs/walk-file-tree
@@ -333,15 +333,19 @@
                       :continue
                       (reject! path nil)))
       :visit-file-failed reject!})
-    (and @safe?
-         (every? #(= :absent (path-kind (fs/path git-dir %)))
-                 ["commondir" "objects/info/alternates" "objects/info/http-alternates"])
-         (let [pack (fs/path git-dir "objects/pack")]
-           (case (path-kind pack)
-             :absent true
-             :directory (not-any? #(re-matches #"(?i)pack-.*\.promisor" (fs/file-name %))
-                                  (fs/list-dir pack))
-             false)))))
+    @safe?))
+
+(defn- local-metadata? [git-dir]
+  ;; Only resolve Git's own spellings after ruling out linked ancestors.
+  (and (readable-metadata? git-dir)
+       (every? #(= :absent (path-kind (fs/path git-dir %)))
+               ["commondir" "objects/info/alternates" "objects/info/http-alternates"])
+       (let [pack (fs/path git-dir "objects/pack")]
+         (case (path-kind pack)
+           :absent true
+           :directory (not-any? #(re-matches #"(?is).*\.promisor" (fs/file-name %))
+                                (fs/list-dir pack))
+           false))))
 
 (defn- checkout-refusal-reason [root env]
   (try
@@ -393,7 +397,14 @@
 
 (def ^:private successful-ping-headers
   (re-pattern (str "HTTP/1\\.[01] 200 [\t\\x20-\\x7e\\x80-\\xff]*\r\n"
-                   "(?:[!#$%&'*+.^_`|~0-9A-Za-z-]+:[\t\\x20-\\x7e\\x80-\\xff]*\r\n)*\r\n")))
+                   "(?:[!#$%&'*+.^_`|~0-9A-Za-z-]+:[\t\\x20-\\x7e\\x80-\\xff]*\r\n)*+\r\n")))
+
+(defn- valid-content-lengths? [headers]
+  ;; Repeated lengths must denote the same decimal number, regardless of padding.
+  (let [fields (re-seq #"(?i)\r\nContent-Length:([^\r\n]*)" headers)
+        values (mapcat #(str/split (second %) #"," -1) fields)
+        lengths (into #{} (map #(str/replace (str/trim %) #"^0+(?=\d)" "")) values)]
+    (and (<= (count lengths) 1) (every? #(re-matches #"[0-9]+" %) lengths))))
 
 (defn- ping-response? [input]
   ;; HEAD /_ping has no body. Require a complete, bounded HTTP header block.
@@ -403,9 +414,15 @@
         (let [byte (.read input)]
           (when-not (= -1 byte)
             (.append headers (char byte))
-            (if (and (= 10 byte) (str/ends-with? (str headers) "\r\n\r\n"))
-              (boolean (re-matches successful-ping-headers (str headers)))
-              (recur))))))))
+            (let [n (.length headers)]
+              (if (and (= 10 byte) (>= n 4)
+                       (= \return (.charAt headers (- n 2)))
+                       (= \newline (.charAt headers (- n 3)))
+                       (= \return (.charAt headers (- n 4))))
+                (let [block (str headers)]
+                  (and (some? (re-matches successful-ping-headers block))
+                       (valid-content-lengths? block)))
+                (recur)))))))))
 
 (defn- exchange-ping [socket path]
   (.connect socket (UnixDomainSocketAddress/of ^String path))
@@ -540,6 +557,11 @@
       (select-runtime settings env observations))
     {:docker-host docker-host}))
 
+(defn- launch-request [settings scan argv host-arch env {:keys [docker-host]}]
+  {:cmd (command-argv settings scan argv host-arch)
+   :inherit true
+   :env (cond-> env docker-host (assoc "DOCKER_HOST" docker-host))})
+
 (defn- run-task
   "Validate, prepare and launch act at most once, returning its exit status."
   [argv opts {lookup-tool :find-tool :keys [environment host-architecture] :as observations}
@@ -559,11 +581,7 @@
               (let [host-arch (when (:native? (architecture-selection settings scan))
                                 (host-architecture))]
                 (launch/exit-status
-                 {:cmd (command-argv settings scan argv host-arch)
-                  :inherit true
-                  :env (if-let [host (:docker-host prepared)]
-                         (assoc env "DOCKER_HOST" host)
-                         env)}
+                 (launch-request settings scan argv host-arch env prepared)
                  program start-process)))))))))
 
 (defn run
