@@ -71,6 +71,7 @@
                 ["--bug-report"] ["--man-page"] ["--list-options"] ["--dryrun"]
                 ["pull_request" "-l"] ["push" "-qh"] ["-n"] ["-g"]
                 ["--help=bad"] ["--help=bad" "--help=false"] ["--strict=TrUe"]
+                ["--pull=bad" "--pull=false"]
                 ["--list="] ["-W"] ["--network"] ["--unknown" "-l"] ["-Xl"]]]
     (is (false? (:execution? (#'act/scan-argv argv))) (pr-str argv))))
 

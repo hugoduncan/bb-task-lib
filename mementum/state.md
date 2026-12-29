@@ -69,4 +69,4 @@ Implementation lives in `src/hugoduncan/bb_task_lib/task_name.clj`.
 Registered api-docs with default Quickdoc and custom JVM generator support. Verified both sibling references with --check.
 
 ## Task 007 — bb act
-D11 adopted: PATH or opaque prefix only; no tool-manager integration. Plan and checklist in `munera/open/007-act-task/`; Step 4.3 verified PATH, explicit path and transparent wrapper dispatch with fixture executables. Next is 5.1 (native malformed-boolean equivalence); steps 5.1–6.2 cover five open evidence obligations.
+D11 adopted: PATH or opaque prefix only; no tool-manager integration. Plan and checklist in `munera/open/007-act-task/`; Step 4.3 verified PATH, explicit path and transparent wrapper dispatch with fixture executables. Step 5.1 verified native malformed-boolean equivalence on macOS arm64. Next is 5.2 (empty inherited host with a working daemon); four evidence obligations remain open.

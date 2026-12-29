@@ -95,3 +95,32 @@ invocation suites passed (23 tests/179 assertions and 6 tests/116 assertions).
 `bb test`: 85 tests, 644 assertions, no failures or errors. Targeted cljfmt,
 clj-kondo and `git diff --check` passed. The malformed-boolean output here
 came from a fixture; native equivalence remains open in 5.1.
+
+### 5.1 — Native malformed-boolean equivalence
+
+On macOS arm64 in a disposable ordinary clone of `e340793`, used one local
+act 0.2.99 binary (`$(mise where act@0.2.99)/act`) with its directory first
+on PATH, empty temporary HOME and XDG config, and unset `DOCKER_HOST`.
+From the same directory and environment, appended `--help=bad` to each of:
+
+- `"$bin"` (native baseline)
+- `bb act` (repository registration, PATH)
+- `bb --config dispatch.edn explicit` (`:command [absolute-act-path]`)
+- `bb --config dispatch.edn wrapped` (`:command [wrapper absolute-act-path "--"]`;
+  wrapper consumed its delimiter and `exec`'d that binary with unchanged argv)
+
+Expected the same nonzero status and diagnostic bytes as native in every
+case. All four exited 1 with empty stdout. `cmp` matched stdout and stderr
+for each task dispatch against native. Each stderr was 102 bytes, including
+its trailing newline:
+
+```text
+Error: invalid argument "bad" for "-h, --help" flag: strconv.ParseBool: parsing "bad": invalid syntax
+```
+
+No production change was needed. Reviewed the mock-free unit regression
+that a malformed `--pull` still bypasses execution checks even when
+followed by a valid value. `bb test`: 85 tests, 645 assertions, no failures
+or errors. Targeted cljfmt, clj-kondo and `git diff --check` passed.
+
+- EVIDENCE_OBLIGATION MET: Compare native malformed-boolean diagnostics and status across PATH, explicit path and transparent wrapper using the same act and invocation. Evidence: implementation.md § 5.1 — Native malformed-boolean equivalence.

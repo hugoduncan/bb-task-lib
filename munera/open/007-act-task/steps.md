@@ -78,7 +78,7 @@ checks as unverified with the reason; continue independent work.
 
 ## 5. Native evidence
 
-- [ ] **5.1** EVIDENCE_OBLIGATION (implementation.md:4, R2): compare real
+- [x] **5.1** EVIDENCE_OBLIGATION (implementation.md:4, R2): compare real
   `--help=bad` stderr and status against native act and across all three
   dispatches using the same binary, invocation, directory and environment.
 - [ ] **5.2** EVIDENCE_OBLIGATION (implementation.md:5, R3): with a working
