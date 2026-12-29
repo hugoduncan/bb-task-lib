@@ -58,3 +58,23 @@ explicit or inherited bindings.
   `$XDG_RUNTIME_DIR/docker.sock`, then `$HOME/.docker/run/docker.sock`,
   in that order, skipping unset or nonabsolute bases. Prefix with `unix://`;
   take the first successful ping. Other layouts need a context or binding.
+
+### Checkout identity
+
+R8, D4, D10. Decide before launch from the host layout. Repeating discovery
+without overrides cannot show that paths survive relocation. Inspecting act's
+future copy is impossible here; reconstructing it would violate D4.
+
+- Compare effective Git selection (including environment overrides such as
+  `GIT_DIR` and parent discovery even without root `.git`) with what the
+  project tree alone supplies. Delegate confirmed absence on both sides to act.
+- Otherwise require the project root as worktree and its direct `.git` directory
+  as repository, both with and without host overrides. Even `other/.git` at
+  identical HEAD is a mismatch. Refuse gitfiles (including linked worktrees),
+  redirected or dangling `.git` links and external metadata.
+- Require repository and worktree locations and the metadata needed for Git
+  identity to remain self-contained under relocation. Reject an absolute
+  `core.worktree` in copied configuration even if it names today's root,
+  a separate `commondir` or reliance on external objects. Ordinary internal
+  references such as symbolic `HEAD` do not redirect the repository.
+- Refuse unreadable or uncertain cases rather than risk testing another tree.

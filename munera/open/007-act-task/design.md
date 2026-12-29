@@ -3,20 +3,20 @@
 [Requirements](requirements.md), [scope](scope.md) and [D1–D11](task-decisions.md)
 govern. Keep consumer details outside the library (AGENTS.md).
 
-## One invocation (R1, R9; D1, D5)
+## Invocation (R1/R9; D1/D5)
 
 Register `hugoduncan.bb-task-lib.act/run` per scope. Pass argv, options
 (default `{}`), observation functions and starter to private `run-task`;
 `System/exit` with its status. Separate pure settings and request construction
 from on-demand read-only discovery and launch.
 
-Before discovery validate the map and all recognised settings, even overridden.
-Default only absent keys; ignore unknowns. Reject nil, wrong forms and embedded
-NUL (unrepresentable in argv/environment), including command entries and
-platform keys/values. Return 2; on stderr name the setting or options argument
-and specify the required form or NUL removal without echoing values.
+Before discovery validate all recognised settings, even overridden.
+Default only absent keys; ignore unknowns. Reject non-map options, nil, wrong forms
+and embedded NUL (including command entries and platform keys/values).
+Return 2; specify setting/argument and required form or NUL removal on
+stderr without echoing values.
 
-## Request (R1, R6–R7; D1, D2, D6)
+## Request (R1/R6–R7; D1/D2/D6)
 
 From the project root, use one flat vector without a shell: fixed prefix,
 surviving task flags, then original argv unchanged (order, duplicates,
@@ -32,87 +32,98 @@ like `--trust-project-actrc`.
 | `:pull?` boolean | `--pull=false` by default, `--pull=true` if enabled. |
 | `:mount-daemon-socket?` boolean | Default `--container-daemon-socket -`; true removes suppression without choosing a mount. |
 
-Observe user argv for overrides and operation using act 0.2.99 root arities,
-aliases and pflag boundaries. Other versions remain eligible but changed
-semantics can defeat observation. Never scan the prefix (D11).
+Observe operations and overrides in user argv alone (D11). Use act 0.2.99
+root arities, aliases and pflag boundaries; other versions may differ.
 Scan across positionals until unconsumed `--`, short clusters left-to-right.
 Value flags consume `=value`, remaining short suffix or next token even if
-flag-shaped (`-W -l`). Unknown flags consume no separate value.
+flag-shaped. Unknown flags consume no separate value.
 
-Booleans: bare means true; `=value` follows Go `strconv.ParseBool`
-(including `-h=F`). Last per flag wins unless any observed conversion fails.
-Even across repeats, failure skips checkout and daemon checks; let act diagnose.
+Booleans: bare true, `=value` per Go `strconv.ParseBool` (`-h=F`), last
+per flag wins. Any conversion failure (even across repeats) or known value
+flag exhausting argv skips checkout and daemon checks. Let act diagnose.
 
-Matching scalars (even `-p=false`) suppress task flags. Project and repeated
-`-P`/`--platform` values establish mappings only with exactly one `=`. Compare
-labels by Go `strings.ToLower` without rewriting values or validating images.
-CLI suppresses matching mappings; lexicographically greatest original project
-label wins ties.
+Matching scalars (even `-p=false`) suppress task flags. Only `label=image`
+with exactly one `=` participates in mapping precedence. Still emit entries
+like `--platform=runner=image=extra` without validating images. Compare labels
+by Go `strings.ToLower` without rewriting. CLI `-P`/`--platform` occurrences
+suppress matches; lexicographically greatest original project label wins ties.
 
-## Preconditions (R2–R5, R8; D3, D4, D7)
+## Preconditions (R2–R5/R8; D3/D4/D7)
 
-1. Use explicit `:command` (nonempty string vector) or `["act"]`.
-   Check only the first executable by path or inherited PATH. If missing,
-   suggest installation or correcting `:command`; never substitute. Trust
-   wrappers and shims under D11.
+1. Use `:command` (nonempty string vector) or `["act"]`. Check only the first
+   executable by path or inherited PATH. If missing, suggest installation or
+   correcting `:command`; never substitute (D11).
 2. Skip checkout and daemon checks if any of `--help`, `--version`, `--list`,
    `--graph`, `--validate`, `--bug-report`, `--man-page`, `--list-options` or
    `--dryrun` is true (`push -qh` includes help). Pass explicit hosts unprobed.
-3. For execution let act copy the edited tree. Compare effective Git selection
-   (`GIT_DIR`, parent discovery even without root `.git`) to default discovery in
-   that copy without host overrides. Require identical repository and worktree:
-   internal `other/.git` instead of root `.git` fails even at identical HEAD.
-   Delegate confirmed absence on both sides. Refuse mismatch, external,
-   indirect (including linked worktrees and dangling links), unreadable or
-   uncertain metadata before launch. Explain; suggest a regular clone with
-   intended edits. Never rewrite metadata or reconstruct workspaces.
-4. Nonblank `:docker-host` string wins. Otherwise `:runtime` defaults to
-   `:auto`: bind nonempty inherited `DOCKER_HOST` (even whitespace), else
-   try Docker before Podman. Explicit `:docker` or `:podman` ignores inherited
-   host and discovers only that runtime. Reject other runtimes. Never probe
-   bindings. Act must receive bound or discovered `DOCKER_HOST` unchanged,
-   assuming D11-compliant dispatch.
-5. Use the [ordered Docker candidates](task-decisions.md#docker-candidates).
-   Missing child prerequisites mean unavailable. Never manage credentials.
+3. Require [relocatable checkout identity](task-decisions.md#checkout-identity)
+   before execution. Explain refusals; suggest a regular clone with intended edits.
+   Let act copy edits; never reconstruct workspaces or rewrite Git metadata.
+4. Nonblank `:docker-host` string wins. Otherwise `:runtime` defaults to `:auto`:
+   bind nonempty inherited `DOCKER_HOST` (even whitespace), else try Docker
+   then Podman. Explicit `:docker`/`:podman` ignores inherited host and discovers
+   only that runtime. Reject other runtimes. Never probe bindings. Deliver
+   bound/discovered `DOCKER_HOST` unchanged to act (D11).
+5. Follow [Docker candidate order](task-decisions.md#docker-candidates).
+   Never manage credentials.
 6. Podman needs no Docker CLI. Linux: `unix://$XDG_RUNTIME_DIR/podman/podman.sock`.
    Diagnose missing or relative `XDG_RUNTIME_DIR`; advise an absolute runtime
    directory. macOS: inspect `{{.State}}` separately; only for `running` prefix
    scope's inspected absolute socket path with `unix://`. Only confirmed stopped
    gets exactly R4's two lines; starting/unknown means ordinary unavailability.
 
-Endpoint discovery requires a Docker API ping with act's prospective connection
-settings; socket activation is permitted (D9). Bound probe waits only.
-Close connections, terminate stalled probes and reap privately. Errors,
-nonzero exits, malformed results and timeouts mean unavailable. Exhaustion,
-missing tools and checkout refusals give stderr and status 1. Distinguish
-installation/startup from socket access/configuration; give R9 remedies
-including `systemctl --user start podman.socket` for unavailable Linux Podman.
+Discovery requires Docker API ping using prospective act settings (D9).
+Bound only probes. Close connections, terminate stalled processes and reap privately.
+Missing discovery prerequisites, errors, nonzero exits, malformed results
+and timeouts disable only the affected path. Exhausted alternatives, missing
+selected executable or checkout refusal: stderr, status 1. Give R4/R5/R9
+remedies distinguishing installation/startup from socket access/configuration.
 Never run remedies, change contexts or switch after selection.
 
 ## Launch and evidence (R9–R10; D5)
 
 Preserve unrelated variables; change child environments only. Call
-`launch/exit-status` once with the request (`:cmd`, `:inherit true`,
-child environment), prefix executable name and supplied starter
-(`babashka.process/process`). Only start exceptions yield `Could not run …` and 1. Wait exceptions escape;
+`launch/exit-status` once with request (`:cmd`, `:inherit true`, child environment),
+prefix executable name and supplied starter (`babashka.process/process`).
+Only start exceptions yield `Could not run …` and 1. Wait exceptions escape;
 streams and status pass unchanged, including wrapper failures.
 
-- `bb test`: cover R1–R9 branches, competing endpoints and forbidden calls.
-  Test pure transformations; inject observations and starters. Stall a controlled
-  probe subprocess; verify bounded termination, reaping and private streams.
-  Check explicit, inherited and discovered hosts at fake act, not just its wrapper.
-  Compare R2 launches with a wrapper consuming its own `--`: `-l` needs no
-  daemon, architecture overrides suppress defaults and `--help=bad` reaches act.
-- Consumer: compare `(run)` and `(run {})` using `bb act --help` with fake
-  PATH act, no host or services. Separately test execution with synthetic
-  `:docker-host` in an ordinary clone. Compare literal argv, environment,
-  stdin, raw stdout/stderr and statuses including 7.
-- Meet all three [implementation obligations](implementation.md) separately.
-  Exercise a real `needs` edge on both runtimes. Record native configuration
-  for default R8 revision/edit checks and verify intact host edits after
-  execution and linked refusal. Preserve checkout flags; never inject them.
-  Adoption requires an ordinary clone and library revision containing the
-  task; Aitiograph's independent `verify` cannot demonstrate dependencies.
-  Mark unavailable environments unverified. Document possible image prompts
-  after replacement, socket activation and exclusion of edits even on success
-  by native checkout overrides (CLI or `.actrc`) or workflow changes.
+### `bb test` without act or services
+
+Cover R1–R9 branches, competing endpoints and forbidden calls. Test pure
+transformations; inject observations and starters.
+
+- Assert zero observations and launches for empty `:docker-host` or invalid
+  `:runtime` alongside valid host. Confirm auto discovery with empty inherited host.
+- Lone `-W` or `--network` reaches fake act unchanged without checkout/daemon
+  checks. `-W -l`, `-l --list=false` and `-- -l --pull` require execution
+  checks. Consumed (`-W --pull`) and post-`--` flags retain defaults.
+- Include CLI `i` suppressing project `İ` (no combining dot).
+- Accept clones with symbolic HEAD; refuse absolute `core.worktree` naming
+  the current root or external `commondir` before launch.
+- Stall a subprocess and an accepting but silent Unix socket. Verify bounded
+  completion, reaping, private streams and connection closure. Give tests
+  independent deadlines and unconditional cleanup.
+- Compare repository `bb.edn` and consumer `(run)`/`(run {})` via `bb act --help`
+  with fake PATH act, no host. Exercise an ordinary clone with synthetic
+  `:docker-host`. Compare literal argv, environment, stdin, raw stdout/stderr
+  and statuses including 7. Check explicit/inherited/discovered hosts at fake act.
+- Distinguish PATH, explicit path and transparent wrapper (consuming its own
+  `--`) by invocation records. Compare daemon-free `-l`, CLI architecture
+  precedence and fake `--help=bad` diagnostic bytes and status. Separately
+  assert one failing wrapper invocation, exact missing-tool stderr and exit 127.
+
+### [Implementation evidence](implementation.md) — unavailable means unverified
+
+- Compare real act `--help=bad` diagnostics/status across those dispatches
+  under identical conditions. Repeat both empty-host cases with a working daemon.
+- Exercise real `needs` on both runtimes. Record native configuration for
+  default R8 revision/edit checks; verify intact host edits after execution
+  and linked refusal. Preserve checkout flags; never inject them.
+- Adoption requires an ordinary clone and library containing the task,
+  resolvable on host and inside runners. Aitiograph’s `verify` lacks `needs`.
+- Check README for consumer-owned installation/pinning (D11): wrappers/shims
+  must not install, update or embed act options; preserve operation, parsing,
+  argv and supplied environment including `DOCKER_HOST`. Document possible
+  image prompts after replacement, socket activation and successful runs
+  excluding edits through checkout overrides (CLI/`.actrc`) or workflow changes.
