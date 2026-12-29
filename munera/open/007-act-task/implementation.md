@@ -267,3 +267,38 @@ tests, 648 assertions, no failures or errors. Targeted cljfmt and clj-kondo
 passed.
 
 - EVIDENCE_OBLIGATION MET: Record real act results on Linux Docker and Apple silicon Podman for listing without runner startup, success, deliberate failure, selected job with dependencies and R8 clone and linked-worktree Git, revision, edit and refusal checks. Evidence: implementation.md § 5.3 — Apple silicon Podman matrix and Linux Docker matrix.
+
+### 6.1 — Aitiograph adoption
+
+Used an ordinary clone of Aitiograph `b4f0656` on `master` and applied
+[the registration patch](fixtures/aitiograph-act.patch) to its `bb.edn`
+(replay with `git apply --unidiff-zero`).
+Extracted `git archive 69b660b src deps.edn` into `local-bb-task-lib/`
+inside the clone, so native checkout made the same relative `:local/root`
+resolvable on the host and in the runners. The published library revision
+in Aitiograph's original config does not contain `act`. The patch is for
+local verification, not a permanent upstream dependency pin; the original
+Aitiograph worktree and its pre-existing edits were not touched.
+
+On macOS arm64, used bb 1.13.232, act 0.2.99 on PATH and Podman 6.2.1
+forwarding `unix:///var/run/docker.sock`. Used the default settings with
+unset `DOCKER_HOST`, isolated XDG config and closed stdin. Neither workflow
+was modified.
+
+| Command | Expected and observed (all exited 0) |
+|---|---|
+| `bb act -l` | Listed CI `verify` and API reference `check`. |
+| `bb act push` | Both jobs ran and passed. |
+| `bb act pull_request` | Both jobs ran and passed. |
+| `bb act -j verify` | Only `verify` ran and passed. |
+| `bb act -W .github/workflows/api-docs.yml` | Only `check` ran and passed. |
+
+Act reported success for `bb api-docs --check`, all tracked-file hooks,
+the Babashka store suite and JVM example/property tests in the applicable
+runs. Reviewed the registration and its formatting and lint checks passed.
+Extended the mock-free command assertion to also cover workflow-only
+selection with the event implicit. No library production changes.
+`bb test`: 87 tests, 649 assertions, no failures or errors. Targeted
+cljfmt and clj-kondo checks passed.
+
+- EVIDENCE_OBLIGATION MET: Verify Aitiograph registration, the five specified commands and both quality checks and API reference workflow passes. Evidence: implementation.md § 6.1 — Aitiograph adoption.

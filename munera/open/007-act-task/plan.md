@@ -96,7 +96,9 @@ committing to `native-local-edit`. Compare the printed runner HEAD with
 After 4, verify the consumer and documentation independently of the fixture
 runs. Confirm access to the external projects and library resolution before
 claiming adoption. Record file locations, revisions and results; a prior
-clean-clone report cannot substitute for runs with this task. Verify the
+clean-clone report cannot substitute for runs with this task. For local
+adoption before a published library revision is available, use a relative
+library snapshot inside the clone so act copies it into runners. Verify the
 library registration example in a disposable consumer independently of
 the external guidance updates.
 

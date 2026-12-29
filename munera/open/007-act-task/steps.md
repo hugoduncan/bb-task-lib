@@ -100,7 +100,7 @@ checks as unverified with the reason; continue independent work.
 
 ## 6. Adoption and documentation
 
-- [ ] **6.1** EVIDENCE_OBLIGATION (implementation.md:2, R10): register in
+- [x] **6.1** EVIDENCE_OBLIGATION (implementation.md:2, R10): register in
   Aitiograph `bb.edn` in an ordinary clone with this library resolvable on
   host and in runners. Record `bb act -l`, `bb act push`, `bb act pull_request`,
   `bb act -j verify`, `bb act -W .github/workflows/api-docs.yml` and verify
