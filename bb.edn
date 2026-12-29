@@ -1,5 +1,9 @@
 {:tasks
- {api-docs
+ {act
+  {:doc "Run GitHub Actions locally: bb act [event] [options]"
+   :requires ([hugoduncan.bb-task-lib.act :as act])
+   :task (act/run)}
+  api-docs
   {:doc "Generate doc/API.md or check it without writing with --check"
    :requires ([hugoduncan.bb-task-lib.api-docs :as api-docs])
    :task (api-docs/run)}

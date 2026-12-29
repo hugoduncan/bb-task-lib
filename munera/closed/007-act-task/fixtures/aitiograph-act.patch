@@ -1,0 +1,13 @@
+diff --git i/bb.edn w/bb.edn
+index ae49e55..7b7ca31 100644
+--- i/bb.edn
++++ w/bb.edn
+@@ -2 +2 @@
+-        {:git/sha "388aeb790434a6d266c9a67dd14cd8503505cbd0"}}
++        {:local/root "local-bb-task-lib"}}
+@@ -7,0 +8,5 @@
++  act
++  {:doc      "Run GitHub Actions locally"
++   :requires ([hugoduncan.bb-task-lib.act :as act])
++   :task     (act/run)}
++

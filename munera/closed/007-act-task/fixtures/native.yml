@@ -1,0 +1,22 @@
+name: Native act matrix
+on: push
+jobs:
+  prerequisite:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo native-need-ok
+  verify:
+    needs: prerequisite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          head=$(git rev-parse HEAD)
+          edit=$(cat marker.txt)
+          printf 'native-head=%s\n' "$head"
+          printf 'native-edit=%s\n' "$edit"
+          test "$edit" = native-local-edit
+  independent:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo native-independent-ok
