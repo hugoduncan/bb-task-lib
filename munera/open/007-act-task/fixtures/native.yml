@@ -16,3 +16,7 @@ jobs:
           printf 'native-head=%s\n' "$head"
           printf 'native-edit=%s\n' "$edit"
           test "$edit" = native-local-edit
+  independent:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo native-independent-ok

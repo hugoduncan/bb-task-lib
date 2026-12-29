@@ -75,6 +75,8 @@
     (let [fixture (fixture! base)
           expected (invoke repo fixture ["--help"])]
       (assert-streams expected 0)
+      (is (= [(str (fs/real-path repo)) "unset" "preserve me"]
+             (nul-record expected "env")))
       (is (= "--help" (peek (nul-record expected "argv"))))
       (doseq [form ['(act/run) '(act/run {})]]
         (testing (str form)
@@ -100,6 +102,26 @@
           "-c" "commit.gpgSign=false" "commit" "--allow-empty" "-m" "fixture")
     (git! base "clone" "--template=" "--no-local" (str origin) (str root))
     root))
+
+(deftest missing-git-test
+  ;; Distinguish a missing prerequisite from both an unsafe and an absent checkout.
+  (fs/with-temp-dir [base {}]
+    (let [{:keys [bin] :as fixture} (fixture! base)
+          clone (clone! base fixture)]
+      (fs/delete (fs/path bin "git"))
+      (doseq [tool ["docker" "podman"]]
+        (executable! bin tool "echo probe >> \"$RECORD/discovery\"\nexit 1\n"))
+      (doseq [root [clone base]]
+        (testing (str root)
+          (consumer! root '(act/run))
+          (let [result (invoke root fixture ["push"])
+                error (String. ^bytes (:err result) "UTF-8")]
+            (is (= 1 (:exit result)))
+            (is (empty? (:out result)))
+            (is (re-find #"(?i)\bgit\b" error))
+            (is (re-find #"(?i)install|add .*path" error))
+            (is (not (re-find #"regular clone" error)))
+            (is (empty? (:records result)))))))))
 
 (deftest clone-invocation-test
   ;; A regular clone launches with literal argv and honors explicit and inherited hosts.
@@ -162,8 +184,11 @@
           (let [result (invoke base (assoc fixture :env env) ["--help"])]
             (is (= 1 (:exit result)))
             (is (empty? (:out result)))
-            (is (= (str "Executable not found: " program ". Install act or correct :command.\n")
-                   (String. ^bytes (:err result) "UTF-8")))
+            (let [error (String. ^bytes (:err result) "UTF-8")
+                  problem (first (str/split error #"[.\n;]"))]
+              (is (re-find #"(?i)not found|cannot find|missing|unavailable" problem))
+              (is (re-find (re-pattern (str "(?<![\\w-])" program "(?![\\w-])")) problem))
+              (is (re-find #"(?i)install|(?:correct|configure|set|check)\s+:command" error)))
             (is (empty? (:records result)))))))))
 
 (deftest command-dispatch-test

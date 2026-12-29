@@ -2,10 +2,10 @@
   "Run GitHub Actions locally with act."
   (:require [babashka.fs :as fs]
             [babashka.process :as proc]
-            [clojure.java.io :as io]
             [clojure.string :as str]
             [hugoduncan.bb-task-lib.launch :as launch])
-  (:import [java.lang ProcessBuilder]
+  (:import [java.io ByteArrayOutputStream]
+           [java.lang ProcessBuilder]
            [java.net StandardProtocolFamily UnixDomainSocketAddress]
            [java.nio ByteBuffer]
            [java.nio.channels Channels SocketChannel]
@@ -66,12 +66,15 @@
 (defn- validate-invocation
   "Return normalized settings or a status-2 error to report before observations."
   [argv opts]
-  (if-let [message (if (map? opts)
-                     (or (some #(setting-error opts %) setting-rules)
-                         (argument-error argv))
-                     "Supply act task options as a map.")]
-    {:status 2 :error message}
-    {:settings (merge defaults (select-keys opts (mapv first setting-rules)))}))
+  (if-not (map? opts)
+    {:status 2 :error "Supply act task options as a map."}
+    ;; The caller's map may not support keyword lookups (e.g. sorted string keys).
+    (let [known (into #{} (map first) setting-rules)
+          settings (into {} (filter #(known (key %))) opts)]
+      (if-let [message (or (some #(setting-error settings %) setting-rules)
+                           (argument-error argv))]
+        {:status 2 :error message}
+        {:settings (merge defaults settings)}))))
 
 ;;; Root flag arities from act v0.2.99, including Cobra's help and version.
 
@@ -107,7 +110,11 @@
   {"1" true "t" true "T" true "true" true "TRUE" true "True" true
    "0" false "f" false "F" false "false" false "FALSE" false "False" false})
 
-(defn- short-flag [shorts]
+(defn- short-flag
+  "Return [flag] for a bare flag, [flag attached] for an operand or
+   [flag nil suffix] to continue scanning the cluster. Only strip = when
+   followed by a value: pflag treats the entire suffix of -W= as \"=\"."
+  [shorts]
   (let [flag (short-flags (first shorts))
         suffix (subs shorts 1)]
     (cond
@@ -130,6 +137,8 @@
                                      (str/split (subs arg 2) #"=" 2)
                                      (and (str/starts-with? arg "-") (< 1 (count arg)))
                                      (short-flag (subs arg 1)))
+            ;; A cluster continuation already consumed the token, so remaining
+            ;; (not more) starts at the next possible separate operand.
             tail (if shorts remaining more)]
         (cond
           (boolean-flags flag)
@@ -173,15 +182,17 @@
   {"aarch64" "linux/arm64" "arm64" "linux/arm64"
    "amd64" "linux/amd64" "x86_64" "linux/amd64"})
 
+(defn- architecture-selection [{:keys [architecture]} {:keys [flags]}]
+  (when-not (contains? flags "container-architecture")
+    (if (= :native architecture) {:native? true} {:value architecture})))
+
 (defn- command-argv
   "Build the literal child command from validated settings and scanned user argv.
    Host architecture is only needed for an unsuppressed :native setting."
-  [{:keys [command platforms architecture network pull? mount-daemon-socket?]}
-   {:keys [flags]} argv host-arch]
-  (let [runner-arch (when-not (contains? flags "container-architecture")
-                      (if (= :native architecture)
-                        (get native-architectures host-arch)
-                        architecture))]
+  [{:keys [command platforms network pull? mount-daemon-socket?] :as settings}
+   {:keys [flags] :as scan} argv host-arch]
+  (let [{:keys [native? value]} (architecture-selection settings scan)
+        runner-arch (if native? (get native-architectures host-arch) value)]
     (into (cond-> (into command (platform-args platforms (get flags "platform")))
             runner-arch (conj (str "--container-architecture=" runner-arch))
             (not (contains? flags "network")) (conj (str "--network=" network))
@@ -208,31 +219,41 @@
         (.destroyForcibly process)
         (.waitFor process)))))
 
-(defn- probe-output [file]
-  (with-open [input (io/input-stream file)]
-    (let [limit (* 1024 1024)
-          bytes (.readNBytes input (inc limit))]
-      (when (<= (alength bytes) limit)
-        (String. bytes "UTF-8")))))
+(def ^:private capture-limit (* 1024 1024))
+
+(defn- capture-available! [input buffer]
+  ;; Never block waiting for EOF: descendants can inherit a probe's pipes.
+  (let [n (min (.available input) (- (inc capture-limit) (.size buffer)))]
+    (when (pos? n)
+      (.write buffer (.readNBytes input n))
+      true)))
+
+(defn- capture-probe [process]
+  (let [deadline (+ (System/nanoTime) (* 1000000 probe-timeout-ms))
+        out (ByteArrayOutputStream.)
+        err (ByteArrayOutputStream.)]
+    (loop []
+      ;; Drain both pipes each turn, including the final bytes after exit.
+      (let [running? (.isAlive process)
+            stdout? (capture-available! (.getInputStream process) out)
+            stderr? (capture-available! (.getErrorStream process) err)]
+        (cond
+          (or (> (.size out) capture-limit) (> (.size err) capture-limit)
+              (>= (System/nanoTime) deadline)) nil
+          (or stdout? stderr?) (recur)
+          running? (do (.waitFor process 1 TimeUnit/MILLISECONDS) (recur))
+          :else {:exit (.exitValue process)
+                 :out (.toString out "UTF-8") :err (.toString err "UTF-8")})))))
 
 (defn- inspect-command [cmd env]
   (try
-    ;; Files keep inherited pipes from extending the deadline during stream capture.
-    (fs/with-temp-dir [dir {}]
-      (let [out (fs/file dir "out")
-            err (fs/file dir "err")
-            builder (doto (ProcessBuilder. ^java.util.List cmd)
-                      (.redirectInput (fs/file "/dev/null"))
-                      (.redirectOutput out)
-                      (.redirectError err))]
-        (doto (.environment builder) (.clear) (.putAll env))
-        (let [process (.start builder)]
-          (try
-            (when (.waitFor process probe-timeout-ms TimeUnit/MILLISECONDS)
-              (when-let [stdout (probe-output out)]
-                (when-let [stderr (probe-output err)]
-                  {:exit (.exitValue process) :out stdout :err stderr})))
-            (finally (reap-probe! process))))))
+    (let [builder (doto (ProcessBuilder. ^java.util.List cmd)
+                    (.redirectInput (fs/file "/dev/null")))]
+      (doto (.environment builder) (.clear) (.putAll env))
+      (let [process (.start builder)]
+        (try
+          (capture-probe process)
+          (finally (reap-probe! process)))))
     (catch java.io.IOException _ nil)))
 
 ;;; Checkout identity
@@ -282,7 +303,8 @@
           (str/starts-with? key "includeif.")
           (= key "extensions.partialclone")
           (and (str/starts-with? key "remote.")
-               (str/ends-with? key ".promisor"))))))
+               (or (str/ends-with? key ".promisor")
+                   (str/ends-with? key ".partialclonefilter")))))))
 
 (defn- local-config? [root env git-dir]
   (every? (fn [name]
@@ -298,24 +320,28 @@
           ["config" "config.worktree"]))
 
 (defn- local-metadata? [git-dir]
-  (and (every? #(= :absent (path-kind (fs/path git-dir %)))
-               ["commondir" "objects/info/alternates" "objects/info/http-alternates"])
-       ;; Walk without following links, including links inside objects or refs.
-       (let [readable? (volatile! true)
-             reject! (fn [_ _] (vreset! readable? false) :terminate)]
-         (fs/walk-file-tree
-          git-dir
-          {:pre-visit-dir (fn [path _]
-                            (if (and (fs/readable? path) (fs/executable? path))
-                              :continue
-                              (reject! path nil)))
-           :visit-file (fn [path attrs]
-                         (if (and (.isRegularFile ^BasicFileAttributes attrs)
-                                  (fs/readable? path))
-                           :continue
-                           (reject! path nil)))
-           :visit-file-failed reject!})
-         @readable?)))
+  ;; Check prohibited paths during the non-following walk: even a no-follow
+  ;; lookup of alternates could otherwise traverse a linked objects/info.
+  (let [safe? (volatile! true)
+        reject! (fn [_ _] (vreset! safe? false) :terminate)
+        allowed? (fn [path]
+                   (let [relative (str (fs/relativize git-dir path))]
+                     (not (or (#{"commondir" "objects/info/alternates"
+                                 "objects/info/http-alternates"} relative)
+                              (re-matches #"objects/pack/pack-[^/]*\.promisor" relative)))))]
+    (fs/walk-file-tree
+     git-dir
+     {:pre-visit-dir (fn [path _]
+                       (if (and (allowed? path) (fs/readable? path) (fs/executable? path))
+                         :continue
+                         (reject! path nil)))
+      :visit-file (fn [path attrs]
+                    (if (and (.isRegularFile ^BasicFileAttributes attrs)
+                             (allowed? path) (fs/readable? path))
+                      :continue
+                      (reject! path nil)))
+      :visit-file-failed reject!})
+    @safe?))
 
 (defn- checkout-error [root env]
   (try
@@ -349,8 +375,10 @@
       "Could not verify the project's Git checkout.")))
 
 (defn- check-checkout [root env]
-  (when-let [reason (checkout-error root env)]
-    (str reason " Run bb act from a regular clone with the intended edits.")))
+  (if-not (find-tool "git" env)
+    "Git executable not found. Install Git or add git to PATH."
+    (when-let [reason (checkout-error root env)]
+      (str reason " Run bb act from a regular clone with the intended edits."))))
 
 ;;; Runtime selection
 
@@ -364,8 +392,8 @@
       (when (absolute-unix-path? path) path))))
 
 (def ^:private successful-ping-headers
-  (re-pattern (str "HTTP/1\\.[01] 200 [^\r\n]*\r\n"
-                   "(?:[!#$%&'*+.^_`|~0-9A-Za-z-]+:[^\r\n]*\r\n)*\r\n")))
+  (re-pattern (str "HTTP/1\\.[01] 200 [\t\\x20-\\x7e\\x80-\\xff]*\r\n"
+                   "(?:[!#$%&'*+.^_`|~0-9A-Za-z-]+:[\t\\x20-\\x7e\\x80-\\xff]*\r\n)*\r\n")))
 
 (defn- ping-response? [input]
   ;; HEAD /_ping has no body. Require a complete, bounded HTTP header block.
@@ -379,19 +407,21 @@
               (boolean (re-matches successful-ping-headers (str headers)))
               (recur))))))))
 
+(defn- exchange-ping [socket path]
+  (.connect socket (UnixDomainSocketAddress/of ^String path))
+  (let [request (ByteBuffer/wrap
+                 (.getBytes "HEAD /_ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+                            "US-ASCII"))]
+    (while (.hasRemaining request) (.write socket request)))
+  (ping-response? (Channels/newInputStream socket)))
+
 (defn- ping [env]
   (when-let [path (unix-endpoint-path (get env "DOCKER_HOST"))]
     (try
       (with-open [socket (SocketChannel/open StandardProtocolFamily/UNIX)]
         (let [probe (future
-                      (try
-                        (.connect socket (UnixDomainSocketAddress/of ^String path))
-                        (let [request (ByteBuffer/wrap
-                                       (.getBytes "HEAD /_ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
-                                                  "US-ASCII"))]
-                          (while (.hasRemaining request) (.write socket request)))
-                        (ping-response? (Channels/newInputStream socket))
-                        (catch java.io.IOException _ false)))]
+                      (try (exchange-ping socket path)
+                           (catch java.io.IOException _ false)))]
           (try
             (true? (deref probe probe-timeout-ms false))
             (finally (future-cancel probe)))))
@@ -416,21 +446,23 @@
         [[(get env "XDG_RUNTIME_DIR") "/docker.sock"]
          [(get env "HOME") "/.docker/run/docker.sock"]]))
 
+(defn- docker-candidates [env {:keys [find-tool inspect]}]
+  (if-let [docker (find-tool "docker" env)]
+    (when-let [endpoint (context-endpoint
+                         (inspect [docker "context" "inspect" "--format"
+                                   "{{.Endpoints.docker.Host}}"]
+                                  (dissoc env "DOCKER_HOST")))]
+      [endpoint])
+    (docker-socket-candidates env)))
+
 (defn- discover-docker
   "Return the first reachable Docker endpoint, or an actionable setup error."
-  [env {:keys [find-tool inspect ping]}]
-  (let [candidates (if-let [docker (find-tool "docker" env)]
-                     (when-let [endpoint
-                                (context-endpoint
-                                 (inspect [docker "context" "inspect" "--format"
-                                           "{{.Endpoints.docker.Host}}"]
-                                          (dissoc env "DOCKER_HOST")))]
-                       [endpoint])
-                     (docker-socket-candidates env))]
-    (if-let [endpoint (some #(when (ping (assoc env "DOCKER_HOST" %)) %) candidates)]
-      {:docker-host endpoint}
-      {:error (str "Docker is unavailable. Start Docker and check local socket access, "
-                   "or configure a Unix Docker context or :docker-host.")})))
+  [env {:keys [ping] :as observations}]
+  (if-let [endpoint (some #(when (ping (assoc env "DOCKER_HOST" %)) %)
+                          (docker-candidates env observations))]
+    {:docker-host endpoint}
+    {:error (str "Docker is unavailable. Start Docker and check local socket access, "
+                 "or configure a Unix Docker context or :docker-host.")}))
 
 (defn- podman-socket-result [endpoint env ping remedy]
   (if (and endpoint (ping (assoc env "DOCKER_HOST" endpoint)))
@@ -472,11 +504,11 @@
     {:docker-host binding}
     (case runtime
       :docker (discover-docker env observations)
-      :podman (discover-podman env)
+      :podman (discover-podman env observations)
       :auto (let [docker (discover-docker env observations)]
               (if (:docker-host docker)
                 docker
-                (let [podman (discover-podman env)]
+                (let [podman (discover-podman env observations)]
                   (if (:docker-host podman)
                     podman
                     {:error (str (:error docker) "\n" (:error podman))})))))))
@@ -486,12 +518,13 @@
 (defn- local-observations
   "Supply host observations without reading the host until requested."
   []
-  (let [discovery {:find-tool find-tool :inspect inspect-command :ping ping}]
-    (assoc discovery
-           :environment #(into {} (System/getenv))
-           :host-architecture #(System/getProperty "os.arch")
-           :checkout-error #(check-checkout "." %)
-           :discover-podman #(discover-podman (System/getProperty "os.name") % discovery))))
+  {:find-tool find-tool :inspect inspect-command :ping ping
+   :environment #(into {} (System/getenv))
+   :host-architecture #(System/getProperty "os.arch")
+   :checkout-error #(check-checkout "." %)
+   :os-name #(System/getProperty "os.name")
+   :discover-podman (fn [env observations]
+                      (discover-podman ((:os-name observations)) env observations))})
 
 (defn- report-error [status message]
   (binding [*out* *err*]
@@ -518,12 +551,11 @@
         (if-not (find-tool program env)
           (report-error 1 (str "Executable not found: " program
                                ". Install act or correct :command."))
-          (let [{:keys [flags] :as scan} (scan-argv argv)
+          (let [scan (scan-argv argv)
                 prepared (launch-settings settings scan env observations)]
             (if-let [setup-error (:error prepared)]
               (report-error 1 setup-error)
-              (let [host-arch (when (and (= :native (:architecture settings))
-                                         (not (contains? flags "container-architecture")))
+              (let [host-arch (when (:native? (architecture-selection settings scan))
                                 (host-architecture))]
                 (launch/exit-status
                  {:cmd (command-argv settings scan argv host-arch)

@@ -114,3 +114,117 @@ checks as unverified with the reason; continue independent work.
 
   - [x] Library README guidance and registration smoke check.
   - [x] Project Tooling Setup README and act skill recommendation and verification.
+
+## 7. Assessment — Blocking and Material
+
+- [x] Blocking `review-task-implementation-01` — Refuse filter-only remotes and promisor pack markers before discovery.
+- [x] Blocking `task-test-review-01` — Exercise missing Git with and without a clone, retaining Git-free bypass.
+- [x] Material `review-task-implementation-02` — Diagnose missing Git with installation and PATH advice.
+- [x] Material `code-shaper-U4-01` — Separate the Git prerequisite from uncertain checkout observations.
+- [x] Material `review-task-implementation-03` — Ignore unknown keys regardless of options comparator.
+- [x] Material `code-shaper-U4-02` — Check prohibited metadata during the non-following walk.
+- [x] Material `review-task-implementation-04` — Reject forbidden HTTP controls; preserve fallback and binding.
+- [x] Material `code-shaper-U5-01` — Bound reason and value characters while retaining tabs.
+- [x] Material `task-test-review-02` — Reject Linux tool lookups and inspections on both socket outcomes.
+- [x] Material `test-shaper-U7-01` — Observe no administration during real rootless API probes.
+
+## 8. Assessment — Advisory
+
+- [x] Advisory `code-shaper-U1-01` — Collect recognised entries before keyword lookup.
+- [x] Advisory `review-task-implementation-06` — Exclude descendant lookups through objects and info links.
+- [x] Advisory `review-task-implementation-11` — Forbid even ignored commands with a valid runtime directory.
+- [x] Advisory `task-test-review-04` — Accept explicit :native as well as omission.
+- [x] Advisory `review-task-implementation-13` — Check corrective meaning and confidentiality, not prose.
+- [x] Advisory `task-test-review-03` — Require the actual offending option before observations.
+- [x] Advisory `test-shaper-U1-01` — Match invalid inputs to their own guidance.
+- [x] Advisory `test-shaper-U8-01` — Reject swapped task diagnostics.
+- [x] Advisory `task-test-review-05` — Distinguish independent bypass flags and consumed separators.
+- [x] Advisory `test-shaper-U2-01` — Contrast -W -- -l with an actual delimiter.
+- [x] Advisory `code-shaper-U2-01` — Explain short flag operands and verify -qW -l.
+- [x] Advisory `test-shaper-U2-02` — Launch malformed bypasses without host bindings.
+- [x] Advisory `review-task-implementation-07` — Verify pull and scalar overrides independently.
+- [x] Advisory `task-test-review-06` — Keep pull and socket settings on isolated network override.
+- [x] Advisory `test-shaper-U3-01` — Verify pull alone retains socket suppression.
+- [x] Advisory `test-shaper-U3-02` — Check isolated CLI contributions with literal argv.
+- [x] Advisory `task-test-review-07` — Keep original Zulu spelling and order.
+- [x] Advisory `test-shaper-U3-03` — Sort Zulu before alpha, not by folded labels.
+- [x] Advisory `code-shaper-U3-01` — Share effective architecture selection in request building.
+- [x] Advisory `code-shaper-U8-01` — Gate host detection on the shared architecture decision.
+- [x] Advisory `code-shaper-U9-01` — Preserve architecture precedence through wrapper dispatch.
+- [x] Advisory `code-shaper-U10-01` — Preserve native and explicit architecture workflow requests.
+- [x] Advisory `review-task-implementation-08` — Refuse a redirected GIT_INDEX_FILE.
+- [x] Advisory `task-test-review-08` — Verify external index and linked objects with snapshots.
+- [x] Advisory `test-shaper-U4-01` — Exercise selection of origin/.git/index.
+- [x] Advisory `test-shaper-U4-03` — Refuse an independent refs/heads/redirect link.
+- [x] Advisory `code-shaper-U4-03` — Check index path independently of Git directory selection.
+- [x] Advisory `task-test-review-09` — Verify prefix-only executable lookup on bypass and refusal.
+- [x] Advisory `test-shaper-U4-02` — Forbid discovery lookups on checkout refusal.
+- [x] Advisory `test-shaper-U8-02` — Assert complete lookup lists before launch.
+- [x] Advisory `test-shaper-U9-01` — Reject lookup of opaque prefix arguments.
+- [x] Advisory `review-task-implementation-09` — Bound retained command output during inspection.
+- [x] Advisory `code-shaper-U5-02` — Drain both streams and reap sustained writers.
+- [x] Advisory `review-task-implementation-10` — Verify exact capture and HTTP limits.
+- [x] Advisory `task-test-review-10` — Accept each limit and reject one byte more.
+- [x] Advisory `test-shaper-U5-01` — Cover both streams and complete header blocks including CRLF.
+- [x] Advisory `test-shaper-U5-02` — Distinguish two-second deadlines from five seconds.
+- [x] Advisory `task-test-review-11` — Exclude an omitted inherited sentinel from inspection.
+- [x] Advisory `code-shaper-U5-03` — Separate synchronous exchange from socket lifetime and deadline.
+- [x] Advisory `task-test-review-12` — Stop at the first of three reachable sockets.
+- [x] Advisory `test-shaper-U6-01` — Stop at the XDG socket before a reachable home socket.
+- [x] Advisory `review-task-implementation-12` — Check both real remedies on automatic exhaustion.
+- [x] Advisory `task-test-review-13` — Verify actionable Docker and machine socket errors.
+- [x] Advisory `test-shaper-U6-02` — Check startup, access or configuration guidance for Docker.
+- [x] Advisory `test-shaper-U7-02` — Verify both machine failure traces before reset.
+- [x] Advisory `task-test-review-14` — Require FreeBSD binding advice without probes.
+- [x] Advisory `test-shaper-U10-02` — Check the entire empty-host rootless context trace.
+- [x] Advisory `code-shaper-U6-01` — Separate Docker candidate acquisition from ordered pings.
+- [x] Advisory `code-shaper-U6-02` — Supply current discovery observations to both paths.
+- [x] Advisory `code-shaper-U7-01` — Verify forced and fallback Podman substitutions on both OS paths.
+- [x] Advisory `task-test-review-15` — Verify repository cwd, unset host and sentinel.
+- [x] Advisory `test-shaper-U8-03` — Compare registration environments alongside argv and streams.
+- [x] Advisory `task-test-review-16` — Distinguish start failure from identical escaping wait exception.
+- [x] Advisory `test-shaper-U6-03` — Check one bound request per exceptional path.
+- [x] Advisory `review-task-implementation-14` — Check bypass host absence independent of map representation.
+- [x] Advisory `test-shaper-U10-01` — Fixture only: add independent job emitting native-independent-ok.
+- [x] Advisory `review-task-implementation-16` — Distinguish preloading and forced refresh.
+- [x] Advisory `review-task-docs-01` — Explain --pull=false without promising offline operation.
+- [x] Advisory `review-task-docs-02` — Explain validation before precedence and observations.
+- [x] Advisory `review-task-docs-03` — Distinguish scalar and platform precedence.
+- [x] Advisory `review-task-docs-04` — Qualify checkout and runtime checks by operation.
+- [x] Advisory `review-task-docs-05` — Explain endpoint discovery and Podman prerequisites.
+- [x] Advisory `review-task-docs-06` — Explain per-probe deadlines versus launch.
+- [x] Advisory `review-task-docs-07` — Explain conservative checkout refusal conditions.
+- [x] Advisory `review-task-docs-08` — Explain checkout steps and local source visibility.
+- [x] Advisory `review-task-docs-09` — Explain runner-visible Babashka dependencies.
+- [x] Advisory `review-task-docs-10` — Document lookup, start, child and wait failures.
+
+## 9. Held — Advisory (locations at 6d26cb1)
+
+- [ ] Advisory `review-task-implementation-05` — D1 delegates CLI validation;
+  design.md:36–46, plan.md:25–28, steps.md:19–22 and `src/hugoduncan/bb_task_lib/act.clj`:90–99,135–144,501–508
+  do not settle numeric bypass. Execution checks may mask act's errors for
+  `--concurrent-jobs=bad` and `--cache-server-port=65536`. Design/requester:
+  decide whether conversion bypass is boolean-only (clarify design.md:44–46,
+  unchanged scanner) or includes numbers (agree bounded rules and verify both
+  cases in `test/hugoduncan/bb_task_lib/act_test.clj`:68–76,298–316 with
+  unchanged argv and no checkout or runtime observations).
+- [ ] Advisory `review-task-implementation-15` — plan.md:87–92, fixtures/native.yml:12–18,
+  implementation.md:180–184,257–261 lack committed marker baselines; historical
+  disposable clones cannot supply them. Next step 5.3 on Apple silicon Podman
+  and Linux Docker: append `git show HEAD:marker.txt` (must differ from
+  `native-local-edit`), host working marker and unrestricted and `-j verify`
+  outputs (all three `native-local-edit`), matching HEAD and intact snapshots.
+- [ ] Advisory `task-test-review-17` — matching edits alone in implementation.md:180–184,257–261
+  do not distinguish committed content from an edit (plan.md:87–92,
+  fixtures/native.yml:12–18). Historical baselines cannot be inferred. Next
+  step 5.3 on Apple silicon Podman and Linux Docker: append `git show HEAD:marker.txt`
+  distinct from `native-local-edit`, host working marker and both unrestricted
+  and `-j verify` runner markers equal to that edit, matching HEAD and unchanged snapshots.
+- [ ] Advisory `test-shaper-U10-01` (native execution only) — fixtures/native.yml:3–18,
+  steps.md:90–96 and implementation.md:175–176,252–253 previously had only
+  prerequisite and verify, so exclusion is unproven. Next step 5.3 on Apple
+  silicon Podman and Linux Docker: run `-W .github/workflows/matrix.yml`
+  with and without `-j verify`. Require `native-independent-ok` only without
+  selection; both must show `native-need-ok`, matching host and runner HEAD
+  and `native-local-edit`. Append real outcomes or mark unavailable platforms
+  unverified; fixture structure and argv tests cannot establish this.

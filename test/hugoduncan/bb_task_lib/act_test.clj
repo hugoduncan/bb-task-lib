@@ -1,5 +1,6 @@
 (ns hugoduncan.bb-task-lib.act-test
   (:require [babashka.process :as proc]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [hugoduncan.bb-task-lib.act :as act]))
 
@@ -13,6 +14,10 @@
                      :pull? false
                      :mount-daemon-socket? false}}
          (#'act/validate-invocation nil {})
+         (#'act/validate-invocation [] {"unknown" 42})
+         (#'act/validate-invocation [] (sorted-map "unknown" 42))
+         (#'act/validate-invocation [] (sorted-map "unknown" "ignored"))
+         (#'act/validate-invocation [] {:architecture :native})
          (#'act/validate-invocation ["" "-l"] {:unknown "\u0000"})))
   (testing "valid explicit inputs survive without cleaning or merging"
     (let [opts {:command ["/path with spaces/act" "" "--"]
@@ -25,28 +30,43 @@
                 :mount-daemon-socket? true}]
       (is (= {:settings opts} (#'act/validate-invocation ["-W" "a ; b"] opts))))))
 
+(def ^:private nonblank-string [#"(?i)non[- ]?blank|not (?:be )?blank" #"(?i)string"])
+(def ^:private runtime-values [#":auto\b" #":docker\b" #":podman\b"])
+(def ^:private remove-nul [#"(?i)\bNUL\b" #"(?i)remove|strip|without|no |not .*allow"])
+
+(defn- assert-advice [message subject guidance]
+  (is (re-find subject message))
+  (doseq [meaning guidance] (is (re-find meaning message)))
+  (is (not (re-find #"private|secret|:invalid|\u0000|unix:///socket|:amd64|:linux/amd64|\b123\b"
+                    message))))
+
+(defn- assert-invalid [{:keys [status error]} setting guidance]
+  (is (= 2 status))
+  (assert-advice error (if (keyword? setting) (re-pattern (str "\\Q" setting "\\E")) setting)
+                 guidance))
+
 (deftest invalid-settings-test
   ;; Invalid recognized settings fail even when a host or CLI flag would win.
   (doseq [opts [nil [] "private-options"]]
-    (is (= {:status 2 :error "Supply act task options as a map."}
-           (#'act/validate-invocation [] opts))))
-  (doseq [[setting invalid-values required-form]
-          [[:command [[] '("act") [123]] "a nonempty vector of strings"]
-           [:runtime [:private-runtime "docker"] ":auto, :docker or :podman"]
-           [:docker-host ["" " \t" 123] "a nonblank string"]
-           [:platforms [[] {123 "image"} {"label" :private-image}] "a map from strings to strings"]
-           [:architecture ["" " \t" :amd64 :linux/amd64 123] ":native or a nonblank string"]
-           [:network [:private-network] "a string"]
-           [:pull? ["false" 0] "a boolean"]
-           [:mount-daemon-socket? ["true" 1] "a boolean"]]
+    (assert-invalid (#'act/validate-invocation [] opts) #"(?i)options" [#"(?i)\bmap\b"]))
+  (doseq [[setting invalid-values guidance]
+          [[:command [[] '("act") [123]] [#"(?i)non[- ]?empty|at least one" #"vector" #"string"]]
+           [:runtime [:private-runtime "docker"] runtime-values]
+           [:docker-host ["" " \t" 123] nonblank-string]
+           [:platforms [[] {123 "image"} {"label" :private-image}]
+            [#"(?i)map" #"(?i)string.*string|string (?:keys and values|keys and vals)"]]
+           [:architecture ["" " \t" :amd64 :linux/amd64 123] (conj nonblank-string #":native\b")]
+           [:network [:private-network] [#"(?i)string"]]
+           [:pull? ["false" 0] [#"(?i)boolean|true.*false"]]
+           [:mount-daemon-socket? ["true" 1] [#"(?i)boolean|true.*false"]]]
           value (conj invalid-values nil)]
-    (is (= {:status 2 :error (str "Set " setting " to " required-form ".")}
-           (#'act/validate-invocation ["--help" "--pull" "--network=host"
-                                       "--container-daemon-socket=/socket"
-                                       "--container-architecture=linux/amd64"
-                                       "--platform=label=image"]
-                                      (assoc {:docker-host "unix:///socket"} setting value)))
-        (str "Expected validation of " setting " for " (pr-str value)))))
+    (testing (str "Expected validation of " setting " for " (pr-str value))
+      (assert-invalid (#'act/validate-invocation ["--help" "--pull" "--network=host"
+                                                  "--container-daemon-socket=/socket"
+                                                  "--container-architecture=linux/amd64"
+                                                  "--platform=label=image"]
+                                                 (assoc {:docker-host "unix:///socket"} setting value))
+                      setting guidance))))
 
 (deftest nul-and-argument-validation-test
   ;; Non-string arguments and NULs cannot cross the process boundary.
@@ -58,12 +78,11 @@
                              [:docker-host nul-value]
                              [:architecture nul-value]
                              [:network nul-value]]]
-      (is (= {:status 2 :error (str "Remove NUL characters from " setting ".")}
-             (#'act/validate-invocation [] {setting value}))))
-    (is (= {:status 2 :error "Remove NUL characters from argument 3."}
-           (#'act/validate-invocation ["--help" "--" nul-value] {}))))
-  (is (= {:status 2 :error "Supply argument 2 as a string."}
-         (#'act/validate-invocation ["--help" :private-value] {}))))
+      (assert-invalid (#'act/validate-invocation [] {setting value}) setting remove-nul))
+    (assert-invalid (#'act/validate-invocation ["--help" "--" nul-value] {})
+                    #"(?i)argument 3\b" remove-nul))
+  (assert-invalid (#'act/validate-invocation ["--help" :private-value] {})
+                  #"(?i)argument 2\b" [#"(?i)string"]))
 
 (deftest daemon-free-arguments-test
   ;; Operations and malformed flags reach act without execution prerequisites.
@@ -71,7 +90,7 @@
                 ["--bug-report"] ["--man-page"] ["--list-options"] ["--dryrun"]
                 ["pull_request" "-l"] ["push" "-qh"] ["-n"] ["-g"]
                 ["--help=bad"] ["--help=bad" "--help=false"] ["--strict=TrUe"]
-                ["--pull=bad" "--pull=false"]
+                ["--pull=bad" "--pull=false"] ["-W" "--" "-l"] ["--help" "--list=false"]
                 ["--list="] ["-W"] ["--network"] ["--unknown" "-l"] ["-Xl"]]]
     (is (false? (:execution? (#'act/scan-argv argv))) (pr-str argv))))
 
@@ -79,7 +98,7 @@
   ;; Operands and tokens beyond the separator cannot bypass prerequisites.
   (doseq [argv [[] ["-h=F"] ["-W" "-l"] ["-W-l"] ["--workflows=-l"]
                 ["-l" "--list=false"] ["--" "-l" "--pull"]
-                ["-W" "--" "push"] ["-W" "--pull"] ["--unknown=-l"] ["-"]]]
+                ["-qW" "-l"] ["-W" "--pull"] ["--unknown=-l"] ["-"]]]
     (is (true? (:execution? (#'act/scan-argv argv))) (pr-str argv))))
 
 (deftest argv-override-facts-test
@@ -120,6 +139,9 @@
                                         "--container-daemon-socket" "-"]))
            (command-for {:platforms {}} [] host))
         host))
+  (is (= ["act" "--platform=ubuntu-latest=ghcr.io/catthehacker/ubuntu:act-24.04"
+          "--network=bridge" "--pull=true" "--container-daemon-socket" "-"]
+         (command-for {:pull? true} [] "unknown")))
   (doseq [arch ["linux/amd64" "unfamiliar/architecture" "--trust-project-actrc"]]
     (is (= ["act" (str "--container-architecture=" arch)
             "--network=--trust-project-actrc" "--pull=true"]
@@ -130,6 +152,18 @@
 
 (deftest command-scalar-overrides-test
   ;; Only parsed CLI flags suppress settings; consumed and post-delimiter tokens do not.
+  (is (= ["act" "--pull=true" "--container-daemon-socket" "-" "--network=host"]
+         (command-for {:platforms {} :pull? true} ["--network=host"] "unknown")))
+  (doseq [[flag expected]
+          [["--network=host" ["act" "--container-architecture=linux/arm64" "--pull=false"
+                              "--container-daemon-socket" "-"]]
+           ["--container-architecture=linux/amd64"
+            ["act" "--network=bridge" "--pull=false" "--container-daemon-socket" "-"]]
+           ["--pull" ["act" "--container-architecture=linux/arm64" "--network=bridge"
+                      "--container-daemon-socket" "-"]]
+           ["--container-daemon-socket=/tmp/docker.sock"
+            ["act" "--container-architecture=linux/arm64" "--network=bridge" "--pull=false"]]]]
+    (is (= (conj expected flag) (command-for {:platforms {}} [flag] "arm64")) flag))
   (doseq [argv [["--container-architecture" "linux/arm64" "--network" "host"
                  "--pull" "--container-daemon-socket" "/tmp/docker.sock"]
                 ["--container-architecture=linux/arm64" "--network=host"
@@ -150,11 +184,13 @@
   ;; Preserve malformed multi-equals mappings without letting them win precedence.
   (let [opts {:platforms {"Runner" "old" "runner" "new" "İ" "project"
                           "Linux" "project" "Extra" "image=tag"
+                          "Zulu" "kept" "alpha" "kept"
                           "other" "untouched" "Other" "loses"}
               :mount-daemon-socket? true}
         argv ["-P" "linux=first" "--platform=LINUX=second" "-Pi=chosen"
               "-P" "RUNNER=image=extra" "--platform=Extra=cli"]]
-    (is (= (into ["act" "--platform=Extra=image=tag" "--platform=other=untouched"
+    (is (= (into ["act" "--platform=Extra=image=tag" "--platform=Zulu=kept"
+                  "--platform=alpha=kept" "--platform=other=untouched"
                   "--platform=runner=new" "--network=bridge" "--pull=false"]
                  argv)
            (command-for opts argv nil))))
@@ -180,7 +216,7 @@
                  :ping (fn [probe-env]
                          (swap! observed conj [:ping probe-env])
                          (contains? reachable (get probe-env "DOCKER_HOST")))
-                 :discover-podman (fn [probe-env]
+                 :discover-podman (fn [probe-env _]
                                     (swap! observed conj [:podman probe-env])
                                     (or podman {:error "Podman unavailable."}))})]
     [result @observed]))
@@ -195,6 +231,11 @@
     (is (= [{:docker-host inherited} []]
            (runtime-fixture {:runtime :auto} {"DOCKER_HOST" inherited} {})))))
 
+(defn- docker-remedy? [error]
+  (and (re-find #"(?i)Docker" error)
+       (re-find #"(?i)start Docker|check .*socket access|configure (?:a Unix Docker context|:docker-host)"
+                (first (str/split-lines error)))))
+
 (deftest runtime-discovery-precedence-test
   ;; Forced runtimes are isolated; auto considers Podman only after Docker fails.
   (let [docker "unix:///var/run/docker.sock"
@@ -208,13 +249,14 @@
       (is (= [podman [[:podman env]]]
              (runtime-fixture {:runtime :podman} env both)))
       (let [[result observed] (runtime-fixture {:runtime :docker} env {:podman podman})]
-        (is (re-find #"Docker is unavailable" (:error result)))
+        (is (docker-remedy? (:error result)))
         (is (= [[:find "docker" env] [:ping {"DOCKER_HOST" docker}]] observed))))
     (let [observed [[:find "docker" {}] [:ping {"DOCKER_HOST" docker}] [:podman {}]]]
       (is (= [podman observed] (runtime-fixture {:runtime :auto} {} {:podman podman})))
       (let [[result actual] (runtime-fixture {:runtime :auto} {} {})]
         (is (= observed actual))
-        (is (re-find #"Docker is unavailable.*\nPodman unavailable" (:error result)))))))
+        (is (docker-remedy? (:error result)))
+        (is (re-find #"\nPodman unavailable" (:error result)))))))
 
 (deftest docker-context-test
   ;; Installed tooling supplies the sole Docker candidate, independently of inherited host.
@@ -230,10 +272,14 @@
            (runtime-fixture {:runtime :docker} env {:context context :reachable #{endpoint}})))
     (testing "an empty inherited host allows auto to select the rootless Docker context"
       (let [rootless "unix:///run/user/501/docker.sock"]
-        (is (= {:docker-host rootless}
-               (first (runtime-fixture {:runtime :auto} {"DOCKER_HOST" ""}
-                                       {:context {:exit 0 :out (str rootless "\n")}
-                                        :reachable #{rootless}}))))))
+        (is (= [{:docker-host rootless}
+                [[:find "docker" {"DOCKER_HOST" ""}]
+                 [:inspect ["/fixture/docker" "context" "inspect" "--format"
+                            "{{.Endpoints.docker.Host}}"] {}]
+                 [:ping {"DOCKER_HOST" rootless}]]]
+               (runtime-fixture {:runtime :auto} {"DOCKER_HOST" ""}
+                                {:context {:exit 0 :out (str rootless "\n")}
+                                 :reachable #{rootless}})))))
     (doseq [[inspection expected] [[context (conj observations ping)]
                                    [(assoc context :exit 1) observations]
                                    [{:exit 0 :out "tcp://localhost:2375\n"} observations]
@@ -242,113 +288,175 @@
       (let [[result actual] (runtime-fixture {:runtime :docker} env
                                              {:context inspection
                                               :reachable #{"unix:///var/run/docker.sock"}})]
-        (is (re-find #"Docker is unavailable" (:error result)) (pr-str inspection))
+        (is (docker-remedy? (:error result)) (pr-str inspection))
         (is (= expected actual) (pr-str inspection))))))
 
 (deftest docker-socket-order-test
   ;; Without context tooling, only ordered absolute candidates are eligible.
-  (doseq [[env candidates] [[{"XDG_RUNTIME_DIR" "/run/user/42/" "HOME" "/home/user"}
-                             ["unix:///var/run/docker.sock" "unix:///run/user/42/docker.sock"
-                              "unix:///home/user/.docker/run/docker.sock"]]
-                            [{"XDG_RUNTIME_DIR" "relative" "HOME" ""}
-                             ["unix:///var/run/docker.sock"]]]]
-    (let [endpoint (peek candidates)]
-      (is (= [{:docker-host endpoint}
-              (into [[:find "docker" env]]
-                    (map #(vector :ping (assoc env "DOCKER_HOST" %))) candidates)]
-             (runtime-fixture {:runtime :docker} env {:reachable #{endpoint}}))))))
+  (let [env {"XDG_RUNTIME_DIR" "/run/user/42/" "HOME" "/home/user"}
+        system "unix:///var/run/docker.sock"
+        xdg "unix:///run/user/42/docker.sock"
+        home "unix:///home/user/.docker/run/docker.sock"]
+    (doseq [[base reachable candidates] [[env #{system xdg home} [system]]
+                                         [env #{xdg home} [system xdg]]
+                                         [env #{home} [system xdg home]]
+                                         [{"XDG_RUNTIME_DIR" "relative" "HOME" ""}
+                                          #{system} [system]]]]
+      (is (= [{:docker-host (peek candidates)}
+              (into [[:find "docker" base]]
+                    (map #(vector :ping (assoc base "DOCKER_HOST" %))) candidates)]
+             (runtime-fixture {:runtime :docker} base {:reachable reachable}))))))
+
+(deftest podman-observations-test
+  ;; Production selection must use the current observations, even after a Docker failure.
+  (doseq [runtime [:podman :auto] os ["Linux" "Mac OS X"]]
+    (testing (pr-str [runtime os])
+      (let [env {"XDG_RUNTIME_DIR" "/run/user/42"}
+            mac? (= os "Mac OS X")
+            path (if mac? "/machine" "/run/user/42/podman/podman.sock")
+            host (str "unix://" path)
+            state ["podman" "machine" "inspect" "--format" "{{.State}}"]
+            socket (assoc state 4 "{{.ConnectionInfo.PodmanSocket.Path}}")
+            trace (atom [])
+            obs (assoc (#'act/local-observations)
+                       :os-name (fn [] (swap! trace conj :os) os)
+                       :find-tool (fn [tool _] (swap! trace conj tool) tool)
+                       :inspect (fn [cmd _]
+                                  (swap! trace conj cmd)
+                                  {:exit 0 :out (cond (= state cmd) "running"
+                                                      (= socket cmd) path
+                                                      :else "unix:///docker")})
+                       :ping (fn [{candidate "DOCKER_HOST"}]
+                               (swap! trace conj candidate)
+                               (= host candidate)))]
+        (is (= {:docker-host host} (#'act/select-runtime {:runtime runtime} env obs)))
+        (is (= (cond-> []
+                 (= :auto runtime) (into ["docker" ["docker" "context" "inspect" "--format"
+                                                    "{{.Endpoints.docker.Host}}"] "unix:///docker"])
+                 true (conj :os)
+                 mac? (into ["podman" state socket])
+                 true (conj host))
+               @trace))))))
+
+(def ^:private directory-remedy [#"(?i)absolute" #"(?i)configure|set|specify" #":docker-host"])
 
 (deftest linux-podman-runtime-directory-test
   ;; Invalid runtime directories must not reach any probe.
   (doseq [dir [nil "" "relative" "/bad\npath" "/bad\u0000path"]]
-    (is (= {:error "Podman discovery requires an absolute XDG_RUNTIME_DIR; set it or configure :docker-host."}
-           (#'act/discover-podman "Linux" {"XDG_RUNTIME_DIR" dir} {}))
-        (pr-str dir))))
+    (testing (pr-str dir)
+      (assert-advice (:error (#'act/discover-podman "Linux" {"XDG_RUNTIME_DIR" dir} {}))
+                     #"XDG_RUNTIME_DIR" directory-remedy))))
 
 (defn- task-result [argv opts observations start]
   (let [err (java.io.StringWriter.)
         out (java.io.StringWriter.)
-        status (binding [*err* err *out* out]
-                 (#'act/run-task argv opts observations start))]
-    {:status status :err (str err) :out (str out)}))
+        result (binding [*err* err *out* out]
+                 (try
+                   {:status (#'act/run-task argv opts observations start)}
+                   (catch Exception error {:thrown error})))]
+    (assoc result :err (str err) :out (str out))))
 
 (defn- unexpected [& _]
   (throw (AssertionError. "Unexpected host observation or child launch")))
 
 (deftest task-validates-before-observing-test
   ;; Validation must not even read the environment or print on stdout.
-  (doseq [[argv opts] [[[] {:docker-host ""}]
-                       [["--help"] {:docker-host "secret" :runtime :invalid}]]]
+  (doseq [[argv opts subject guidance]
+          [[[] {:docker-host ""} #":docker-host" nonblank-string]
+           [["--help"] {:docker-host "secret" :runtime :invalid} #":runtime" runtime-values]]]
     (let [{:keys [status err out]}
           (task-result argv opts {:environment unexpected} unexpected)]
       (is (= 2 status))
-      (is (re-find #"^Set :(docker-host|runtime) to .+\n$" err))
-      (is (not (re-find #"secret|:invalid" err)))
+      (assert-advice err subject guidance)
       (is (= "" out)))))
 
 (defn- launch-fixture [env]
-  {:environment (constantly env)
-   :find-tool (fn [name _] (get {"wrapper" "/found/wrapper"} name))
-   :host-architecture unexpected
-   :checkout-error unexpected
-   :inspect unexpected
-   :ping unexpected
-   :discover-podman unexpected})
+  (let [lookups (atom [])]
+    {:environment (constantly env)
+     :lookups lookups
+     :find-tool (fn [name _]
+                  (swap! lookups conj name)
+                  (if (= "wrapper" name) "/found/wrapper" (unexpected)))
+     :host-architecture unexpected
+     :checkout-error unexpected
+     :inspect unexpected
+     :ping unexpected
+     :discover-podman unexpected}))
 
 (deftest task-bypass-launch-test
-  ;; Bypass preserves opaque prefix and user args without requiring a checkout or daemon.
-  (doseq [argv [["--help"] ["--version"] ["pull_request" "-l"] ["--graph"]
-                ["--validate"] ["--bug-report"] ["--man-page"] ["--list-options"]
-                ["-n"] ["push" "-qh"] ["--help=bad" "--help=false"]
-                ["-W"] ["--network"]]]
+  ;; Malformed arguments bypass even without an independent host binding.
+  (doseq [[bound? cases] [[true [["--help"] ["--version"] ["pull_request" "-l"] ["--graph"]
+                                 ["--validate"] ["--bug-report"] ["--man-page"] ["--list-options"]
+                                 ["-n"] ["push" "-qh"]]]
+                          [false [["--help=bad" "--help=false"] ["-W"] ["--network"]]]]
+          argv cases]
     (let [requests (atom [])
-          env {"DOCKER_HOST" "inherited" "UNRELATED" "retained"}
-          opts {:command ["wrapper" "missing-act" "--"]
-                :docker-host "chosen" :platforms {}}
+          env (cond-> {"UNRELATED" "retained"} bound? (assoc "DOCKER_HOST" "inherited"))
+          opts (cond-> {:command ["wrapper" "missing-act" "--"] :platforms {}}
+                 bound? (assoc :docker-host "chosen"))
           observations (assoc (launch-fixture env)
                               :host-architecture (constantly "arm64"))]
       (is (= {:status 7 :err "" :out ""}
              (task-result argv opts observations
                           #(do (swap! requests conj %) (delay {:exit 7})))) argv)
+      (is (= ["wrapper"] @(:lookups observations)) argv)
       (is (= [{:cmd (into ["wrapper" "missing-act" "--" "--container-architecture=linux/arm64"
                            "--network=bridge" "--pull=false" "--container-daemon-socket" "-"] argv)
-               :inherit true :env (assoc env "DOCKER_HOST" "chosen")}]
+               :inherit true :env (cond-> env bound? (assoc "DOCKER_HOST" "chosen"))}]
              @requests) argv))))
 
 (deftest task-setup-failure-test
   ;; Missing commands and unsafe checkouts fail before discovery, without a launch.
-  (let [obs (launch-fixture {})]
-    (is (= {:status 1 :out ""
-            :err "Executable not found: missing. Install act or correct :command.\n"}
-           (task-result ["-l"] {:command ["missing"]}
-                        (assoc obs :find-tool (constantly nil)) unexpected)))
-    (doseq [argv [["-W" "-l"] ["-l" "--list=false"] ["--" "-l" "--pull"] ["-h=F"]]]
+  (let [result (task-result ["-l"] {:command ["missing"]}
+                            (assoc (launch-fixture {}) :find-tool (constantly nil)) unexpected)]
+    (is (= {:status 1 :out ""} (dissoc result :err)))
+    (assert-advice (:err result) #"\bmissing\b"
+                   [#"(?i)not found|cannot find|unavailable|missing executable"
+                    #"(?i)install|(?:correct|configure|set|check)\s+:command"]))
+  (doseq [argv [["-W" "-l"] ["-l" "--list=false"] ["--" "-l" "--pull"] ["-h=F"]]]
+    (let [obs (assoc (launch-fixture {}) :checkout-error (constantly "Use a regular clone."))]
       (is (= {:status 1 :out "" :err "Use a regular clone.\n"}
-             (task-result argv {:command ["wrapper"]}
-                          (assoc obs :checkout-error (constantly "Use a regular clone."))
-                          unexpected)) argv))
-    (is (= {:status 1 :out ""
-            :err "Podman discovery requires an absolute XDG_RUNTIME_DIR; set it or configure :docker-host.\n"}
-           (task-result [] {:command ["wrapper"] :runtime :podman}
-                        (assoc obs :checkout-error (constantly nil)
-                               :discover-podman #(#'act/discover-podman "Linux" % {}))
-                        unexpected)))))
+             (task-result argv {:command ["wrapper"]} obs unexpected)) argv)
+      (is (= ["wrapper"] @(:lookups obs)) argv)))
+  (let [obs (assoc (#'act/local-observations)
+                   :environment (constantly {}) :os-name (constantly "Linux")
+                   :find-tool (:find-tool (launch-fixture {})) :checkout-error (constantly nil)
+                   :inspect unexpected :ping unexpected :host-architecture unexpected)
+        result (task-result [] {:command ["wrapper"] :runtime :podman} obs unexpected)]
+    (is (= {:status 1 :out ""} (dissoc result :err)))
+    (assert-advice (:err result) #"XDG_RUNTIME_DIR" directory-remedy)
+    (testing "automatic exhaustion reports both remedies"
+      (let [pings (atom [])
+            automatic (assoc obs :environment (constantly {"XDG_RUNTIME_DIR" "/run/user/42"})
+                             :find-tool (fn [tool _] (when (= "wrapper" tool) tool))
+                             :ping (fn [env] (swap! pings conj (get env "DOCKER_HOST")) false))
+            failed (task-result [] {:command ["wrapper"]} automatic unexpected)]
+        (is (= {:status 1 :out ""} (dissoc failed :err)))
+        (is (docker-remedy? (:err failed)))
+        (is (re-find #"Podman.*systemctl --user start podman.socket" (:err failed)))
+        (is (= ["unix:///var/run/docker.sock" "unix:///run/user/42/docker.sock"
+                "unix:///run/user/42/podman/podman.sock"] @pings))))))
 
 (deftest task-launch-failure-test
   ;; Unreachable bindings are not probed or retried, and start and wait failures differ.
   (let [opts {:command ["wrapper" "--"] :docker-host "unix:///no-daemon"}
         obs (assoc (launch-fixture {}) :checkout-error (constantly nil))
-        argv ["--container-architecture=custom"]
-        starts (atom 0)]
-    (is (= {:status 1 :out "" :err "Could not run wrapper: start failed\n"}
-           (task-result argv opts obs
-                        (fn [_]
-                          (swap! starts inc)
-                          (throw (ex-info "start failed" {}))))))
-    (is (= 1 @starts))
-    (is (thrown-with-msg? Exception #"^wait failed$"
-                          (task-result argv opts obs
-                                       (fn [_] (delay (throw (ex-info "wait failed" {})))))))))
+        argv ["--container-architecture=custom"]]
+    (doseq [phase [:start :wait]]
+      (testing (name phase)
+        (let [requests (atom [])
+              failure (ex-info (str (name phase) " failed") {})
+              result (task-result argv opts obs
+                                  (fn [request]
+                                    (swap! requests conj request)
+                                    (if (= :start phase)
+                                      (throw failure)
+                                      (delay (throw failure)))))]
+          (is (= [{"DOCKER_HOST" "unix:///no-daemon"}] (mapv :env @requests)))
+          (if (= :start phase)
+            (is (= {:status 1 :out "" :err "Could not run wrapper: start failed\n"} result))
+            (do (is (identical? failure (:thrown result)))
+                (is (= {:out "" :err ""} (dissoc result :thrown))))))))))
 
 (deftest task-absolute-command-subprocess-test
   ;; Exercise the actual executable check and launch with no PATH or daemon.
@@ -376,8 +484,10 @@
         observations {:checkout-error unexpected :find-tool unexpected}]
     (is (= {:docker-host "explicit"}
            (#'act/launch-settings {:docker-host "explicit"} scan env observations)))
-    (is (= {:docker-host nil}
-           (#'act/launch-settings {:runtime :docker} scan env observations)))))
+    (let [prepared (#'act/launch-settings {:runtime :docker} scan env observations)]
+      (is (map? prepared))
+      (is (nil? (:error prepared)))
+      (is (nil? (:docker-host prepared))))))
 
 (deftest command-wrapper-delimiter-test
   ;; The wrapper's delimiter does not shield the user architecture override from scanning.

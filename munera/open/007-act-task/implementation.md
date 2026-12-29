@@ -302,3 +302,19 @@ selection with the event implicit. No library production changes.
 cljfmt and clj-kondo checks passed.
 
 - EVIDENCE_OBLIGATION MET: Verify Aitiograph registration, the five specified commands and both quality checks and API reference workflow passes. Evidence: implementation.md § 6.1 — Aitiograph adoption.
+
+### Assessment corrections — substantive batch (base 6d26cb1)
+
+Verified the fixes in steps.md §§7–8 with isolated bb consumers, disposable
+Git clones, synthetic discovery and local Unix listeners. Command capture now
+drains bounded pipes, not temporary files. At 5,000 ms instead of 2,000 ms,
+only the Git and silent-peer timing assertions failed in the negative check.
+Equivalent host advice passed; misrouted, incomplete and disclosing advice failed.
+Compared README with act 0.2.99 --help, launch behavior and §§5.2–6.2 above.
+Parsed native.yml: only the independent job and marker were added; no native
+run. Numeric scope and future matrix evidence remain held in §9. No duplicate
+exit-7 Docker fixture (rejected test-shaper-U5-03).
+
+Focused `bb test --nses` (act, probe, invocation, launch): 51 tests / 740
+assertions. Full `bb test`: 93 / 991. Zero failures or errors. Targeted
+cljfmt, clj-kondo and `git diff --check` passed.

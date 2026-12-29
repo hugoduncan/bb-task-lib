@@ -45,7 +45,7 @@ babashka tasks via bb's own dependency resolution mechanisms.
 `bb act` runs GitHub Actions locally with [act](https://nektosact.com/).
 Install act yourself (the adapter was tested with 0.2.99). To run jobs, you
 also need Git with `rev-parse --path-format=absolute`, a reachable Docker or
-Podman API, and a local runner image. From the project root, add this entry
+Podman API, and a runner image. From the project root, add this entry
 to `:tasks` after installing a version of this library that includes `act`:
 
 ```clojure
@@ -64,25 +64,52 @@ bb act -W .github/workflows/ci.yml      # Select a workflow
 
 The defaults map `ubuntu-latest` to
 `ghcr.io/catthehacker/ubuntu:act-24.04`, select the native runner architecture
-on arm64 and amd64, use bridge networking, skip image pulls and suppress the
-daemon socket mount. Preload the image or pass `--pull` to fetch it. Pass
-native flags such as `--container-architecture=linux/amd64` to override a
-default, or set project defaults in the registration, for example
-`(act/run {:runtime :podman :architecture "linux/amd64"})`. Other settings
-include `:network`, `:pull?`, `:mount-daemon-socket?` and `:platforms`.
-A `:platforms` map replaces the default map; `{}` supplies no mappings and
-may let act prompt for an image.
+on arm64 and amd64, use bridge networking and suppress the daemon socket
+mount. The default `--pull=false` does not force image pulls. Preload the
+image to use a cached copy, or pass `--pull` to force a refresh. Act may
+still fetch a missing image.
 
-A nonblank project `:docker-host` takes precedence. In the default `:auto`
-mode, a nonempty inherited `DOCKER_HOST` binds the endpoint; otherwise the
-task tries Docker, then Podman. Set `:runtime` to `:docker` or `:podman` to
-ignore the inherited host and discover only that runtime. Docker discovery
-uses the active context's local Unix socket, or checks standard local
-sockets if the Docker CLI is absent. For rootless Podman on Linux, set an
-absolute `XDG_RUNTIME_DIR` and make `podman/podman.sock` available there
-(`systemctl --user start podman.socket`). On macOS, start the configured
+CLI flags such as `--container-architecture=linux/amd64` override project
+settings, which override task defaults. For example, register with
+`(act/run {:runtime :podman :architecture "linux/amd64"})` for emulation.
+Project `:platforms` replaces the whole default map; `{}` supplies no
+mappings and may let act prompt for an image. CLI `-P` or `--platform`
+overrides matching labels only.
+
+Invalid project settings exit with status 2 before overrides, informational
+operations, host observations or launch:
+
+- An invalid `:runtime` fails even with a valid `:docker-host`. Omit the
+  host to allow selection; explicit `nil`, `""`, whitespace-only strings
+  and nonstrings are invalid.
+- `:native` is the only `:architecture` keyword. Use a nonblank string
+  like `"linux/amd64"`, not `:amd64` or `:linux/amd64`. Unknown native
+  architectures omit the generated flag.
+- Use booleans for `:pull?` and `:mount-daemon-socket?`, not `"false"` or
+  `"true"`. Use a string for `:network`. Omit `:command` for PATH lookup;
+  `:command []` is invalid.
+
+For job execution, a project `:docker-host` takes precedence. In the default
+`:auto` mode, a nonempty inherited `DOCKER_HOST` binds the endpoint; if
+unset or empty, the task tries Docker, then Podman. `:runtime` values
+`:docker` and `:podman` ignore the inherited host and select a discovery
+path, not a guaranteed provider. A Docker socket can forward to Podman.
+Docker discovery uses the active context's local Unix socket, or checks
+standard local sockets if the Docker CLI is absent.
+
+Neither Podman path needs the Docker CLI. On Linux, set an absolute
+`XDG_RUNTIME_DIR`; the task probes `$XDG_RUNTIME_DIR/podman/podman.sock`
+directly. Make it available with `systemctl --user start podman.socket`.
+On macOS, machine discovery needs the Podman CLI; start the configured
 machine with `podman machine start`. Probing can trigger existing socket
 activation; the task does not administer services or retry a bound endpoint.
+
+`--help`, `-l` and `-n` bypass adapter checkout checks and runtime discovery.
+An explicit project host still passes through. Listing does not verify a
+daemon, and act handles its own dry-run prerequisites. Each Git observation,
+Docker context inspection, Podman machine inspection and Unix API ping has
+a two-second deadline. Slow probes can cause checkout refusal or make an
+endpoint appear unavailable. This deadline does not apply to act itself.
 
 Act is resolved on `PATH` unless you set `:command` to a vector such as
 `["/opt/tools/act"]`. You own installation and version pinning. If using a
@@ -90,11 +117,25 @@ wrapper or shim, preserve act's operation, argument parsing, argv and supplied
 environment (including `DOCKER_HOST`); do not embed act options or install or
 update tools from the wrapper.
 
+Only the first executable is checked. If missing, the task reports how to
+install or configure it and exits 1 without fallback. A failed start reports
+`Could not run <name>: <reason>` and exits 1. A started process (including
+a wrapper) inherits stdin, stdout and stderr; its exit status passes through
+without retry. Wait exceptions propagate rather than becoming start errors.
+
 Run jobs from an ordinary, self-contained clone. Linked worktrees and other
 non-relocatable Git layouts are refused before launch. Use a regular clone
-with the intended local edits instead. The task leaves source copying to act;
-checkout overrides in CLI flags or `.actrc`, or source changes made by the
-workflow, can produce a successful run that does not include your edits.
+with the intended local edits instead. Even an ordinary clone can be refused
+for local `include.path` or `includeIf` entries, `core.worktree` set to
+anything other than literal `..`, promisor packs or partial-clone settings
+(`extensions.partialclone`, `remote.*.promisor`, `remote.*.partialclonefilter`).
+
+The task leaves source copying to act. If a workflow needs repository
+contents, include a checkout step such as `actions/checkout@v4`. Checkout
+overrides in CLI flags or `.actrc`, or source changes made by the workflow,
+can produce a successful run that does not include your edits.
+If a workflow invokes Babashka inside a runner, the runner must also be able
+to resolve the library dependency; a host-only `:local/root` may not work.
 
 ## Path-taking tasks
 
