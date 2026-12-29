@@ -95,6 +95,9 @@ checks as unverified with the reason; continue independent work.
   refusal before launch, nonzero status, regular-clone advice and intact
   host edits and metadata in both layouts.
 
+  - [x] Apple silicon Podman matrix; see implementation.md § 5.3.
+  - [ ] Linux Docker matrix using the same fixtures.
+
 ## 6. Adoption and documentation
 
 - [ ] **6.1** EVIDENCE_OBLIGATION (implementation.md:2, R10): register in

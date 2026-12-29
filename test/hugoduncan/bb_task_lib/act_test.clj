@@ -381,3 +381,13 @@
                  argv)
            (command-for {:command prefix :platforms {} :architecture "linux/amd64"}
                         argv nil)))))
+
+(deftest native-workflow-selection-test
+  ;; Workflow and job selection leave the event implicit and keep runner defaults.
+  (let [argv ["-W" ".github/workflows/matrix.yml" "-j" "verify"]]
+    (is (= (into ["act"
+                  "--platform=ubuntu-latest=ghcr.io/catthehacker/ubuntu:act-24.04"
+                  "--container-architecture=linux/arm64"
+                  "--network=bridge" "--pull=false" "--container-daemon-socket" "-"]
+                 argv)
+           (command-for {:runtime :podman} argv "aarch64")))))

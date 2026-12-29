@@ -1,0 +1,9 @@
+name: Deliberate act failure
+on: push
+jobs:
+  deliberate-failure:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo native-deliberate-failure
+          exit 23

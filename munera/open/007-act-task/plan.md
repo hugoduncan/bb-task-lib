@@ -85,8 +85,11 @@ records so a retry cannot overwrite evidence of the first call.
 After 4, use a controlled ordinary clone and known act binary. Separate
 parser equivalence and host selection from the two-platform workflow matrix.
 Use a tracked edit with a unique marker and a workflow that reports Git HEAD
-and marker inside the runner. A green job alone proves neither. Use a real
-`needs` edge, not the consumer's independent `verify` job.
+and marker inside the runner. A green job alone proves neither. Use the [matrix workflow](fixtures/native.yml) with its real `needs` edge
+and the separate [failure workflow](fixtures/failure.yml). In the fixture
+clone, commit `marker.txt` with baseline content, then change it without
+committing to `native-local-edit`. Compare the printed runner HEAD with
+`git rev-parse HEAD` on the host.
 
 ## 6. Adoption and guidance
 

@@ -154,3 +154,41 @@ for the explicit empty host. No production change was needed. `bb test`:
 clj-kondo passed. The two-platform matrix in 5.3 remains open.
 
 - EVIDENCE_OBLIGATION MET: With a working local daemon in auto mode, demonstrate discovery with empty inherited DOCKER_HOST and rejection before discovery with empty explicit :docker-host. Evidence: implementation.md § 5.2 — Native empty-host selection.
+
+### 5.3 — Apple silicon Podman matrix
+
+Used macOS arm64, act 0.2.99, Podman client 6.2.1 and rootless Linux
+arm64 server 5.8.2. Started the existing Podman machine and stopped it
+again afterward. Used a disposable ordinary clone of `2bddad5` with the
+fixture workflows installed as `.github/workflows/{matrix,failure}.yml`.
+The local registration set `:runtime :podman` and the absolute act command;
+all runner options were defaults. `DOCKER_HOST` and `XDG_CONFIG_HOME` were
+unset. No `.actrc` in the clone or home and no `~/.config/act/actrc`.
+Execution selected the inspected machine socket and the cached arm64
+`ghcr.io/catthehacker/ubuntu:act-24.04` image on `bridge`.
+
+All invocations used `bb --config matrix.edn act` with stdin closed:
+
+| Additional arguments | Expected and observed |
+|---|---|
+| `-W .github/workflows/matrix.yml -l` | 0; listed both jobs; `podman events --since <before> --until <after> --stream=false` returned no events. |
+| `-W .github/workflows/matrix.yml` | 0 without a prompt; both jobs succeeded. |
+| `-W .github/workflows/matrix.yml -j verify` | 0; dependency emitted `native-need-ok`, then verify reported the revision and edit. |
+| `-W .github/workflows/failure.yml` | Nonzero (1); printed `native-deliberate-failure` and act reported the step's exit 23. |
+| `-W .github/workflows/matrix.yml` in linked worktree | 1; stderr explained the linked worktree limitation and advised a regular clone with the intended edits. A recording executable wrapper was not invoked. |
+
+Both successful executions reported HEAD
+`fc358bdf40c148ca308717be3ac920830bdc4a6e` and `native-local-edit`, matching
+the host clone. The linked fixture had the same HEAD and edit. Checksum
+snapshots of the clone's `.git` files (including linked metadata), the
+linked `.git` pointer and both edited files compared equal before and after.
+
+The first draft lacked a checkout step: act ran the job but did not copy
+source. The final fixture uses native local checkout and makes a missing or
+wrong edit fail. Reviewed fixtures and the mock-free request test; no
+production change was needed. `bb test`: 86 tests, 646 assertions, no
+failures or errors. Targeted cljfmt and clj-kondo passed.
+
+Linux Docker is unverified: the host is macOS with no Docker CLI, and the
+available stopped Lima VM is not configured for Docker. The combined
+obligation stays open; repeat the same fixtures on Linux Docker.

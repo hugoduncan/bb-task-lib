@@ -140,7 +140,9 @@ transformations; inject observations and starters.
 
 - Compare real act `--help=bad` diagnostics/status across those dispatches
   under identical conditions. Repeat both empty-host cases with a working daemon.
-- Exercise real `needs` on both runtimes. Record native configuration for
+- Exercise real `needs` on both runtimes. The fixture uses `actions/checkout`
+  so act invokes its native local-copy path; a job with only `run` steps
+  does not establish that the source was copied. Record native configuration for
   default R8 revision/edit checks; verify intact host edits after execution
   and linked refusal. Preserve checkout flags; never inject them.
 - Adoption requires an ordinary clone and library containing the task,
