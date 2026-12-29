@@ -78,3 +78,9 @@ future copy is impossible here; reconstructing it would violate D4.
   a separate `commondir` or reliance on external objects. Ordinary internal
   references such as symbolic `HEAD` do not redirect the repository.
 - Refuse unreadable or uncertain cases rather than risk testing another tree.
+
+### D12 — Observation is not validation
+
+Requester accepted boolean-only conversion bypass. Missing known operands still
+bypass checks. Forward numeric arguments unchanged; act owns ranges and syntax.
+Setup failures can precede numeric errors. No second CLI grammar.

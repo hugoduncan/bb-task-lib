@@ -65,6 +65,18 @@
         (is (= (git! clone "rev-parse" "HEAD") (git! copy "rev-parse" "HEAD")))
         (is (= "edited\n" (slurp (fs/file copy "tracked"))))))))
 
+(deftest returned-checkout-paths-test
+  (fs/with-temp-dir [base {}]
+    (let [root (fs/real-path (clone-with-edit! base))
+          git-dir (fs/path root ".git")
+          result (#'act/checkout-paths root git-env)
+          paths (str/split (:out result) #"\n" -1)]
+      (is (#'act/matching-checkout? root git-dir result))
+      (doseq [[i label] [[0 "worktree"] [1 "Git directory"] [2 "common directory"]]]
+        (testing label
+          (let [out (str/join "\n" (assoc paths i (str base)))]
+            (is (not (#'act/matching-checkout? root git-dir (assoc result :out out))))))))))
+
 (deftest effective-checkout-mismatch-test
   ;; A matching HEAD does not make a different Git directory safe.
   (fs/with-temp-dir [base {}]
@@ -155,6 +167,20 @@
             (is (= before (snapshot origin)))
             (fs/delete link)
             (when (fs/exists? saved) (fs/move saved link))))))))
+
+(deftest metadata-name-identity-test
+  ;; Case variants redirect Git only when the filesystem aliases the names.
+  (fs/with-temp-dir [base {}]
+    (let [clone (clone-with-edit! base)
+          git-dir (fs/path clone ".git")]
+      (doseq [name ["COMMONDIR" "objects/info/Alternates" "objects/info/HTTP-ALTERNATES"]]
+        (testing name
+          (let [path (fs/path git-dir name)]
+            (spit (fs/file path) "../outside\n")
+            (if (fs/exists? (fs/path git-dir (str/lower-case name)))
+              (assert-execution-refused clone #"metadata")
+              (is (nil? (#'act/check-checkout clone git-env))))
+            (fs/delete path)))))))
 
 (deftest metadata-relocation-test
   ;; Current valid Git paths are insufficient if the copied metadata redirects them.

@@ -42,7 +42,7 @@ value (`-W=` supplies `=`); long `--workflows=` supplies an empty value.
 Unknown flags consume no separate value.
 
 Booleans: bare true, `=value` per Go `strconv.ParseBool` (`-h=F`), last
-per flag wins. Any conversion failure (even across repeats) or known value
+per flag wins. Any boolean conversion failure (even across repeats) or known value
 flag exhausting argv skips checkout and daemon checks. Let act diagnose.
 
 Matching scalars (even `-p=false`) suppress task flags. Only `label=image`

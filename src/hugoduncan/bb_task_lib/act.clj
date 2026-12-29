@@ -318,28 +318,30 @@
           ["config" "config.worktree"]))
 
 (defn- local-metadata? [git-dir]
-  ;; Check prohibited paths during the non-following walk: even a no-follow
-  ;; lookup of alternates could otherwise traverse a linked objects/info.
+  ;; Only resolve Git's own spellings after ruling out linked ancestors.
   (let [safe? (volatile! true)
-        reject! (fn [_ _] (vreset! safe? false) :terminate)
-        allowed? (fn [path]
-                   (let [relative (str (fs/relativize git-dir path))]
-                     (not (or (#{"commondir" "objects/info/alternates"
-                                 "objects/info/http-alternates"} relative)
-                              (re-matches #"objects/pack/pack-[^/]*\.promisor" relative)))))]
+        reject! (fn [_ _] (vreset! safe? false) :terminate)]
     (fs/walk-file-tree
      git-dir
      {:pre-visit-dir (fn [path _]
-                       (if (and (allowed? path) (fs/readable? path) (fs/executable? path))
+                       (if (and (fs/readable? path) (fs/executable? path))
                          :continue
                          (reject! path nil)))
       :visit-file (fn [path attrs]
                     (if (and (.isRegularFile ^BasicFileAttributes attrs)
-                             (allowed? path) (fs/readable? path))
+                             (fs/readable? path))
                       :continue
                       (reject! path nil)))
       :visit-file-failed reject!})
-    @safe?))
+    (and @safe?
+         (every? #(= :absent (path-kind (fs/path git-dir %)))
+                 ["commondir" "objects/info/alternates" "objects/info/http-alternates"])
+         (let [pack (fs/path git-dir "objects/pack")]
+           (case (path-kind pack)
+             :absent true
+             :directory (not-any? #(re-matches #"(?i)pack-.*\.promisor" (fs/file-name %))
+                                  (fs/list-dir pack))
+             false)))))
 
 (defn- checkout-refusal-reason [root env]
   (try

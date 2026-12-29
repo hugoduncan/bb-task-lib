@@ -31,7 +31,7 @@
       (is (= {:settings opts} (#'act/validate-invocation ["-W" "a ; b"] opts))))))
 
 (def ^:private nonblank-string [#"(?i)non[- ]?blank|not (?:be )?blank" #"(?i)string"])
-(def ^:private runtime-values [#":auto\b" #":docker\b" #":podman\b"])
+(def ^:private runtime-values [:auto :docker :podman])
 (def ^:private remove-nul [#"(?i)\bNUL\b" #"(?i)remove|strip|without|no |not .*allow"])
 
 (defn- assert-advice [message subject guidance]
@@ -40,23 +40,50 @@
   (is (not (re-find #"private|secret|:invalid|\u0000|unix:///socket|:amd64|:linux/amd64|\b123\b"
                     message))))
 
-(defn- assert-invalid [{:keys [status error]} setting guidance]
+(defn- diagnostic? [message subject guidance rejected]
+  ;; A keyword may end at sentence punctuation, but not inside :docker-host.
+  (let [tokens (re-seq #"(?<!\S):[^\s,;]+?(?=[,;]|\.?(?:$|\s))" message)
+        expected (filter keyword? (cons subject guidance))
+        prose (reduce #(str/replace %1 (str %2) " ") message expected)]
+    (and (= (set (map str expected)) (set tokens))
+         (every? #(re-find % message) (remove keyword? (cons subject guidance)))
+         (not (str/includes? message (pr-str rejected)))
+         (or (not (string? rejected)) (empty? rejected)
+             (not (str/includes? prose rejected))))))
+
+(defn- assert-invalid [{:keys [status error]} setting guidance rejected]
   (is (= 2 status))
-  (assert-advice error (if (keyword? setting) (re-pattern (str "\\Q" setting "\\E")) setting)
-                 guidance))
+  (is (diagnostic? error setting guidance rejected))
+  (is (not (re-find #"private|secret|\u0000|unix:///socket|\b123\b" error))))
+
+(deftest diagnostic-test
+  (let [runtime? #(diagnostic? % :runtime runtime-values "docker")]
+    (is (runtime? "Set :runtime to :auto, :docker or :podman."))
+    (doseq [message [":docker-host requires :auto, :docker or :podman"
+                     ":runtime requires :auto, :docker-host or :podman"
+                     ":runtime requires :auto or :podman"
+                     ":runtime requires :auto, :docker or :podman-extra"
+                     ":runtime-extra requires :auto, :docker or :podman"
+                     ":runtime requires :auto, :docker or :podman; got docker"]]
+      (is (not (runtime? message)) message)))
+  (is (not (diagnostic? "Set :runtime to a nonblank string." :docker-host nonblank-string "")))
+  (is (not (diagnostic? ":architecture requires :native-extra" :architecture [:native] nil)))
+  (doseq [value ["false" 0 "true" 1]
+          echo [(str value) (pr-str value)]]
+    (is (not (diagnostic? (str ":pull? requires boolean; got " echo) :pull? [#"boolean"] value)))))
 
 (deftest invalid-settings-test
   ;; Invalid recognized settings fail even when a host or CLI flag would win.
   (doseq [opts [nil [] "private-options"]]
     (testing (pr-str opts)
-      (assert-invalid (#'act/validate-invocation [] opts) #"(?i)options" [#"(?i)\bmap\b"])))
+      (assert-invalid (#'act/validate-invocation [] opts) #"(?i)options" [#"(?i)\bmap\b"] opts)))
   (doseq [[setting invalid-values guidance]
           [[:command [[] '("act") [123]] [#"(?i)non[- ]?empty|at least one" #"vector" #"string"]]
            [:runtime [:private-runtime "docker"] runtime-values]
            [:docker-host ["" " \t" 123] nonblank-string]
            [:platforms [[] {123 "image"} {"label" :private-image}]
             [#"(?i)map" #"(?i)string.*string|string (?:keys and values|keys and vals)"]]
-           [:architecture ["" " \t" :amd64 :linux/amd64 123] (conj nonblank-string #":native\b")]
+           [:architecture ["" " \t" :amd64 :linux/amd64 123] (conj nonblank-string :native)]
            [:network [:private-network] [#"(?i)string"]]
            [:pull? ["false" 0] [#"(?i)boolean|true.*false"]]
            [:mount-daemon-socket? ["true" 1] [#"(?i)boolean|true.*false"]]]
@@ -67,7 +94,7 @@
                                                   "--container-architecture=linux/amd64"
                                                   "--platform=label=image"]
                                                  (assoc {:docker-host "unix:///socket"} setting value))
-                      setting guidance))))
+                      setting guidance value))))
 
 (deftest nul-and-argument-validation-test
   ;; Non-string arguments and NULs cannot cross the process boundary.
@@ -80,11 +107,11 @@
                              [:architecture nul-value]
                              [:network nul-value]]]
       (testing (str "NUL in " (str/replace (pr-str [setting value]) "\u0000" "\\u0000"))
-        (assert-invalid (#'act/validate-invocation [] {setting value}) setting remove-nul)))
+        (assert-invalid (#'act/validate-invocation [] {setting value}) setting remove-nul nul-value)))
     (assert-invalid (#'act/validate-invocation ["--help" "--" nul-value] {})
-                    #"(?i)argument 3\b" remove-nul))
+                    #"(?i)argument 3\b" remove-nul nul-value))
   (assert-invalid (#'act/validate-invocation ["--help" :private-value] {})
-                  #"(?i)argument 2\b" [#"(?i)string"]))
+                  #"(?i)argument 2\b" [#"(?i)string"] :private-value))
 
 (deftest daemon-free-arguments-test
   ;; Operations and malformed flags reach act without execution prerequisites.
@@ -102,6 +129,15 @@
                 ["-l" "--list=false"] ["--" "-l" "--pull"]
                 ["-qW" "-l"] ["-W" "--pull"] ["--unknown=-l"] ["-"]]]
     (is (true? (:execution? (#'act/scan-argv argv))) (pr-str argv))))
+
+(deftest numeric-operands-test
+  ;; D12: act owns numeric conversion; a separate operation still bypasses setup.
+  (doseq [argv [["--concurrent-jobs=bad"] ["--cache-server-port=65536"]
+                ["--concurrent-jobs" "bad"] ["--cache-server-port" "65536"]
+                ["--concurrent-jobs" "-l"]]]
+    (testing (pr-str argv)
+      (is (true? (:execution? (#'act/scan-argv argv))))
+      (is (false? (:execution? (#'act/scan-argv (conj argv "--list"))))))))
 
 (deftest argv-override-facts-test
   ;; Retain each mapping and distinguish flag-shaped values from real overrides.
@@ -367,12 +403,11 @@
 (deftest task-validates-before-observing-test
   ;; Validation must not even read the environment or print on stdout.
   (doseq [[argv opts subject guidance]
-          [[[] {:docker-host ""} #":docker-host" nonblank-string]
-           [["--help"] {:docker-host "secret" :runtime :invalid} #":runtime" runtime-values]]]
+          [[[] {:docker-host ""} :docker-host nonblank-string]
+           [["--help"] {:docker-host "secret" :runtime :invalid} :runtime runtime-values]]]
     (let [{:keys [status err out]}
           (task-result argv opts {:environment unexpected} unexpected)]
-      (is (= 2 status))
-      (assert-advice err subject guidance)
+      (assert-invalid {:status status :error err} subject guidance (get opts subject))
       (is (= "" out)))))
 
 (defn- launch-fixture [env]
@@ -412,13 +447,14 @@
 
 (deftest task-setup-failure-test
   ;; Missing commands and unsafe checkouts fail before discovery, without a launch.
-  (let [result (task-result ["-l"] {:command ["missing"]}
+  (let [result (task-result ["-l"] {:command ["runner-xyz"]}
                             (assoc (launch-fixture {}) :find-tool (constantly nil)) unexpected)]
     (is (= {:status 1 :out ""} (dissoc result :err)))
-    (assert-advice (:err result) #"\bmissing\b"
+    (assert-advice (:err result) #"Executable not found: runner-xyz\b"
                    [#"(?i)not found|cannot find|unavailable|missing executable"
                     #"(?i)install|(?:correct|configure|set|check)\s+:command"]))
-  (doseq [argv [["-W" "-l"] ["-l" "--list=false"] ["--" "-l" "--pull"] ["-h=F"]]]
+  (doseq [argv [["-W" "-l"] ["-l" "--list=false"] ["--" "-l" "--pull"] ["-h=F"]
+                ["--concurrent-jobs=bad"] ["--cache-server-port=65536"]]]
     (let [obs (assoc (launch-fixture {}) :checkout-error (constantly "Use a regular clone."))]
       (is (= {:status 1 :out "" :err "Use a regular clone.\n"}
              (task-result argv {:command ["wrapper"]} obs unexpected)) argv)

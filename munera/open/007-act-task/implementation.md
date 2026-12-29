@@ -327,3 +327,30 @@ branches and observation aliases. All five README comments start in column 40.
 Focused act, probe, invocation and launch suites passed (51 tests / 740
 assertions); full `bb test` passed (93 / 991), zero failures or errors.
 Targeted cljfmt, clj-kondo and diff checks passed. No additional holds.
+
+### §9 — Enhanced native matrix (5.3 rerun)
+
+Apple silicon, already-running Podman, act 0.2.99: used a disposable clone
+with current `src` copied locally and stdin closed. Host `git rev-parse HEAD`
+returned `7e3f0d3dfb1c2902d591b78c0f03060b2c608e9c`; `git show HEAD:marker.txt`
+returned `native-baseline`, working `cat marker.txt` returned `native-local-edit`.
+
+`bb --config matrix.edn act -W .github/workflows/matrix.yml` and its
+`-j verify` variant both exited 0 and printed `native-need-ok`,
+`native-head=7e3f0d3dfb1c2902d591b78c0f03060b2c608e9c` and
+`native-edit=native-local-edit`. Only the unrestricted run printed
+`native-independent-ok`. After each run SHA-256 snapshots matched the
+pre-run clone `.git` files, linked `.git` pointer and both working markers.
+
+Linux Docker unavailable: `limactl list` showed only stopped `fslice-test`;
+no host Docker CLI. No services or VMs started. All three holds remain
+open pending the enhanced Linux Docker runs.
+
+### Returned corrections after 7a83ec6
+
+§7–8 checked items reflect implementation, not independent clearance.
+Implementation-01/06 and code-shaper-U4-02: complete non-following walk before
+canonical Git lookups; cover case variants and retain link controls.
+Implementation-13 and task-test-review-03: strengthened identity, rejected-value
+and equivalent advice controls. Added D12 regression cases without scanner changes.
+Full bb test: 98 tests, 952 assertions, zero failures/errors. Independent recheck pending.

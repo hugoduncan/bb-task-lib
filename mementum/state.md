@@ -74,3 +74,4 @@ D11 adopted: PATH or opaque prefix only; no tool-manager integration. Plan and c
 Task 007 substantive corrections verified: Git relocation and prerequisite checks,
 bounded probes, validation, discovery and guidance. The revised independent job
 has structural evidence only. See steps.md §9 for numeric scope and future native evidence.
+Task 007 D12 accepted; checkout and diagnostics corrected. Enhanced Podman matrix passed, Linux Docker still needed. Independent recheck pending.

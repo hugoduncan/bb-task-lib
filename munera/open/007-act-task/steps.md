@@ -200,14 +200,7 @@ checks as unverified with the reason; continue independent work.
 
 ## 9. Held — Advisory (locations at 6d26cb1)
 
-- [ ] Advisory `review-task-implementation-05` — D1 delegates CLI validation;
-  design.md:36–46, plan.md:25–28, steps.md:19–22 and `src/hugoduncan/bb_task_lib/act.clj`:90–99,135–144,501–508
-  do not settle numeric bypass. Execution checks may mask act's errors for
-  `--concurrent-jobs=bad` and `--cache-server-port=65536`. Design/requester:
-  decide whether conversion bypass is boolean-only (clarify design.md:44–46,
-  unchanged scanner) or includes numbers (agree bounded rules and verify both
-  cases in `test/hugoduncan/bb_task_lib/act_test.clj`:68–76,298–316 with
-  unchanged argv and no checkout or runtime observations).
+- [x] Advisory `review-task-implementation-05`: D12 accepted. Numeric operands retain execution checks; regression cases cover both reported options.
 - [ ] Advisory `review-task-implementation-15` — plan.md:87–92, fixtures/native.yml:12–18,
   implementation.md:180–184,257–261 lack committed marker baselines; historical
   disposable clones cannot supply them. Next step 5.3 on Apple silicon Podman

@@ -103,6 +103,23 @@
     (git! base "clone" "--template=" "--no-local" (str origin) (str root))
     root))
 
+(defn- missing-git? [error]
+  (and (re-find #"(?i)\bgit executable not found\b" error)
+       (re-find #"(?i)\binstall git\b" error)
+       (re-find #"(?i)\badd git to path\b" error)))
+
+(defn- missing-command? [program error]
+  (and (= (str "Executable not found: " program) (first (str/split error #"[.\n;]")))
+       (re-find #"(?i)install act|correct :command" error)))
+
+(deftest diagnostic-negative-controls-test
+  ;; Advice alone must not identify the missing executable.
+  (is (not (missing-git? "Checkout unavailable. Install Git or add git to PATH.")))
+  (is (not (missing-git? "Git executable not found. Install Git.")))
+  (is (not (missing-command? "act" "Executable not found: missing-act. Install act.")))
+  (is (not (missing-command? "missing-act" "missing-act. Install act.")))
+  (is (not (missing-command? "act" "Executable not found: act."))))
+
 (deftest missing-git-test
   ;; Distinguish a missing prerequisite from both an unsafe and an absent checkout.
   (fs/with-temp-dir [base {}]
@@ -118,8 +135,7 @@
                 error (String. ^bytes (:err result) "UTF-8")]
             (is (= 1 (:exit result)))
             (is (empty? (:out result)))
-            (is (re-find #"(?i)\bgit\b" error))
-            (is (re-find #"(?i)install|add .*path" error))
+            (is (missing-git? error) error)
             (is (not (re-find #"regular clone" error)))
             (is (empty? (:records result)))))))))
 
@@ -184,11 +200,8 @@
           (let [result (invoke base (assoc fixture :env env) ["--help"])]
             (is (= 1 (:exit result)))
             (is (empty? (:out result)))
-            (let [error (String. ^bytes (:err result) "UTF-8")
-                  problem (first (str/split error #"[.\n;]"))]
-              (is (re-find #"(?i)not found|cannot find|missing|unavailable" problem))
-              (is (re-find (re-pattern (str "(?<![\\w-])" program "(?![\\w-])")) problem))
-              (is (re-find #"(?i)install|(?:correct|configure|set|check)\s+:command" error)))
+            (let [error (String. ^bytes (:err result) "UTF-8")]
+              (is (missing-command? program error) error))
             (is (empty? (:records result)))))))))
 
 (deftest command-dispatch-test
