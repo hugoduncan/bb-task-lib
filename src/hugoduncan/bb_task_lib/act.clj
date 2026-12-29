@@ -259,10 +259,12 @@
 
 (defn- git-observation [root env & args]
   (when-let [git (find-tool "git" env)]
-    ;; Inherited trace targets can write into the checkout itself.
+    ;; Unsetting trace2 variables would reactivate configured targets.
     (let [quiet (into {} (remove #(str/starts-with? (key %) "GIT_TRACE")) env)]
       (inspect-command (into [git "-C" (str root)] args)
-                       (assoc quiet "LC_ALL" "C" "GIT_OPTIONAL_LOCKS" "0")))))
+                       (assoc quiet "LC_ALL" "C" "GIT_OPTIONAL_LOCKS" "0"
+                              "GIT_TRACE" "0" "GIT_TRACE2" "0"
+                              "GIT_TRACE2_EVENT" "0" "GIT_TRACE2_PERF" "0")))))
 
 (defn- path-kind [path]
   (try

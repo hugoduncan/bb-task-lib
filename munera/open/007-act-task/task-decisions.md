@@ -84,3 +84,17 @@ future copy is impossible here; reconstructing it would violate D4.
 Requester accepted boolean-only conversion bypass. Missing known operands still
 bypass checks. Forward numeric arguments unchanged; act owns ranges and syntax.
 Setup failures can precede numeric errors. No second CLI grammar.
+
+### D13 — Deterministic diagnostics
+
+Use independent exact expectations for deterministic adapter messages. This
+supersedes tests accepting hypothetical rewordings; intended changes can update
+expectations unless wording is required. Retain actionable, confidential advice,
+stream and status checks. Verify stable portions of OS errors and native output
+propagation without parsing English.
+
+### D14 — Synchronous ownership
+
+Deadlines stop observation, not cleanup. Discard timed-out results, terminate,
+close resources and reap synchronously before reporting unavailability. No
+abandonment deadline: delayed OS termination may delay return.

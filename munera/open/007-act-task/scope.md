@@ -75,7 +75,7 @@ hosted CI replacement and guarantees of hosted-runner parity.
 
 ## Accepted boundaries
 
-Apply [D1–D12](task-decisions.md). Defer configurable default events. Project
+Apply [D1–D14](task-decisions.md). Defer configurable default events. Project
 platforms replace defaults; CLI overrides by label. Do not require a daemon
 for help or listing, override explicit endpoint choices by fallback, or
 reconstruct a checkout. Leave dry-run prerequisites to act.
@@ -96,3 +96,6 @@ reconstruct a checkout. Leave dry-run prerequisites to act.
 - Tool-manager integration or abstractions, shim detection, version resolution,
   installs, updates, environment reconstruction, persistent configuration
   changes and cache inspection, invalidation or deletion.
+- General Git sanitization or rewriting, diagnostic grammars or test-only APIs,
+  background supervision, hard termination deadlines, cleanup options and new
+  permanent verification infrastructure.

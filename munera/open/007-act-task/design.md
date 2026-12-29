@@ -1,6 +1,6 @@
 # 007 — Design of `bb act`
 
-[Requirements](requirements.md), [scope](scope.md) and [D1–D12](task-decisions.md)
+[Requirements](requirements.md), [scope](scope.md) and [D1–D14](task-decisions.md)
 govern. Keep consumer details outside the library (AGENTS.md).
 
 ## Invocation (R1/R9; D1/D5)
@@ -152,3 +152,5 @@ transformations; inject observations and starters.
   argv and supplied environment including `DOCKER_HOST`. Document possible
   image prompts after replacement, socket activation and successful runs
   excluding edits through checkout overrides (CLI/`.actrc`) or workflow changes.
+
+Disable trace destinations explicitly for Git probes only. D13 governs diagnostic checks; D14 governs cleanup.

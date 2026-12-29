@@ -310,12 +310,7 @@ checks as unverified with the reason; continue independent work.
 
 ## 12. Held — Advisory (locations at d8c7fbf; current status of §9 included)
 
-- [ ] Advisory `code-shaper-U5-05` — `act.clj:212–220,231–256`, `design.md:91–101`:
-  forced termination uses an untimed wait after the observation deadline. A
-  timeout alone can abandon the process. Design must decide the wait limit,
-  expiry behaviour, caller result and eventual cleanup owner. Then verify
-  delayed termination against an independent deadline and eventual reaping;
-  retain ordinary writer and stalled-Git controls (`act_probe_test.clj:255–311`).
+- [x] `code-shaper-U5-05`: D14 retains synchronous reaping; see implementation log.
 
 Step 5.3 Linux Docker evidence below is blocked: only a stopped `fslice-test`
 VM and no host Docker CLI were recorded (`implementation.md:331–347`). Enhanced
@@ -358,3 +353,11 @@ linked `.git` pointer and both working markers; all must be unchanged.
 - [x] Mechanical `code-shaper-U11-01` — Remove stale structural-only assertion and preserve pending recheck.
 - [x] Mechanical `review-task-implementation-U11-03` — Update scope and design decision references to include D12.
 - [x] Mechanical `code-shaper-U11-02` — Verify the two displayed ranges changed without behaviour or link changes.
+
+## 14. Bounded recheck
+
+D13 supersedes wording-flexibility criteria in §§11,13. Their checks record
+implementation, not clearance. Independently verify returned Git U4-02 and
+Docker, Podman and executable diagnostics (including mechanical U9-02), D14,
+existing guarantees and diff regressions. Block on demonstrated violations or
+missing evidence, not stylistic alternatives or speculative extensions.

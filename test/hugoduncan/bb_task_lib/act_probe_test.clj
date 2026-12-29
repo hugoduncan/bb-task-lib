@@ -55,6 +55,25 @@
     (assoc git-env "GIT_TRACE" (str (fs/path metadata "probe.log"))
            "GIT_TRACE2" (str metadata))))
 
+(deftest configured-trace-targets-test
+  (fs/with-temp-dir [base {}]
+    (let [clone (clone-with-edit! base)
+          config (fs/path base "global")
+          env (assoc git-env "GIT_CONFIG_GLOBAL" (str config))
+          disabled (assoc env "GIT_TRACE2" "0" "GIT_TRACE2_EVENT" "0" "GIT_TRACE2_PERF" "0")]
+      (doseq [target ["normal" "event" "perf"]]
+        (git! base "config" "--file" (str config) (str "trace2." target "Target")
+              (str (fs/path (fs/real-path clone) ".git" (str target ".log")))))
+      (doseq [bare? [false true]]
+        (when bare? (git! clone "config" "core.bare" "true"))
+        (doseq [probe-env [env disabled]]
+          (testing (str "bare=" bare? " inherited disable=" (= disabled probe-env))
+            (let [before (snapshot clone)]
+              (if bare?
+                (refusal clone probe-env)
+                (is (nil? (#'act/check-checkout clone probe-env))))
+              (is (= before (snapshot clone))))))))))
+
 (deftest standalone-checkout-test
   ;; An ordinary clone does not depend on where it lives; an absent checkout is act's concern.
   (fs/with-temp-dir [base {}]
@@ -531,17 +550,6 @@
       (is (str/includes? (:error (#'act/discover-podman "Linux" env probes))
                          "systemctl --user start podman.socket")))))
 
-(defn- podman-tool-advice? [error]
-  (and (re-find #"(?i)\bPodman\b" error)
-       (re-find #"(?i)unavailable|not (?:found|installed|available)|missing|cannot find" error)
-       (re-find #"(?i)\binstall\b|(?:configure|set|specify) :docker-host" error)))
-
-(defn- machine-advice? [error]
-  (and (re-find #"(?i)\bPodman machine\b" error)
-       (re-find #"(?i)unavailable|not available|cannot (?:inspect|determine)|unknown|indeterminate" error)
-       (not (re-find #"(?i)podman machine start|machine is (?:not running|stopped)" error))
-       (re-find #"(?i)(?:check|ensure|verify) [^.\n]*(?:exist|running)|(?:configure|set|specify) :docker-host" error)))
-
 (deftest podman-machine-probe-test
   ;; The machine's state gates socket inspection; only read-only commands are allowed.
   (fs/with-temp-dir [dir {:dir "/tmp" :prefix "act-"}]
@@ -555,7 +563,8 @@
                      (#'act/discover-podman "Mac OS X"
                                             (assoc env "STATE" state "SOCKET" socket "FAIL" (or failure ""))
                                             runtime-probes))]
-      (is (podman-tool-advice? (:error (#'act/discover-podman "Mac OS X" env runtime-probes))))
+      (is (= {:error "Podman is unavailable. Install Podman or configure :docker-host."}
+             (#'act/discover-podman "Mac OS X" env runtime-probes)))
       (executable! dir "podman"
                    (str "printf '%s\\n' \"$*\" >> \"$TRACE\"\n"
                         "[ \"$#\" = 4 ] || exit 9\n"
@@ -571,7 +580,9 @@
       (doseq [[state failure] [["starting"] ["unknown"] ["stopped\nnoise"]
                                ["stopped" "state"] ["running" "state"]]]
         (testing (pr-str [state failure])
-          (is (machine-advice? (:error (discover state path failure))))
+          (is (= {:error (str "Podman machine is unavailable. Check that a machine exists and is running, "
+                              "or configure :docker-host.")}
+                 (discover state path failure)))
           (is (= "machine inspect --format {{.State}}\n" (slurp trace)))))
       (doseq [socket ["relative" path]]
         (testing socket

@@ -77,3 +77,4 @@ Enhanced Apple silicon Podman verified the committed marker versus the working
 edit, matching host and runner HEAD and edit, prerequisite execution and exclusion
 of the independent job with `-j verify`. Enhanced Linux Docker execution and
 independent correction recheck remain pending.
+D13–14 adopted; Git trace and diagnostic corrections applied. See steps §14.

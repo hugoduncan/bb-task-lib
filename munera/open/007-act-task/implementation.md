@@ -383,3 +383,12 @@ the two helper-only tests accounted for 22 assertions. Checked case contexts,
 positive and negative runner diagnostics on both operations. Targeted cljfmt,
 clj-kondo and diff checks passed. Compared the state summary to §9 evidence;
 only the D12 reference ranges changed in scope and design. §12 remains open.
+
+### After 2f2d93a — D13/D14
+
+Git probes now disable Trace2 normal, event and perf destinations explicitly.
+Four configured-target snapshot contrasts failed without the fix and passed
+with it. Replaced diagnostic interpreters with direct expectations. Existing
+untimed wait retains cleanup ownership; ordinary reaping tests passed, no
+exceptional OS delay simulated. bb test: 97 tests, 891 assertions, zero failures
+or errors. Linux evidence and independent recheck remain open.

@@ -30,53 +30,26 @@
                 :mount-daemon-socket? true}]
       (is (= {:settings opts} (#'act/validate-invocation ["-W" "a ; b"] opts))))))
 
-(def ^:private nonblank-string [#"(?i)non[- ]?blank|not (?:be )?blank" #"(?i)string"])
-(def ^:private runtime-values [:auto :docker :podman])
-(def ^:private remove-nul [#"(?i)\bNUL\b" #"(?i)remove|strip|without|no |not .*allow"])
-
-(defn- assert-advice [message subject guidance]
-  (is (re-find subject message))
-  (doseq [meaning guidance] (is (re-find meaning message)))
-  (is (not (re-find #"private|secret|:invalid|\u0000|unix:///socket|:amd64|:linux/amd64|\b123\b"
-                    message))))
-
-(defn- diagnostic? [message subject guidance rejected]
-  (let [keyword-token #"(?<![\w:/-]):[\w?/-]+(?=$|[\s,;:!()\[\]'\"`]|\.(?!\w))"
-        [setting & choices] (re-seq keyword-token message)
-        prose (str/replace message keyword-token " ")
-        ;; A pair of permitted choices isn't a disclosure of a rejected string.
-        prose-without-choices (if (#{:pull? :mount-daemon-socket?} subject)
-                                (str/replace prose #"(?i)\btrue\s+(?:or|and)\s+false\b" " ")
-                                prose)]
-    (and (= (when (keyword? subject) (str subject)) setting)
-         (= (into #{} (comp (filter keyword?) (map str)) guidance) (set choices))
-         (every? #(re-find % message) (remove keyword? (cons subject guidance)))
-         (not (str/includes? message (pr-str rejected)))
-         (or (not (string? rejected)) (empty? rejected)
-             (not (str/includes? prose-without-choices rejected))))))
-
-(defn- assert-invalid [{:keys [status error]} setting guidance rejected]
-  (is (= 2 status))
-  (is (diagnostic? error setting guidance rejected))
-  (is (not (re-find #"private|secret|\u0000|unix:///socket|\b123\b" error))))
+(defn- assert-invalid [result expected]
+  (is (= {:status 2 :error expected} result)))
 
 (deftest invalid-settings-test
   ;; Invalid recognized settings fail even when a host or CLI flag would win.
   (doseq [opts [nil [] "private-options"]]
     (testing (pr-str opts)
-      (assert-invalid (#'act/validate-invocation [] opts) #"(?i)options" [#"(?i)\bmap\b"] opts)))
-  (doseq [[setting invalid-values guidance]
-          [[:command [[] '("act") [123] ["act" 123]] [#"(?i)non[- ]?empty|at least one" #"vector" #"string"]]
-           [:runtime [:private-runtime "docker"] runtime-values]
-           [:docker-host ["" " \t" 123] nonblank-string]
+      (assert-invalid (#'act/validate-invocation [] opts) "Supply act task options as a map.")))
+  (doseq [[setting invalid-values expected]
+          [[:command [[] '("act") [123] ["act" 123]] "Set :command to a nonempty vector of strings."]
+           [:runtime [:private-runtime "docker"] "Set :runtime to :auto, :docker or :podman."]
+           [:docker-host ["" " \t" 123] "Set :docker-host to a nonblank string."]
            [:platforms [[] {123 "image"} {"label" :private-image}
                         (array-map "valid" "image" 123 "image")
                         (array-map "valid" "image" "label" :private-image)]
-            [#"(?i)map" #"(?i)string.*string|string (?:keys and values|keys and vals)"]]
-           [:architecture ["" " \t" :amd64 :linux/amd64 123] (conj nonblank-string :native)]
-           [:network [:private-network] [#"(?i)string"]]
-           [:pull? ["false" 0] [#"(?i)boolean|true.*false"]]
-           [:mount-daemon-socket? ["true" 1] [#"(?i)boolean|true.*false"]]]
+            "Set :platforms to a map from strings to strings."]
+           [:architecture ["" " \t" :amd64 :linux/amd64 123] "Set :architecture to :native or a nonblank string."]
+           [:network [:private-network] "Set :network to a string."]
+           [:pull? ["false" 0] "Set :pull? to a boolean."]
+           [:mount-daemon-socket? ["true" 1] "Set :mount-daemon-socket? to a boolean."]]
           value (conj invalid-values nil)]
     (testing (str "Expected validation of " setting " for " (pr-str value))
       (assert-invalid (#'act/validate-invocation ["--help" "--pull" "--network=host"
@@ -84,7 +57,7 @@
                                                   "--container-architecture=linux/amd64"
                                                   "--platform=label=image"]
                                                  (assoc {:docker-host "unix:///socket"} setting value))
-                      setting guidance value))))
+                      expected))))
 
 (deftest nul-and-argument-validation-test
   ;; Non-string arguments and NULs cannot cross the process boundary.
@@ -97,11 +70,11 @@
                              [:architecture nul-value]
                              [:network nul-value]]]
       (testing (str "NUL in " (str/replace (pr-str [setting value]) "\u0000" "\\u0000"))
-        (assert-invalid (#'act/validate-invocation [] {setting value}) setting remove-nul nul-value)))
+        (assert-invalid (#'act/validate-invocation [] {setting value}) (str "Remove NUL characters from " setting "."))))
     (assert-invalid (#'act/validate-invocation ["--help" "--" nul-value] {})
-                    #"(?i)argument 3\b" remove-nul nul-value))
+                    "Remove NUL characters from argument 3."))
   (assert-invalid (#'act/validate-invocation ["--help" :private-value] {})
-                  #"(?i)argument 2\b" [#"(?i)string"] :private-value))
+                  "Supply argument 2 as a string."))
 
 (deftest daemon-free-arguments-test
   ;; Operations and malformed flags reach act without execution prerequisites.
@@ -266,12 +239,9 @@
       (is (= [{:docker-host inherited} []]
              (runtime-fixture {:runtime :auto} {"DOCKER_HOST" inherited} {}))))))
 
-(defn- docker-remedy? [error]
-  (let [docker (str/join "\n" (remove #(re-find #"(?i)\bPodman\b" %) (str/split-lines error)))]
-    (and (re-find #"(?i)(?<![:\w-])Docker(?: daemon)? (?:is )?(?:unavailable|not available|not running|unreachable)\b"
-                  docker)
-         (re-find #"(?i)start Docker|check [^.\n]*socket access|configure (?:a Unix Docker context|:docker-host)"
-                  docker))))
+(def ^:private docker-error
+  (str "Docker is unavailable. Start Docker and check local socket access, "
+       "or configure a Unix Docker context or :docker-host."))
 
 (deftest runtime-discovery-precedence-test
   ;; Forced runtimes are isolated; auto considers Podman only after Docker fails.
@@ -287,14 +257,13 @@
       (is (= [podman [[:podman env]]]
              (runtime-fixture {:runtime :podman} env both)))
       (let [[result observed] (runtime-fixture {:runtime :docker} env {:podman podman})]
-        (is (docker-remedy? (:error result)))
+        (is (= {:error docker-error} result))
         (is (= [[:find "docker" env] [:ping {"DOCKER_HOST" docker}]] observed))))
     (let [observed [[:find "docker" {}] [:ping {"DOCKER_HOST" docker}] [:podman {}]]]
       (is (= [podman observed] (runtime-fixture {:runtime :auto} {} {:podman podman})))
       (let [[result actual] (runtime-fixture {:runtime :auto} {} {})]
         (is (= observed actual))
-        (is (docker-remedy? (:error result)))
-        (is (re-find #"(?i)\bPodman (?:is )?unavailable" (:error result)))))))
+        (is (= {:error (str docker-error "\nPodman unavailable.")} result))))))
 
 (deftest docker-context-test
   ;; Installed tooling supplies the sole Docker candidate, independently of inherited host.
@@ -327,7 +296,7 @@
       (let [[result actual] (runtime-fixture {:runtime :docker} env
                                              {:context inspection
                                               :reachable #{"unix:///var/run/docker.sock"}})]
-        (is (docker-remedy? (:error result)) (pr-str inspection))
+        (is (= {:error docker-error} result) (pr-str inspection))
         (is (= expected actual) (pr-str inspection))))))
 
 (deftest docker-socket-order-test
@@ -345,7 +314,7 @@
         (let [[result trace] (runtime-fixture {:runtime :docker} base {:reachable reachable})]
           (if (seq reachable)
             (is (= {:docker-host (peek candidates)} result))
-            (is (docker-remedy? (:error result))))
+            (is (= {:error docker-error} result)))
           (is (= (into [[:find "docker" base]]
                        (map #(vector :ping (assoc base "DOCKER_HOST" %))) candidates)
                  trace)))))))
@@ -381,14 +350,15 @@
                  true (conj host))
                @trace))))))
 
-(def ^:private directory-remedy [#"(?i)absolute" #"(?i)configure|set|specify" #":docker-host"])
+(def ^:private directory-error
+  "Podman discovery requires an absolute XDG_RUNTIME_DIR; set it or configure :docker-host.")
 
 (deftest linux-podman-runtime-directory-test
   ;; Invalid runtime directories must not reach any probe.
   (doseq [dir [nil "" "relative" "/bad\npath" "/bad\u0000path"]]
     (testing (pr-str dir)
-      (assert-advice (:error (#'act/discover-podman "Linux" {"XDG_RUNTIME_DIR" dir} {}))
-                     #"XDG_RUNTIME_DIR" directory-remedy))))
+      (is (= {:error directory-error}
+             (#'act/discover-podman "Linux" {"XDG_RUNTIME_DIR" dir} {}))))))
 
 (defn- task-result [argv opts observations start]
   (let [err (java.io.StringWriter.)
@@ -404,14 +374,12 @@
 
 (deftest task-validates-before-observing-test
   ;; Validation must not even read the environment or print on stdout.
-  (doseq [[argv opts subject guidance]
-          [[[] {:docker-host ""} :docker-host nonblank-string]
-           [["--help"] {:docker-host "secret" :runtime :invalid} :runtime runtime-values]]]
-    (testing (pr-str [argv opts])
-      (let [{:keys [status err out]}
-            (task-result argv opts {:environment unexpected} unexpected)]
-        (assert-invalid {:status status :error err} subject guidance (get opts subject))
-        (is (= "" out))))))
+  (doseq [[argv opts expected]
+          [[[] {:docker-host ""} "Set :docker-host to a nonblank string.\n"]
+           [["--help"] {:docker-host "secret" :runtime :invalid}
+            "Set :runtime to :auto, :docker or :podman.\n"]]]
+    (is (= {:status 2 :out "" :err expected}
+           (task-result argv opts {:environment unexpected} unexpected)))))
 
 (defn- launch-fixture [env]
   (let [lookups (atom [])]
@@ -458,12 +426,7 @@
                                 (assoc obs :find-tool missing) unexpected)]
         (is (= ["runner-xyz"] @lookups))
         (is (= {:status 1 :out ""} (dissoc result :err)))
-        (let [diagnosis (some #(when (re-find #"(?i)not found|cannot find|unavailable|missing executable" %)
-                                 %)
-                              (str/split (:err result) #"[.;]\s+|\r?\n"))]
-          (is (some? diagnosis) (:err result))
-          (is (re-find #"(?<![\w./-])runner-xyz(?![\w/-]|\.\S)" (or diagnosis ""))))
-        (assert-advice (:err result) #"(?i)\binstall\b|(?:correct|configure|set|check)\s+:command\b" []))))
+        (is (= "Executable not found: runner-xyz. Install act or correct :command.\n" (:err result))))))
   (doseq [[argv opts] [[["-W" "-l"] {}] [["-l" "--list=false"] {}]
                        [["--" "-l" "--pull"] {}] [["-h=F"] {}]
                        [["--concurrent-jobs=bad"] {}] [["--cache-server-port=65536"] {}]
@@ -478,7 +441,7 @@
                    :inspect unexpected :ping unexpected :host-architecture unexpected)
         result (task-result [] {:command ["wrapper"] :runtime :podman} obs unexpected)]
     (is (= {:status 1 :out ""} (dissoc result :err)))
-    (assert-advice (:err result) #"XDG_RUNTIME_DIR" directory-remedy)
+    (is (= (str directory-error "\n") (:err result)))
     (testing "automatic exhaustion reports both remedies"
       (let [pings (atom [])
             automatic (assoc obs :environment (constantly {"XDG_RUNTIME_DIR" "/run/user/42"})
@@ -486,8 +449,8 @@
                              :ping (fn [env] (swap! pings conj (get env "DOCKER_HOST")) false))
             failed (task-result [] {:command ["wrapper"]} automatic unexpected)]
         (is (= {:status 1 :out ""} (dissoc failed :err)))
-        (is (docker-remedy? (:err failed)))
-        (is (re-find #"Podman.*systemctl --user start podman\.socket" (:err failed)))
+        (is (= (str docker-error "\nPodman socket is unavailable. Check socket access or start it with: "
+                    "systemctl --user start podman.socket\n") (:err failed)))
         (is (= ["unix:///var/run/docker.sock" "unix:///run/user/42/docker.sock"
                 "unix:///run/user/42/podman/podman.sock"] @pings))))))
 

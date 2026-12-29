@@ -103,21 +103,6 @@
     (git! base "clone" "--template=" "--no-local" (str origin) (str root))
     root))
 
-(defn- missing-git? [error]
-  (and (re-find #"(?i)\bgit executable not found\b" error)
-       (re-find #"(?i)\binstall git\b" error)
-       (re-find #"(?i)\badd git to path\b" error)))
-
-(defn- missing-command? [program error]
-  ;; The remedy may mention act even if a different executable is missing.
-  (let [identity-pattern (re-pattern (str "(?<![\\w./-])" (java.util.regex.Pattern/quote program)
-                                          "(?![\\w/-]|\\.\\S)"))
-        clauses (str/split error #"[.;]\s+|\r?\n")]
-    (and (some #(and (re-find identity-pattern %)
-                     (re-find #"(?i)not found|cannot find|unavailable|missing executable" %))
-               clauses)
-         (re-find #"(?i)\binstall\b|(?:correct|configure|set|check)\s+:command\b" error))))
-
 (deftest missing-git-test
   ;; Distinguish a missing prerequisite from both an unsafe and an absent checkout.
   (fs/with-temp-dir [base {}]
@@ -133,8 +118,7 @@
                 error (String. ^bytes (:err result) "UTF-8")]
             (is (= 1 (:exit result)))
             (is (empty? (:out result)))
-            (is (missing-git? error) error)
-            (is (not (re-find #"regular clone" error)))
+            (is (= "Git executable not found. Install Git or add git to PATH.\n" error))
             (is (empty? (:records result)))))))))
 
 (deftest clone-invocation-test
@@ -198,8 +182,8 @@
           (let [result (invoke base (assoc fixture :env env) ["--help"])]
             (is (= 1 (:exit result)))
             (is (empty? (:out result)))
-            (let [error (String. ^bytes (:err result) "UTF-8")]
-              (is (missing-command? program error) error))
+            (is (= (str "Executable not found: " program ". Install act or correct :command.\n")
+                   (String. ^bytes (:err result) "UTF-8")))
             (is (empty? (:records result)))))))))
 
 (deftest command-dispatch-test
