@@ -115,7 +115,7 @@ makes the wait test fail.
   Inject a throwing wait; check exception identity, no further start and
   no false launch failure or success.
 - **R4:** Exercise the documented entry externally on success and lint failure;
-  inspect reports, status and an independent test-start marker. This remains
-  due at implementation per [the log](implementation.md), not at design.
+  inspect reports, status and an independent test-start marker. See the
+  [implementation evidence](implementation.md#slice-4-verification).
 
 Ready to plan.

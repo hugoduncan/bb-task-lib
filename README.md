@@ -60,8 +60,27 @@ verify
          (println "VERIFIED: formatting, lint and tests passed."))}
 ```
 
-Run `bb verify` from the project root. The first failed command stops the
-sequence with a non-zero status. Its output remains visible. Set the
+Alternatively, if your version of this library includes `verify`, use the
+helper to report each check by name, including any checks skipped after a
+failure. Replace the shell entry with this entry in `:tasks`:
+
+```clojure
+verify
+{:doc "Check formatting, lint and run all tests"
+ :requires ([hugoduncan.bb-task-lib.verify :as verify])
+ :task (verify/run [{:name "formatting" :cmd ["bb" "cljfmt" "check"]}
+                    {:name "lint" :cmd ["bb" "clj-kondo"]}
+                    {:name "tests" :cmd ["bb" "test"]}])}
+```
+
+Your project chooses the commands and their order, including the test runner
+and whether to check or repair files. Omit `:progress-line` unless that exact
+line is routine on both stdout and stderr and cannot be a diagnostic or part
+of a changed path. By default the helper retains all command output.
+
+With either entry, run `bb verify` from the project root and use its exit
+status in CI. The first failed command stops the sequence with a non-zero
+status. Its output remains visible. Set the
 [default paths](#path-taking-tasks) for your layout: a tool that finds no
 source directories can exit successfully without checking any files.
 

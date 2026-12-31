@@ -1,5 +1,6 @@
 (ns hugoduncan.bb-task-lib.verify-test
-  (:require [babashka.process :as process]
+  (:require [babashka.fs :as fs]
+            [babashka.process :as process]
             [clojure.test :refer [deftest is testing]]
             [hugoduncan.bb-task-lib.verify :as verify])
   (:import [java.io ByteArrayOutputStream IOException]
@@ -205,3 +206,61 @@
                              ^bytes (:err result))
               "stderr retains every line")))
       (finally (process/destroy-tree child)))))
+
+(def ^:private readme-verify-entry
+  ;; Keep this entry identical to the optional README example.
+  '{verify
+    {:doc "Check formatting, lint and run all tests"
+     :requires ([hugoduncan.bb-task-lib.verify :as verify])
+     :task (verify/run [{:name "formatting" :cmd ["bb" "cljfmt" "check"]}
+                        {:name "lint" :cmd ["bb" "clj-kondo"]}
+                        {:name "tests" :cmd ["bb" "test"]}])}})
+
+(defn- consumer-config
+  "Build a consumer with real tasks that record their starts independently."
+  [library-root lint-exit]
+  {:deps {'hugoduncan/bb-task-lib {:local/root library-root}}
+   :tasks (merge
+           readme-verify-entry
+           {'cljfmt {:task '(do (spit "starts" "formatting\n" :append true)
+                                (assert (= ["check"] *command-line-args*))
+                                (println "Changed: src/a file.clj"))}
+            'clj-kondo {:task `(do (spit "starts" "lint\n" :append true)
+                                   (println "Lint detail")
+                                   (binding [*out* *err*] (println "Lint warning"))
+                                   (System/exit ~lint-exit))}
+            'test {:task '(do (spit "starts" "tests\n" :append true)
+                              (spit "test-start" "started\n" :append true))}})})
+
+(deftest readme-consumer-test
+  ;; The published entry works as a root command and stops CI on lint failure.
+  (doseq [lint-exit [0 1]]
+    (testing (str "lint exit " lint-exit)
+      (let [library-root (str (fs/absolutize "."))
+            dir (fs/create-temp-dir {:prefix "verify-consumer"})]
+        (try
+          (spit (str (fs/path dir "bb.edn")) (pr-str (consumer-config library-root lint-exit)))
+          (let [child (process/process {:cmd ["bb" "verify"] :dir (str dir)
+                                        :out :string :err :string})]
+            (try
+              (let [result (deref child 15000 ::timeout)
+                    marker (fs/path dir "test-start")
+                    starts (fs/path dir "starts")]
+                (is (not= ::timeout result) "bb verify must finish before the timeout")
+                (when (map? result)
+                  (is (= lint-exit (:exit result)))
+                  (is (= (str "Changed: src/a file.clj\n1. formatting passed\nLint detail\n"
+                              (when (zero? lint-exit)
+                                "2. lint passed\n3. tests passed\nVerification passed\n"))
+                         (:out result)))
+                  (is (= (str "Lint warning\n"
+                              (when (pos? lint-exit)
+                                "2. lint failed (exit 1)\n3. tests not run\n"))
+                         (:err result)))
+                  (is (= (str "formatting\nlint\n" (when (zero? lint-exit) "tests\n"))
+                         (when (fs/exists? starts) (slurp (str starts)))))
+                  (if (zero? lint-exit)
+                    (is (= "started\n" (when (fs/exists? marker) (slurp (str marker)))))
+                    (is (not (fs/exists? marker))))))
+              (finally (process/destroy-tree child))))
+          (finally (fs/delete-tree dir)))))))

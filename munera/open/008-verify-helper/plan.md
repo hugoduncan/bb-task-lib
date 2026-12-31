@@ -62,7 +62,9 @@ library defaults. Exercise the published entry itself in a temporary consumer
 using this checkout and controlled child tasks. Observe the outer process
 and independent child records, not just the verifier's claims. Step 4.2 owns
 the outstanding [R4 evidence](implementation.md); a simulated starter or
-`bb tasks` listing cannot establish that the documented wiring works.
+`bb tasks` listing cannot establish that the documented wiring works. Keep
+the subprocess fixture in `verify_test.clj` as regression coverage and
+compare its entry with the final README example.
 
 ## Coverage review
 

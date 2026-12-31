@@ -1,11 +1,10 @@
 # State
 
 ## Current Focus
-[Task 008](../munera/open/008-verify-helper/plan.md) has verified success-only progress condensation, raw-byte replay and
-large dual-stream capture. Next: optional README adoption (step 4.1).
-Named checks run in project order. Keep full failure output; condense only
-project-declared progress on success. R4 external evidence is due at
-implementation in [step 4.2](../munera/open/008-verify-helper/steps.md).
+[Task 008](../munera/open/008-verify-helper/steps.md) implementation is complete.
+The optional README entry was verified in temporary consumers with passing
+checks and failing lint. R4 evidence is in the
+[implementation log](../munera/open/008-verify-helper/implementation.md#slice-4-verification).
 
 Branch `add-tasks` — adding new babashka tasks to `hugoduncan/bb-task-lib`.
 

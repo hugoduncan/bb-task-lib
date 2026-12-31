@@ -62,13 +62,13 @@ and the [test boundary](../../../mementum/memories/bb-task-test-seam.md).
 
 ## 4. Project adoption (D1, D4, R4)
 
-- [ ] 4.1 Extend README.md under “Combine checks with `bb verify`” with the
+- [x] 4.1 Extend README.md under “Combine checks with `bb verify`” with the
   design's optional `verify/run` entry for formatting, lint and tests. Retain
   the shell example and path caveat. Explain project control of commands,
   repairs and runner, and CI use of the root command's status. Omit
   `:progress-line` unless the text is routine on both streams and cannot
   be a diagnostic or part of a changed path. Leave standalone entries alone.
-- [ ] 4.2 **R4 evidence obligation** ([implementation.md](implementation.md),
+- [x] 4.2 **R4 evidence obligation** ([implementation.md](implementation.md),
   [R4 acceptance](requirements.md#r4--show-optional-adoption)): Exercise the
   documented project entry externally on success and lint failure; check
   reports, status and actual test invocation. Run `bb verify` from a temporary
@@ -81,6 +81,6 @@ and the [test boundary](../../../mementum/memories/bb-task-test-seam.md).
   Append the command, fixture reference and both observations to
   `implementation.md`; append `EVIDENCE_OBLIGATION MET` pointing to that
   evidence when checking this item.
-- [ ] 4.3 Run the full `bb test` suite including unchanged standalone tests.
+- [x] 4.3 Run the full `bb test` suite including unchanged standalone tests.
   Check the diff for project policy or task registration changes and confirm
   the recorded R4 evidence matches the final README entry.

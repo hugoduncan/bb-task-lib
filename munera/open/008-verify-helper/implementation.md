@@ -44,3 +44,23 @@
   most once for LF detection and once for matching. It holds only the current
   run count; the runner carries only the exit status across checks, not the
   completed result or its captures.
+
+### Slice 4 verification
+
+- `bb test --nses hugoduncan.bb-task-lib.verify-test` passed: 8 tests,
+  76 assertions. `readme-consumer-test` ran `bb verify` from two fresh
+  temporary project roots with a local dependency on this checkout.
+  Compared the `readme-verify-entry` fixture with the final README snippet
+  as Clojure data; the entries matched.
+- Success: the independent start log recorded formatting, lint, tests in
+  order. Stdout retained `src/a file.clj` and lint detail, then reported all
+  three numbered passes and overall success. Stderr retained the lint
+  warning, exit was 0, and the test-start file had exactly one entry.
+- Lint failure: stdout retained the formatting pass and lint detail;
+  stderr retained the lint warning, named lint with exit 1, and named tests
+  as not run. Exit was 1, there was no overall success, the start log ended
+  at lint, and the test-start file was absent.
+- `bb test` passed: 107 tests, 979 assertions. Formatting and lint passed
+  for the changed test file. Review confirmed no library code, standalone
+  task registration or project policy changes.
+- EVIDENCE_OBLIGATION MET: Exercise the documented project entry externally on success and lint failure; check reports, status and actual test invocation. Evidence: implementation.md#slice-4-verification, `readme-consumer-test` in `test/hugoduncan/bb_task_lib/verify_test.clj`.
