@@ -1,7 +1,7 @@
 # State
 
 ## Current Focus
-[Task 008](../munera/open/008-verify-helper/plan.md) is at Plan, ready for plan review.
+[Task 008](../munera/open/008-verify-helper/plan.md) has completed the ordered-execution slice. Next: success-only progress condensation (step 3.1).
 Named checks run in project order. Keep full failure output; condense only
 project-declared progress on success. R4 external evidence is due at
 implementation in [step 4.2](../munera/open/008-verify-helper/steps.md).

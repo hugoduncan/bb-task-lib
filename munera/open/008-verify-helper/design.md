@@ -45,7 +45,10 @@ names nor commands need be unique.
 ## One check at a time (R1, R3; D2–D3)
 
 `run` supplies `babashka.process/process` to private `run-task` and calls
-`System/exit` with its returned integer. For each position, all previous
+`System/exit` with its returned integer. The private runner accepts byte
+output streams; launch still owns diagnostic formatting, while the runner
+forwards the failed-start diagnostic to its stderr destination. For each
+position, all previous
 checks have passed and no later one has started. Pass the vector unchanged,
 without a shell, inheriting directory, environment and stdin. Request separate
 `:bytes` capture of stdout and stderr. The process library drains both while

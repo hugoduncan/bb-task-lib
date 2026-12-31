@@ -32,7 +32,9 @@ project context and stdin; request concurrent, separate byte captures. Apply
 the [outcome table](design.md#one-check-at-a-time-r1-r3-d2d3) before advancing.
 Start with full replay on both success and failure. Keep helper lines separate
 from unterminated bytes and flush text and byte writes in report order within
-each stream. Release the current result before starting another check.
+each stream. Use explicit output streams in the private runner so tests can
+observe raw writes and reporting exceptions. Release the current result
+before starting another check.
 
 Use injected starters to observe requests, waits, reports and short circuits
 without calling `System/exit`. Complement them with real child processes in a

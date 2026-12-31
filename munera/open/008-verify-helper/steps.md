@@ -18,20 +18,20 @@ and the [test boundary](../../../mementum/memories/bb-task-test-seam.md).
 
 ## 2. Ordered execution and stopping (D1–D3, R1/R3)
 
-- [ ] 2.1 Add `verify.clj` and `verify_test.clj`. Start private `run-task`
+- [x] 2.1 Add `verify.clj` and `verify_test.clj`. Start private `run-task`
   with an injected starter. Realise and validate once before execution per
   [Project entry](design.md#project-entry-r1-r4-d1).
   With a recording starter, reject an empty sequence and malformed last maps
   (name, command or token, progress declaration, extra key). Expect status 2,
   field and applicable one-based position on stderr, and no start. Allow
   repeated names and commands, lazy finite input and empty trailing arguments.
-- [ ] 2.2 Run validated checks through `launch/result` and wire public `run`
+- [x] 2.2 Run validated checks through `launch/result` and wire public `run`
   to the real starter and exit. Check exact shell-free requests, inherited
   context and stdin, separate `:bytes` captures and per-stream replay. Observe
   one wait, output and numbered stdout pass before each advance, overall
   success only after the final pass and return 0. Check empty and unterminated
   output. Let realisation and reporting exceptions escape without advancing.
-- [ ] 2.3 Implement the stopping paths in `run-task` and test them in
+- [x] 2.3 Implement the stopping paths in `run-task` and test them in
   `verify_test.clj`. After formatting passes, contrast lint exit 1 with
   diagnostics on both streams, a missing executable and a started
   wrapper reporting a missing tool with a distinct nonzero code.
@@ -40,7 +40,7 @@ and the [test boundary](../../../mementum/memories/bb-task-test-seam.md).
   `not run` lines for tests and another remaining check in order. No retry,
   later start or overall success. Inject a throwing wait; assert identity,
   no launch diagnostic, further start or success.
-- [ ] 2.4 Run a temporary consumer via `bb verify` with real A, B, A children.
+- [x] 2.4 Run a temporary consumer via `bb verify` with real A, B, A children.
   Record starts, completions and received arguments outside the report. Check
   alternation, a spaced argument, project directory, environment and stdin,
   and continuation after an explicit exit zero. Hold the final A open, inspect
