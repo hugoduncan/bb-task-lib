@@ -32,15 +32,6 @@
               (str "Check " (inc index) ": " problem)))
           (map-indexed vector checks))))
 
-(defn- replay [^OutputStream stream ^bytes capture]
-  (let [length (alength capture)]
-    (when (pos? length)
-      (.write stream capture 0 length)
-      ;; Keep report lines separate from unterminated tool output.
-      (when (not= 10 (aget capture (dec length)))
-        (.write stream 10))
-      (.flush stream))))
-
 (defn- write-text [^OutputStream stream line]
   (let [bytes (.getBytes line "UTF-8")]
     (.write stream bytes 0 (alength bytes))
@@ -48,6 +39,50 @@
 
 (defn- report [stream line]
   (write-text stream (str line "\n")))
+
+(defn- line-end [^bytes capture start length]
+  (loop [index start]
+    (if (or (= index length) (= 10 (aget capture index)))
+      index
+      (recur (inc index)))))
+
+(defn- matches-line? [^bytes capture start end ^bytes pattern]
+  (and (= (- end start) (alength pattern))
+       (loop [index 0]
+         (or (= index (alength pattern))
+             (and (= (aget capture (+ start index)) (aget pattern index))
+                  (recur (inc index)))))))
+
+(defn- write-run [^OutputStream stream ^bytes pattern progress-line repetitions]
+  (cond
+    (= 1 repetitions) (do (.write stream pattern 0 (alength pattern))
+                          (.write stream 10))
+    (> repetitions 1) (report stream (str progress-line " (x" repetitions ")"))))
+
+(defn- replay-progress [^OutputStream stream ^bytes capture length progress-line]
+  (let [pattern (.getBytes progress-line "UTF-8")]
+    ;; Only the current run is pending; other lines go straight to their stream.
+    (loop [start 0, repetitions 0]
+      (if (= start length)
+        (write-run stream pattern progress-line repetitions)
+        (let [end (line-end capture start length)]
+          (if (and (< end length) (matches-line? capture start end pattern))
+            (recur (inc end) (inc repetitions))
+            (let [next-start (min length (inc end))]
+              (write-run stream pattern progress-line repetitions)
+              (.write stream capture start (- next-start start))
+              (recur next-start 0))))))))
+
+(defn- replay [^OutputStream stream ^bytes capture progress-line]
+  (let [length (alength capture)]
+    (when (pos? length)
+      (if progress-line
+        (replay-progress stream capture length progress-line)
+        (.write stream capture 0 length))
+      ;; Condensation never changes whether the capture ends in LF.
+      (when (not= 10 (aget capture (dec length)))
+        (.write stream 10))
+      (.flush stream))))
 
 (defn- label [index check]
   (str (inc index) ". " (:name check)))
@@ -59,9 +94,10 @@
                     (launch/result request (first cmd) start-process))
         occurrence (label index check)]
     (if completed
-      (let [status (:exit completed)]
-        (replay out (:out completed))
-        (replay err (:err completed))
+      (let [status (:exit completed)
+            progress-line (when (zero? status) (:progress-line check))]
+        (replay out (:out completed) progress-line)
+        (replay err (:err completed) progress-line)
         (if (zero? status)
           (report out (str occurrence " passed"))
           (report err (str occurrence " failed (exit " status ")")))

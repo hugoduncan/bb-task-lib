@@ -27,3 +27,9 @@
   numbered passes. After release, the final output, third pass and overall
   success appeared in order; stderr was empty and the status was 0. Readiness
   and exit waits were bounded and the temporary consumer was removed.
+
+### Step 3.1 verification
+
+- `bb test --nses hugoduncan.bb-task-lib.verify-test`: 5 tests, 51 assertions.
+  `bb test`: 104 tests, 954 assertions. Formatting and lint passed for both
+  changed Clojure files.

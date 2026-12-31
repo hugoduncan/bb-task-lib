@@ -122,3 +122,26 @@
                                 (catch Exception caught caught))))
         (is (= [["format" ""]] @started))
         (is (= "" (text err)))))))
+
+(deftest successful-progress-test
+  ;; Large runs remain readable without moving diagnostics between streams.
+  (doseq [size [10 1000]
+          progress-on-stdout? [true false]]
+    (testing (str size " lines, progress on " (if progress-on-stdout? "stdout" "stderr"))
+      (let [line "Working…"
+            before (quot size 3)
+            after (- size before)
+            warning "Warning: check configuration\n"
+            progress (str (apply str (repeat before (str line "\n")))
+                          warning
+                          (apply str (repeat after (str line "\n"))))
+            summary (str line " (x" before ")\n" warning line " (x" after ")\n")
+            path "Changed: src/a file.clj\n"
+            [tool-out tool-err] (if progress-on-stdout? [progress path] [path progress])
+            [expected-out expected-err] (if progress-on-stdout? [summary path] [path summary])
+            entries [(assoc (first checks) :progress-line line)]
+            {:keys [status out err]}
+            (fixture entries [(constantly (completed 0 tool-out tool-err))])]
+        (is (= 0 status))
+        (is (= (str expected-out "1. formatting passed\nVerification passed\n") out))
+        (is (= expected-err err))))))

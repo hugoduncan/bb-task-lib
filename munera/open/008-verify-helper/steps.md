@@ -49,7 +49,7 @@ and the [test boundary](../../../mementum/memories/bb-task-test-seam.md).
 
 ## 3. Successful progress runs (D3–D4, R2/R3)
 
-- [ ] 3.1 Add the success-only byte scan in `verify.clj`. In `verify_test.clj`
+- [x] 3.1 Add the success-only byte scan in `verify.clj`. In `verify_test.clj`
   compare 10 and 1,000 declared LF progress lines split by a warning, with
   a changed path on the other stream. Reverse streams. Expect two routine
   lines showing the text and correct run counts at either size, with warning
