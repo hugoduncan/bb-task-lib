@@ -7,12 +7,12 @@ and the [test boundary](../../../mementum/memories/bb-task-test-seam.md).
 
 ## 1. Shared launch result (D2, R3)
 
-- [ ] 1.1 Add `launch/result` in `launch.clj` and project `exit-status` from
+- [x] 1.1 Add `launch/result` in `launch.clj` and project `exit-status` from
   it. Extend `launch_test.clj` to prove one unchanged request, one wait on a
   started child, the complete map including streams for exits 0, 1 and a
   different nonzero code, and nil with one existing diagnostic only on a
   failed start. Keep old status and standalone tests passing unchanged.
-- [ ] 1.2 Contrast `IOException` and `ex-info` at start with each at wait.
+- [x] 1.2 Contrast `IOException` and `ex-info` at start with each at wait.
   Assert wait exception identity and silence. Temporarily move dereference
   inside the handler; confirm the wait test fails, restore and rerun green.
 
