@@ -25,6 +25,10 @@ including the runner, or choose repairs. Keep standalone tasks unchanged.
 The helper neither installs hooks nor commits. It requires no migration,
 framework or common report format.
 
+In the README, advise maintainers to omit `:progress-line` unless the exact
+line is routine on both stdout and stderr and cannot carry a diagnostic or
+form part of a changed path (D4).
+
 `run` takes one finite, nonempty sequential collection of maps. Each needs a
 nonblank single-line string `:name` and a nonempty flat vector `:cmd` of
 NUL-free strings. The first token is a nonempty executable name or path;
@@ -92,7 +96,8 @@ Check that a malformed last entry prevents even the first start. For the
 [shared rule](../../../mementum/memories/bb-process-launch-boundary.md),
 contrast `IOException` and `ex-info` during start with the same exceptions
 during wait. Only start exceptions get a diagnostic. Check a non-1 failure
-status too.
+status too. Confirm that moving the dereference inside the start handler
+makes the wait test fail.
 
 - **R1:** Observe alternating starts and completions of A, B, A, including a
   spaced argument and explicit child exit zero. Hold the last child open;
