@@ -18,7 +18,7 @@ _(empty)_
 
 ## Plan
 
-- [ ] [008-verify-helper](open/008-verify-helper/)
+_(empty)_
 
 ## In Progress
 
