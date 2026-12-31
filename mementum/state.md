@@ -1,8 +1,9 @@
 # State
 
 ## Current Focus
-[Task 008](../munera/open/008-verify-helper/requirements.md) is at Requirements. The project
-chooses the checks. The optional helper reports what ran and what failed.
+[Task 008](../munera/open/008-verify-helper/design.md) is at Design, ready to plan.
+Named checks run in project order. Keep full failure output; condense only
+project-declared progress on success. R4 external evidence is due at implementation.
 
 Branch `add-tasks` — adding new babashka tasks to `hugoduncan/bb-task-lib`.
 

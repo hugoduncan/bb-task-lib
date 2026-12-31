@@ -10,11 +10,11 @@ _(empty)_
 
 ## Requirements
 
-- [ ] [008-verify-helper](open/008-verify-helper/)
+_(empty)_
 
 ## Design
 
-_(empty)_
+- [ ] [008-verify-helper](open/008-verify-helper/)
 
 ## Plan
 
