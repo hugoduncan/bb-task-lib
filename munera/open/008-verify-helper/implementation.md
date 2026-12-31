@@ -1,0 +1,1 @@
+- EVIDENCE_OBLIGATION (due: implementation): Exercise the documented project entry externally on success and lint failure; check reports, status and actual test invocation. Source: requirements.md R4 acceptance.

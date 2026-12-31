@@ -4,11 +4,11 @@
 
 _(empty)_
 
-## Scope
+## Requirements
 
 - [ ] [008-verify-helper](open/008-verify-helper/)
 
-## Requirements
+## Scope
 
 _(empty)_
 
