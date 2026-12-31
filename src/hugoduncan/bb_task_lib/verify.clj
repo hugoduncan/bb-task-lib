@@ -87,7 +87,7 @@
 (defn- label [index check]
   (str (inc index) ". " (:name check)))
 
-(defn- check-status [{:keys [cmd] :as check} index start-process out err]
+(defn- check-status [index {:keys [cmd] :as check} start-process out err]
   (let [request {:cmd cmd :in :inherit :out :bytes :err :bytes}
         diagnostic (StringWriter.)
         completed (binding [*err* diagnostic]
@@ -115,7 +115,7 @@
       (loop [index 0]
         (if (= index (count checks))
           (do (report out "Verification passed") 0)
-          (let [status (check-status (checks index) index start-process out err)]
+          (let [status (check-status index (checks index) start-process out err)]
             (if (zero? status)
               (recur (inc index))
               (do

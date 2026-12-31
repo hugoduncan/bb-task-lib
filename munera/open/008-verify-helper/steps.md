@@ -96,3 +96,4 @@ and the [test boundary](../../../mementum/memories/bb-task-test-seam.md).
 - [x] Advisory review-task-docs-02: distinguish launch and command statuses.
 - [x] Advisory review-task-docs-03: explain successful progress runs and failure replay.
 - [x] Advisory review-task-docs-04: describe per-check buffering and memory.
+- [x] Mechanical code-shaper-U2-01: put index before check in check-status and its call.

@@ -79,3 +79,8 @@ caught unordered input, wrong launch name, wrong counts and failed condensation
 (on both streams); alternative punctuation and bracketed counts passed.
 Restored production code. Launch + verify passed 13 tests/114 assertions;
 `bb test` passed 107/998.
+
+## Mechanical correction
+
+Confirmed index-first definition and call. Launch + verify passed 13/114;
+`bb test` passed 107/998. Both batches passed diff checks.
