@@ -40,6 +40,31 @@ the `:git/sha` map with `{:local/root "/path/to/bb-task-lib"}`.
 Task implementations live in `src/hugoduncan/bb_task_lib/` and are wired up as
 babashka tasks via bb's own dependency resolution mechanisms.
 
+## Combine checks with `bb verify`
+
+Define `verify` in your project's `bb.edn`. Run each task in a separate
+process with `shell`. Do not chain calls to the library's `run` functions:
+`cljfmt/run` and `clj-kondo/run` exit the process even on success. If you
+call them directly, `verify` can exit with status 0 before it runs the tests.
+
+For example, if you registered `cljfmt` and `clj-kondo` as in this
+repository and `bb test` runs your full suite, add this entry to `:tasks`:
+
+```clojure
+verify
+{:doc  "Check formatting, lint and run all tests"
+ :task (do
+         (shell "bb cljfmt check")
+         (shell "bb clj-kondo")
+         (shell "bb test")
+         (println "VERIFIED: formatting, lint and tests passed."))}
+```
+
+Run `bb verify` from the project root. The first failed command stops the
+sequence with a non-zero status. Its output remains visible. Set the
+[default paths](#path-taking-tasks) for your layout: a tool that finds no
+source directories can exit successfully without checking any files.
+
 ## Local GitHub Actions
 
 `bb act` runs GitHub Actions locally with [act](https://nektosact.com/).
