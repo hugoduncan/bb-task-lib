@@ -4,13 +4,13 @@
 
 _(empty)_
 
-## Requirements
-
-- [ ] [008-verify-helper](open/008-verify-helper/)
-
 ## Scope
 
 _(empty)_
+
+## Requirements
+
+- [ ] [008-verify-helper](open/008-verify-helper/)
 
 ## Design
 
