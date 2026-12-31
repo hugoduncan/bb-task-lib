@@ -39,22 +39,23 @@
   (boolean (re-matches (re-pattern (apply str parts)) actual)))
 
 (defn- occurrence [number name outcome]
-  (str "(?i:" number #"[\p{Punct} ]+" name #"[\p{Punct} ]+" outcome #"[\p{Punct} ]*\n" ")"))
+  (str "(?i:" #"[\p{Ps} ]*" number #"[\p{P} ]+" name #"[\p{P} ]+" outcome #"[\p{P} ]*\n" ")"))
 
 (defn- passed [number name]
   (occurrence number name "(?:passed|ok|succeeded)"))
 
-(def overall #"(?i:(?:verification|all checks)[\p{Punct} ]+(?:passed|ok|succeeded)[\p{Punct} ]*\n)")
+(def overall #"(?i:(?:verification|all checks)[\p{P} ]+(?:passed|ok|succeeded)[\p{P} ]*\n)")
 
 (defn- lint-failed [status]
-  (occurrence 2 "lint" (str #"failed[\p{Punct} ]+(?:exit|status)[\p{Punct} ]+" status)))
+  (occurrence 2 "lint" (str #"failed[\p{P} ]+(?:exit|status)[ :()=\[\]]+" status)))
 
 (defn- skipped [number name]
-  (occurrence number name "(?:not run|skipped)"))
+  (occurrence number name "(?:not[- ]run|skipped)"))
 
 (defn- counted [line n]
-  (let [count-text (str #"[ ()\[\]:,]*(?:[x×]|count|repeated)?[ :]*" n
-                        #" *(?:times|[x×])?[ ()\[\]:,]*")]
+  (let [line (java.util.regex.Pattern/quote line)
+        count-text (str #"[ (){}\[\]:,]*(?:[x×]|count|repeated)?[ :]*" n
+                        #" *(?:times|[x×])?[ (){}\[\]:,]*")]
     (str "(?:" line count-text "|" count-text line ")\n")))
 
 (deftest preflight-test
@@ -117,7 +118,7 @@
             1 "lint detail\n" (str "lint warning\n" (lint-failed 1))]
            [(IOException. "not found")
             1 "" (str "Could not run lint-tool: not found\n"
-                      (occurrence 2 "lint" "(?:unable to start|could not start)"))]
+                      (occurrence 2 "lint" "(?:unable[- ]to[- ]start|could[- ]not[- ]start)"))]
            [(constantly (completed 127 "wrapper detail\n" "tool missing\n"))
             127 "wrapper detail\n" (str "tool missing\n" (lint-failed 127))]]]
     (testing expected-error
@@ -190,13 +191,20 @@
   ;; Only complete exact LF runs on success may change, even with invalid UTF-8.
   (let [prefix (vec (concat (utf8 "work\nwork \nwork\r\n") [-1 0 -128 10]))
         raw (byte-array (concat prefix (utf8 "work\nwork\nwork")))
-        ;; Latin-1 maps each byte to a distinct character, including invalid UTF-8.
-        literal #(java.util.regex.Pattern/quote (String. (byte-array %) "ISO-8859-1"))
-        condensed (str (literal prefix) (counted "work" 2) "work")]
-    (doseq [[status declaration expected]
-            [[0 {:progress-line "work"} condensed]
-             [0 {} (literal raw)]
-             [1 {:progress-line "work"} (literal raw)]]]
+        ;; Locate the exact child bytes before decoding either report fragment.
+        reports (fn [^ByteArrayOutputStream stream child]
+                  (let [bytes (.toByteArray stream)
+                        offset (.indexOf (.toString stream "ISO-8859-1")
+                                         (String. child "ISO-8859-1"))
+                        end (+ offset (alength child))]
+                    (when-not (neg? offset)
+                      [(String. bytes 0 offset "UTF-8")
+                       (String. bytes end (- (alength bytes) end) "UTF-8")])))
+        condensed (str (counted "work" 2) "work")]
+    (doseq [[status declaration child expected]
+            [[0 {:progress-line "work"} (byte-array prefix) condensed]
+             [0 {} raw ""]
+             [1 {:progress-line "work"} raw ""]]]
       (testing (str "exit " status ", declaration " (pr-str declaration))
         (let [out (ByteArrayOutputStream.)
               err (ByteArrayOutputStream.)
@@ -208,13 +216,16 @@
                                "lint" {:exit status :out raw :err raw})))
               pass? (zero? status)]
           (is (= status (@#'verify/run-task entries start out err)))
-          (is (matches? (.toString out "ISO-8859-1")
-                        (when-not pass? (passed 1 "formatting")) expected "\n"
-                        (when pass? (str (passed 1 "lint") overall)))
-              "stdout bytes and report")
-          (is (matches? (.toString err "ISO-8859-1") expected "\n"
-                        (when-not pass? (str (lint-failed 1) (skipped 3 "tests"))))
-              "stderr bytes and report"))))))
+          (let [[before-out after-out] (reports out child)
+                [before-err after-err] (reports err child)]
+            (is (and before-out
+                     (matches? before-out (when-not pass? (passed 1 "formatting")))
+                     (matches? after-out expected "\n" (when pass? (str (passed 1 "lint") overall))))
+                "stdout bytes and report")
+            (is (and (= "" before-err)
+                     (matches? after-err expected "\n"
+                               (when-not pass? (str (lint-failed 1) (skipped 3 "tests")))))
+                "stderr bytes and report")))))))
 
 (deftest large-dual-stream-capture-test
   ;; A real child alternates writes to both pipes; neither stream can be drained last.

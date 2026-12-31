@@ -97,3 +97,6 @@ and the [test boundary](../../../mementum/memories/bb-task-test-seam.md).
 - [x] Advisory review-task-docs-03: explain successful progress runs and failure replay.
 - [x] Advisory review-task-docs-04: describe per-check buffering and memory.
 - [x] Mechanical code-shaper-U2-01: put index before check in check-status and its call.
+- [x] Advisory follow-up (review-task-implementation-U5-01, task-test-review-03,
+  test-shaper-04): verify punctuation and count variants, signed exits and
+  exact child bytes separately from UTF-8 reports; run negative witnesses and suite.

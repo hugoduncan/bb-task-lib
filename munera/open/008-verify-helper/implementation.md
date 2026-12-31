@@ -84,3 +84,16 @@ Restored production code. Launch + verify passed 13 tests/114 assertions;
 
 Confirmed index-first definition and call. Launch + verify passed 13/114;
 `bb test` passed 107/998. Both batches passed diff checks.
+
+## Advisory follow-up — U5-01, task-test-review-03, test-shaper-04
+
+Temporary classpath copies of verify.clj passed all eight verify tests with
+`[1] formatting passed`, `2. lint unable-to-start`, `— exit: 1`, `{x2}`,
+`[2 times]` and UTF-8 `(×2)` (including opaque output). Separate mutations
+failed for negative exit, wrong occurrence, wrong count, an extra byte in
+opaque output, stdout replayed on stderr and starting at the second check.
+Direct probes rejected -1, 11 and 127 for 1 and missing, multiple or wrong
+counts. Independent consumer start checks remain unchanged.
+
+`bb test --nses hugoduncan.bb-task-lib.verify-test`: 8 tests/95 assertions.
+`bb test`: 107/998, no failures or errors. cljfmt and clj-kondo passed.
