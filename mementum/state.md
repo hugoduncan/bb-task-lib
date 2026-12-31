@@ -1,9 +1,10 @@
 # State
 
 ## Current Focus
-[Task 008](../munera/open/008-verify-helper/design.md) is at Design, ready to plan.
+[Task 008](../munera/open/008-verify-helper/plan.md) is at Plan, ready for plan review.
 Named checks run in project order. Keep full failure output; condense only
-project-declared progress on success. R4 external evidence is due at implementation.
+project-declared progress on success. R4 external evidence is due at
+implementation in [step 4.2](../munera/open/008-verify-helper/steps.md).
 
 Branch `add-tasks` — adding new babashka tasks to `hugoduncan/bb-task-lib`.
 

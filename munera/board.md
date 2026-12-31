@@ -14,11 +14,11 @@ _(empty)_
 
 ## Design
 
-- [ ] [008-verify-helper](open/008-verify-helper/)
+_(empty)_
 
 ## Plan
 
-_(empty)_
+- [ ] [008-verify-helper](open/008-verify-helper/)
 
 ## In Progress
 
