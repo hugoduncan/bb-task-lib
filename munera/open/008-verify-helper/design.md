@@ -106,7 +106,9 @@ makes the wait test fail.
   spaced argument and explicit child exit zero. Hold the last child open;
   assert no overall success until release, then three distinct passes and zero.
 - **R2:** Compare the two sizes above with a changed path on the opposite
-  stream. Reverse streams. Check unknown text verbatim and count routine lines.
+  stream. Reverse streams. Compare unknown bytes verbatim and count routine
+  lines. Use a real child and a bounded wait to verify byte-exact replay of
+  output exceeding pipe capacity on both streams.
 - **R3:** After formatting passes, contrast lint exit 1 with both streams,
   missing executable and started wrapper. Check status, cause, skipped tests
   and absence of their start. Include declared progress before failure.

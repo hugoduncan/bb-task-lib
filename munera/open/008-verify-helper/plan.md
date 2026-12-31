@@ -49,7 +49,9 @@ independently for consecutive complete matches under [Output per occurrence](des
 Compare bytes rather than decoding and re-encoding tool output. Count a run
 without collecting its lines. In `verify_test.clj`, compare the two progress
 sizes and both stream assignments; use the same data on failure to detect
-premature filtering. Review slices 2–3 together for linear work and storage
+premature filtering. Run a real child that alternates writes exceeding pipe
+capacity on both streams; bound the verification process and compare both
+captures byte for byte. Review slices 2–3 together for linear work and storage
 bounded by the checks and the largest capture, not cumulative output.
 
 ## 4. Demonstrate optional adoption and CI status

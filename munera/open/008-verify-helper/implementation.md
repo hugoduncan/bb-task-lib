@@ -33,3 +33,14 @@
 - `bb test --nses hugoduncan.bb-task-lib.verify-test`: 5 tests, 51 assertions.
   `bb test`: 104 tests, 954 assertions. Formatting and lint passed for both
   changed Clojure files.
+
+### Step 3.2 verification
+
+- `bb test --nses hugoduncan.bb-task-lib.verify-test`: 7 tests, 64 assertions.
+  `bb test`: 106 tests, 967 assertions. Formatting and lint passed.
+- The real child alternated writes totaling just over 1 MiB per stream.
+  Both captures matched byte for byte under the 15-second timeout.
+- Review found no production change needed. The scanner visits each byte at
+  most once for LF detection and once for matching. It holds only the current
+  run count; the runner carries only the exit status across checks, not the
+  completed result or its captures.

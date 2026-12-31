@@ -1,7 +1,9 @@
 (ns hugoduncan.bb-task-lib.verify-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [babashka.process :as process]
+            [clojure.test :refer [deftest is testing]]
             [hugoduncan.bb-task-lib.verify :as verify])
-  (:import [java.io ByteArrayOutputStream IOException]))
+  (:import [java.io ByteArrayOutputStream IOException]
+           [java.util Arrays]))
 
 (def ^:private checks
   [{:name "formatting" :cmd ["format" ""]}
@@ -145,3 +147,61 @@
         (is (= 0 status))
         (is (= (str expected-out "1. formatting passed\nVerification passed\n") out))
         (is (= expected-err err))))))
+
+(defn- utf8 [s]
+  (.getBytes s "UTF-8"))
+
+(deftest opaque-progress-output-test
+  ;; Only complete exact LF runs on success may change, even with invalid UTF-8.
+  (let [prefix (vec (concat (utf8 "work\nwork \nwork\r\n") [-1 0 -128 10]))
+        raw (byte-array (concat prefix (utf8 "work\nwork\nwork")))
+        condensed (concat prefix (utf8 "work (x2)\nwork"))]
+    (doseq [[status declaration expected]
+            [[0 {:progress-line "work"} condensed]
+             [0 {} raw]
+             [1 {:progress-line "work"} raw]]]
+      (testing (str "exit " status ", declaration " (pr-str declaration))
+        (let [out (ByteArrayOutputStream.)
+              err (ByteArrayOutputStream.)
+              lint (merge (second checks) declaration)
+              entries (if (zero? status) [lint] (subvec checks 0 3))
+              start (fn [{:keys [cmd]}]
+                      (delay (case (first cmd)
+                               "format" (completed 0 "" "")
+                               "lint" {:exit status :out raw :err raw})))
+              pass? (zero? status)]
+          (is (= status (@#'verify/run-task entries start out err)))
+          (is (= (concat (when-not pass? (utf8 "1. formatting passed\n"))
+                         expected (utf8 (if pass? "\n1. lint passed\nVerification passed\n" "\n")))
+                 (seq (.toByteArray out)))
+              "stdout bytes and report")
+          (is (= (concat expected
+                         (utf8 (if pass? "\n" "\n2. lint failed (exit 1)\n3. tests not run\n")))
+                 (seq (.toByteArray err)))
+              "stderr bytes and report"))))))
+
+(deftest large-dual-stream-capture-test
+  ;; A real child alternates writes to both pipes; neither stream can be drained last.
+  (let [line (apply str (repeat 1024 "o"))
+        warning (apply str (repeat 1024 "e"))
+        repetitions 1024
+        script (format "(dotimes [_ %d] (println %s) (binding [*out* *err*] (println %s)))"
+                       repetitions (pr-str line) (pr-str warning))
+        expression (pr-str (list 'hugoduncan.bb-task-lib.verify/run
+                                 [{:name "noisy" :cmd ["bb" "-e" script]}]))
+        child (process/process {:out :bytes :err :bytes :cmd
+                                ["bb" "-cp" "src" "-e"
+                                 (str "(require 'hugoduncan.bb-task-lib.verify) " expression)]})]
+    (try
+      (let [result (deref child 15000 ::timeout)]
+        (is (not= ::timeout result) "verify must drain both pipes before the timeout")
+        (when (map? result)
+          (is (= 0 (:exit result)))
+          (is (Arrays/equals ^bytes (utf8 (str (apply str (repeat repetitions (str line "\n")))
+                                               "1. noisy passed\nVerification passed\n"))
+                             ^bytes (:out result))
+              "stdout retains every line before the reports")
+          (is (Arrays/equals ^bytes (utf8 (apply str (repeat repetitions (str warning "\n"))))
+                             ^bytes (:err result))
+              "stderr retains every line")))
+      (finally (process/destroy-tree child)))))

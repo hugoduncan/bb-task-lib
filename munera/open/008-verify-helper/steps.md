@@ -54,7 +54,7 @@ and the [test boundary](../../../mementum/memories/bb-task-test-seam.md).
   a changed path on the other stream. Reverse streams. Expect two routine
   lines showing the text and correct run counts at either size, with warning
   and path intact on their original streams.
-- [ ] 3.2 Compare raw bytes for singletons, near matches, CRLF, partial lines,
+- [x] 3.2 Compare raw bytes for singletons, near matches, CRLF, partial lines,
   unknown bytes and undeclared output. Repeat with declared progress before
   lint fails: retain every byte on both streams. Exercise simultaneous outputs
   larger than pipe buffers under a test timeout. Inspect for linear work,
