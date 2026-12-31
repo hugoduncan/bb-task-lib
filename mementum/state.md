@@ -1,6 +1,9 @@
 # State
 
 ## Current Focus
+[Task 008](../munera/open/008-verify-helper/scope.md) is at Scope. The project
+chooses the checks. The optional helper reports what ran and what failed.
+
 Branch `add-tasks` — adding new babashka tasks to `hugoduncan/bb-task-lib`.
 
 ## Project Snapshot

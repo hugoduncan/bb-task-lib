@@ -6,7 +6,7 @@ _(empty)_
 
 ## Scope
 
-_(empty)_
+- [ ] [008-verify-helper](open/008-verify-helper/)
 
 ## Requirements
 
