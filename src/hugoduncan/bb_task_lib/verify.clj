@@ -108,7 +108,8 @@
         1))))
 
 (defn- run-task [entries start-process out err]
-  (let [checks (when (sequential? entries) (vec entries))]
+  (let [checks (when (sequential? entries)
+                 (mapv #(if (map? %) (into {} %) %) entries))]
     (if-let [problem (invalid-check checks)]
       (do (report err problem) 2)
       (loop [index 0]

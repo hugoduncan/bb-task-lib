@@ -84,3 +84,15 @@ and the [test boundary](../../../mementum/memories/bb-task-test-seam.md).
 - [x] 4.3 Run the full `bb test` suite including unchanged standalone tests.
   Check the diff for project policy or task registration changes and confirm
   the recorded R4 evidence matches the final README entry.
+
+## Review corrections
+
+- [x] Material review-task-implementation-U2-01: normalize check maps before lookup.
+- [x] Material task-test-review-01, test-shaper-01, code-shaper-U4-M1: retain declared lint progress in the failure fixture.
+- [x] Advisory task-test-review-02, test-shaper-02: reject a nonempty set independently of emptiness.
+- [x] Advisory test-shaper-03: distinguish lint-tool from lint on failed start.
+- [x] Advisory review-task-implementation-U5-01, task-test-review-03, test-shaper-04: separate report information from literal child output across seven tests.
+- [x] Advisory review-task-docs-01: explain whole-input preflight.
+- [x] Advisory review-task-docs-02: distinguish launch and command statuses.
+- [x] Advisory review-task-docs-03: explain successful progress runs and failure replay.
+- [x] Advisory review-task-docs-04: describe per-check buffering and memory.

@@ -35,29 +35,57 @@
                     (catch Exception error error))]
     {:status status :out (text out) :err (text err) :events @events}))
 
+(defn- matches? [actual & parts]
+  (boolean (re-matches (re-pattern (apply str parts)) actual)))
+
+(defn- occurrence [number name outcome]
+  (str "(?i:" number #"[\p{Punct} ]+" name #"[\p{Punct} ]+" outcome #"[\p{Punct} ]*\n" ")"))
+
+(defn- passed [number name]
+  (occurrence number name "(?:passed|ok|succeeded)"))
+
+(def overall #"(?i:(?:verification|all checks)[\p{Punct} ]+(?:passed|ok|succeeded)[\p{Punct} ]*\n)")
+
+(defn- lint-failed [status]
+  (occurrence 2 "lint" (str #"failed[\p{Punct} ]+(?:exit|status)[\p{Punct} ]+" status)))
+
+(defn- skipped [number name]
+  (occurrence number name "(?:not run|skipped)"))
+
+(defn- counted [line n]
+  (let [count-text (str #"[ ()\[\]:,]*(?:[x×]|count|repeated)?[ :]*" n
+                        #" *(?:times|[x×])?[ ()\[\]:,]*")]
+    (str "(?:" line count-text "|" count-text line ")\n")))
+
 (deftest preflight-test
   ;; An invalid tail prevents even the first external side effect.
-  (doseq [[entries message]
-          [[[] "Expected a nonempty sequential collection of checks"]
-           [{} "Expected a nonempty sequential collection of checks"]]]
-    (is (= {:status 2 :out "" :err (str message "\n") :events []}
-           (fixture entries []))))
-  (doseq [[invalid field]
-          [[[] "expected a check map"]
-           [(assoc (first checks) :name " ") "invalid :name"]
-           [(assoc (first checks) :name "a\nb") "invalid :name"]
-           [(assoc (first checks) :cmd '("format")) "invalid :cmd"]
-           [(assoc (first checks) :cmd []) "invalid :cmd"]
-           [(assoc (first checks) :cmd ["" "ok"]) "invalid :cmd"]
-           [(assoc (first checks) :cmd ["format" 1]) "invalid :cmd"]
-           [(assoc (first checks) :cmd ["format" "a\u0000b"]) "invalid :cmd"]
-           [(assoc (first checks) :progress-line "") "invalid :progress-line"]
-           [(assoc (first checks) :progress-line "a\rb") "invalid :progress-line"]
-           [(assoc (first checks) :progress-line nil) "invalid :progress-line"]
-           [(assoc (first checks) :typo true) "unexpected keys [:typo]"]]]
-    (testing (pr-str invalid)
-      (is (= {:status 2 :out "" :err (str "Check 2: " field "\n") :events []}
-             (fixture [(first checks) invalid] []))))))
+  (doseq [entries [[] #{(first checks)}]]
+    (let [{:keys [err] :as result} (fixture entries [])]
+      (is (= {:status 2 :out "" :events []} (dissoc result :err)))
+      (is (re-matches #"(?i)(?=.*non[- ]?empty)(?=.*sequential).*\n" err))))
+  (let [a {:name "A" :cmd ["a"]}
+        b (sorted-map :name "B" :cmd ["b"])]
+    (is (= 0 (:status (fixture [a b] (repeat (constantly (completed 0 "" "")))))))
+    (doseq [[invalid field]
+            [[(sorted-map "name" "B" "cmd" ["b"]) "name"]
+             [[] "map"]
+             [(assoc (first checks) :name " ") "name"]
+             [(assoc (first checks) :name "a\nb") "name"]
+             [(assoc (first checks) :cmd '("format")) "cmd"]
+             [(assoc (first checks) :cmd []) "cmd"]
+             [(assoc (first checks) :cmd ["" "ok"]) "cmd"]
+             [(assoc (first checks) :cmd ["format" 1]) "cmd"]
+             [(assoc (first checks) :cmd ["format" "a\u0000b"]) "cmd"]
+             [(assoc (first checks) :progress-line "") "progress-line"]
+             [(assoc (first checks) :progress-line "a\rb") "progress-line"]
+             [(assoc (first checks) :progress-line nil) "progress-line"]
+             [(assoc (first checks) :typo true) "typo"]]]
+      (testing (pr-str invalid)
+        (let [{:keys [err] :as result} (fixture [a invalid] [])]
+          (is (= {:status 2 :out "" :events []} (dissoc result :err)))
+          (is (matches? err #"(?i)(?=.*\b2\b)" "(?=.*\\b" field "\\b)"
+                        (if (= field "typo") #".*(?:unexpected|unknown|extra).*\n"
+                            #".*(?:expected|invalid|required|must|missing).*\n"))))))))
 
 (deftest ordered-success-test
   ;; Repeated occurrences get separate passes only after output and completion.
@@ -69,33 +97,38 @@
                           (constantly (completed 0 "" ""))
                           (constantly (completed 0 "again\n" "partial"))])
         request (fn [cmd] {:cmd cmd :in :inherit :out :bytes :err :bytes})
-        first-pass "formatted\n1. formatting passed\n"
-        second-pass (str first-pass "2. lint passed\n")]
+        first-pass (get-in events [2 2])
+        second-pass (get-in events [4 2])]
     (is (= ["formatting" "lint" "formatting"] @realised))
     (is (= [[:start (request ["format" ""]) "" ""] [:wait]
             [:start (request ["lint" "a b"]) first-pass "notice\n"] [:wait]
             [:start (request ["format" ""]) second-pass "notice\n"] [:wait]]
            events))
     (is (= 0 status))
-    (is (= (str second-pass "again\n3. formatting passed\nVerification passed\n") out))
+    (is (matches? first-pass "formatted\n" (passed 1 "formatting")))
+    (is (matches? second-pass (java.util.regex.Pattern/quote first-pass) (passed 2 "lint")))
+    (is (matches? out (java.util.regex.Pattern/quote second-pass) "again\n" (passed 3 "formatting") overall))
     (is (= "notice\npartial\n" err))))
 
 (deftest failure-stops-test
   ;; Only a failed start gets a launch diagnostic; the suffix never starts.
   (doseq [[response expected-status tool-out expected-error]
           [[(constantly (completed 1 "lint detail\n" "lint warning"))
-            1 "lint detail\n" "lint warning\n2. lint failed (exit 1)\n"]
+            1 "lint detail\n" (str "lint warning\n" (lint-failed 1))]
            [(IOException. "not found")
-            1 "" "Could not run lint: not found\n2. lint unable to start\n"]
+            1 "" (str "Could not run lint-tool: not found\n"
+                      (occurrence 2 "lint" "(?:unable to start|could not start)"))]
            [(constantly (completed 127 "wrapper detail\n" "tool missing\n"))
-            127 "wrapper detail\n" "tool missing\n2. lint failed (exit 127)\n"]]]
+            127 "wrapper detail\n" (str "tool missing\n" (lint-failed 127))]]]
     (testing expected-error
-      (let [{:keys [status out err events]}
-            (fixture checks [(constantly (completed 0 "" "")) response])]
+      (let [tool (if (instance? IOException response) "lint-tool" "lint")
+            entries (assoc-in checks [1 :cmd 0] tool)
+            {:keys [status out err events]}
+            (fixture entries [(constantly (completed 0 "" "")) response])]
         (is (= expected-status status))
-        (is (= (str "1. formatting passed\n" tool-out) out))
-        (is (= (str expected-error "3. tests not run\n4. links not run\n") err))
-        (is (= [["format" ""] ["lint" "a b"]]
+        (is (matches? out (passed 1 "formatting") tool-out))
+        (is (matches? err expected-error (skipped 3 "tests") (skipped 4 "links")))
+        (is (= [["format" ""] [tool "a b"]]
                (into [] (comp (filter #(= :start (first %))) (map (comp :cmd second))) events)))))))
 
 (deftest exceptions-stop-test
@@ -138,16 +171,17 @@
             progress (str (apply str (repeat before (str line "\n")))
                           warning
                           (apply str (repeat after (str line "\n"))))
-            summary (str line " (x" before ")\n" warning line " (x" after ")\n")
+            summary (str (counted line before) warning (counted line after))
             path "Changed: src/a file.clj\n"
+            exact-path (java.util.regex.Pattern/quote path)
             [tool-out tool-err] (if progress-on-stdout? [progress path] [path progress])
-            [expected-out expected-err] (if progress-on-stdout? [summary path] [path summary])
+            [expected-out expected-err] (if progress-on-stdout? [summary exact-path] [exact-path summary])
             entries [(assoc (first checks) :progress-line line)]
             {:keys [status out err]}
             (fixture entries [(constantly (completed 0 tool-out tool-err))])]
         (is (= 0 status))
-        (is (= (str expected-out "1. formatting passed\nVerification passed\n") out))
-        (is (= expected-err err))))))
+        (is (matches? out expected-out (passed 1 "formatting") overall))
+        (is (matches? err expected-err))))))
 
 (defn- utf8 [s]
   (.getBytes s "UTF-8"))
@@ -156,29 +190,30 @@
   ;; Only complete exact LF runs on success may change, even with invalid UTF-8.
   (let [prefix (vec (concat (utf8 "work\nwork \nwork\r\n") [-1 0 -128 10]))
         raw (byte-array (concat prefix (utf8 "work\nwork\nwork")))
-        condensed (concat prefix (utf8 "work (x2)\nwork"))]
+        ;; Latin-1 maps each byte to a distinct character, including invalid UTF-8.
+        literal #(java.util.regex.Pattern/quote (String. (byte-array %) "ISO-8859-1"))
+        condensed (str (literal prefix) (counted "work" 2) "work")]
     (doseq [[status declaration expected]
             [[0 {:progress-line "work"} condensed]
-             [0 {} raw]
-             [1 {:progress-line "work"} raw]]]
+             [0 {} (literal raw)]
+             [1 {:progress-line "work"} (literal raw)]]]
       (testing (str "exit " status ", declaration " (pr-str declaration))
         (let [out (ByteArrayOutputStream.)
               err (ByteArrayOutputStream.)
               lint (merge (second checks) declaration)
-              entries (if (zero? status) [lint] (subvec checks 0 3))
+              entries (if (zero? status) [lint] [(first checks) lint (checks 2)])
               start (fn [{:keys [cmd]}]
                       (delay (case (first cmd)
                                "format" (completed 0 "" "")
                                "lint" {:exit status :out raw :err raw})))
               pass? (zero? status)]
           (is (= status (@#'verify/run-task entries start out err)))
-          (is (= (concat (when-not pass? (utf8 "1. formatting passed\n"))
-                         expected (utf8 (if pass? "\n1. lint passed\nVerification passed\n" "\n")))
-                 (seq (.toByteArray out)))
+          (is (matches? (.toString out "ISO-8859-1")
+                        (when-not pass? (passed 1 "formatting")) expected "\n"
+                        (when pass? (str (passed 1 "lint") overall)))
               "stdout bytes and report")
-          (is (= (concat expected
-                         (utf8 (if pass? "\n" "\n2. lint failed (exit 1)\n3. tests not run\n")))
-                 (seq (.toByteArray err)))
+          (is (matches? (.toString err "ISO-8859-1") expected "\n"
+                        (when-not pass? (str (lint-failed 1) (skipped 3 "tests"))))
               "stderr bytes and report"))))))
 
 (deftest large-dual-stream-capture-test
@@ -198,10 +233,11 @@
         (is (not= ::timeout result) "verify must drain both pipes before the timeout")
         (when (map? result)
           (is (= 0 (:exit result)))
-          (is (Arrays/equals ^bytes (utf8 (str (apply str (repeat repetitions (str line "\n")))
-                                               "1. noisy passed\nVerification passed\n"))
-                             ^bytes (:out result))
-              "stdout retains every line before the reports")
+          (let [output (String. ^bytes (:out result) "ISO-8859-1")
+                expected (apply str (repeat repetitions (str line "\n")))]
+            (is (and (.startsWith output expected)
+                     (matches? (subs output (count expected)) (passed 1 "noisy") overall))
+                "stdout retains every line before the reports"))
           (is (Arrays/equals ^bytes (utf8 (apply str (repeat repetitions (str warning "\n"))))
                              ^bytes (:err result))
               "stderr retains every line")))
@@ -249,14 +285,13 @@
                 (is (not= ::timeout result) "bb verify must finish before the timeout")
                 (when (map? result)
                   (is (= lint-exit (:exit result)))
-                  (is (= (str "Changed: src/a file.clj\n1. formatting passed\nLint detail\n"
-                              (when (zero? lint-exit)
-                                "2. lint passed\n3. tests passed\nVerification passed\n"))
-                         (:out result)))
-                  (is (= (str "Lint warning\n"
-                              (when (pos? lint-exit)
-                                "2. lint failed (exit 1)\n3. tests not run\n"))
-                         (:err result)))
+                  (is (matches? (:out result) #"Changed: src/a file\.clj\n"
+                                (passed 1 "formatting") "Lint detail\n"
+                                (when (zero? lint-exit)
+                                  (str (passed 2 "lint") (passed 3 "tests") overall))))
+                  (is (matches? (:err result) "Lint warning\n"
+                                (when (pos? lint-exit)
+                                  (str (lint-failed 1) (skipped 3 "tests")))))
                   (is (= (str "formatting\nlint\n" (when (zero? lint-exit) "tests\n"))
                          (when (fs/exists? starts) (slurp (str starts)))))
                   (if (zero? lint-exit)

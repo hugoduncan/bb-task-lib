@@ -64,3 +64,18 @@
   for the changed test file. Review confirmed no library code, standalone
   task registration or project policy changes.
 - EVIDENCE_OBLIGATION MET: Exercise the documented project entry externally on success and lint failure; check reports, status and actual test invocation. Evidence: implementation.md#slice-4-verification, `readme-consumer-test` in `test/hugoduncan/bb_task_lib/verify_test.clj`.
+
+## Review corrections — Material and Advisory
+
+Supplied implementation, test, test-shape, documentation and code-shape reviews
+of 7133f786218c638700aab2e2e70bb9183272b7d1 covered launch, preflight/order,
+failure and exception boundaries, capture/progress and consumer adoption.
+No uncommitted inputs or missed subjects reported; exception cases resolved
+by inspection despite pack discovery limits. No correction blockers.
+
+Checked README against preflight, three failure paths, both progress tests
+and dual-stream capture with the slice 3 resource evidence. Temporary mutations
+caught unordered input, wrong launch name, wrong counts and failed condensation
+(on both streams); alternative punctuation and bracketed counts passed.
+Restored production code. Launch + verify passed 13 tests/114 assertions;
+`bb test` passed 107/998.

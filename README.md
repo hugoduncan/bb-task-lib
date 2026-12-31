@@ -78,6 +78,17 @@ and whether to check or repair files. Omit `:progress-line` unless that exact
 line is routine on both stdout and stderr and cannot be a diagnostic or part
 of a changed path. By default the helper retains all command output.
 
+The helper validates all checks before running any. Invalid configuration
+produces a diagnostic on stderr, returns `2` and starts no checks. If a command
+cannot start, the helper prints a launch diagnostic and returns `1`. A command
+that starts keeps its actual exit status.
+
+The helper buffers each check’s stdout and stderr until it finishes. Allow
+memory for the largest check’s captured output. On success, `:progress-line`
+condenses two or more consecutive exact matches (UTF-8 lines ending in LF)
+into one copy with a count, separately on each stream. Failed checks retain
+every repetition.
+
 With either entry, run `bb verify` from the project root and use its exit
 status in CI. The first failed command stops the sequence with a non-zero
 status. Its output remains visible. Set the
