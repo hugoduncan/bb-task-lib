@@ -1,6 +1,11 @@
 # State
 
 ## Current Focus
+[Task 008](../munera/closed/008-verify-helper/steps.md) is closed.
+The optional README entry was verified in temporary consumers with passing
+checks and failing lint. R4 evidence is in the
+[implementation log](../munera/closed/008-verify-helper/implementation.md#slice-4-verification).
+
 Branch `add-tasks` — adding new babashka tasks to `hugoduncan/bb-task-lib`.
 
 ## Project Snapshot

@@ -40,6 +40,61 @@ the `:git/sha` map with `{:local/root "/path/to/bb-task-lib"}`.
 Task implementations live in `src/hugoduncan/bb_task_lib/` and are wired up as
 babashka tasks via bb's own dependency resolution mechanisms.
 
+## Combine checks with `bb verify`
+
+Define `verify` in your project's `bb.edn`. Run each task in a separate
+process with `shell`. Do not chain calls to the library's `run` functions:
+`cljfmt/run` and `clj-kondo/run` exit the process even on success. If you
+call them directly, `verify` can exit with status 0 before it runs the tests.
+
+For example, if you registered `cljfmt` and `clj-kondo` as in this
+repository and `bb test` runs your full suite, add this entry to `:tasks`:
+
+```clojure
+verify
+{:doc  "Check formatting, lint and run all tests"
+ :task (do
+         (shell "bb cljfmt check")
+         (shell "bb clj-kondo")
+         (shell "bb test")
+         (println "VERIFIED: formatting, lint and tests passed."))}
+```
+
+Alternatively, if your version of this library includes `verify`, use the
+helper to report each check by name, including any checks skipped after a
+failure. Replace the shell entry with this entry in `:tasks`:
+
+```clojure
+verify
+{:doc "Check formatting, lint and run all tests"
+ :requires ([hugoduncan.bb-task-lib.verify :as verify])
+ :task (verify/run [{:name "formatting" :cmd ["bb" "cljfmt" "check"]}
+                    {:name "lint" :cmd ["bb" "clj-kondo"]}
+                    {:name "tests" :cmd ["bb" "test"]}])}
+```
+
+Your project chooses the commands and their order, including the test runner
+and whether to check or repair files. Omit `:progress-line` unless that exact
+line is routine on both stdout and stderr and cannot be a diagnostic or part
+of a changed path. By default the helper retains all command output.
+
+The helper validates all checks before running any. Invalid configuration
+produces a diagnostic on stderr, returns `2` and starts no checks. If a command
+cannot start, the helper prints a launch diagnostic and returns `1`. A command
+that starts keeps its actual exit status.
+
+The helper buffers each check’s stdout and stderr until it finishes. Allow
+memory for the largest check’s captured output. On success, `:progress-line`
+condenses two or more consecutive exact matches (UTF-8 lines ending in LF)
+into one copy with a count, separately on each stream. Failed checks retain
+every repetition.
+
+With either entry, run `bb verify` from the project root and use its exit
+status in CI. The first failed command stops the sequence with a non-zero
+status. Its output remains visible. Set the
+[default paths](#path-taking-tasks) for your layout: a tool that finds no
+source directories can exit successfully without checking any files.
+
 ## Local GitHub Actions
 
 `bb act` runs GitHub Actions locally with [act](https://nektosact.com/).
